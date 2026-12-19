@@ -58,7 +58,7 @@
   --ui-bar-h: 52px;
   --ui-tabbar-h: 58px;
   --ui-sidebar-w: 240px;
-  --ui-rail-w: 76px;
+  --ui-rail-w: 64px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);

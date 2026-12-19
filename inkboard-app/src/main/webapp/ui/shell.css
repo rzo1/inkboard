@@ -2,7 +2,7 @@
  * Inkboard admin UI, part 2: the app shell. Bootstrap-free (prefix `ui-`), so a page without Bootstrap (the layout
  * editor) can load theme tokens + this file. Layout by width:
  *   < 768 px     top app bar + bottom tab bar (Start · Essen · Aufgaben · Geräte · Mehr)
- *   768–1023 px  icon rail (76 px) on the left
+ *   768–1023 px  icon rail (64 px) on the left
  *   >= 1024 px   sidebar (240 px), collapsible to the rail
  * Safe areas: the app bar pads env(safe-area-inset-top), the tab bar env(safe-area-inset-bottom), both the sides.
  */
@@ -122,7 +122,8 @@ body.ui-focus-screen .ui-tabbar { display: none; }
   .ui-sidebar {
     display: flex; flex-direction: column; gap: 4px;
     position: fixed; top: 0; bottom: 0; left: 0; z-index: 1030; width: calc(var(--ui-rail-w) + var(--safe-left));
-    padding: calc(10px + var(--safe-top)) 10px calc(10px + var(--safe-bottom)) calc(10px + var(--safe-left));
+    /* 64 px rail = 10 px + 44 px target + 9 px + 1 px border */
+    padding: calc(10px + var(--safe-top)) 9px calc(10px + var(--safe-bottom)) calc(10px + var(--safe-left));
     background: var(--ui-surface); border-right: 1px solid var(--ui-line);
   }
   .ui-appbar { left: calc(var(--ui-rail-w) + var(--safe-left)); padding-left: 0; }
