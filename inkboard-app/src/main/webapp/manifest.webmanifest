@@ -1,0 +1,26 @@
+{
+  "id": "/",
+  "name": "Inkboard",
+  "short_name": "Inkboard",
+  "description": "E-Ink-Dashboard für Kindle: Geräte, Seiten, Kalender, Wetter, Essensplan, Abfahrten, Aufgaben und Nachrichten verwalten.",
+  "lang": "de",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4f4f2",
+  "theme_color": "#222222",
+  "categories": ["productivity", "utilities"],
+  "icons": [
+    {"src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"},
+    {"src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "/pwa/icons/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
+    {"src": "/pwa/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [
+    {"name": "Layout-Editor", "short_name": "Editor", "url": "/editor/", "icons": [{"src": "/icons/icon-192.png", "sizes": "192x192"}]},
+    {"name": "Status", "url": "/#/status", "icons": [{"src": "/icons/icon-192.png", "sizes": "192x192"}]}
+  ]
+}

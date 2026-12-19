@@ -1,0 +1,11 @@
+#!/bin/sh
+# Stub of the Kindle's gasgauge-info (a shell script on FW 5.x). -c prints
+# $STUB_GASGAUGE_C (real output looks like "73%"); unset -> fails.
+[ -n "$STUB_LOG" ] && echo "gasgauge-info $*" >>"$STUB_LOG"
+case $1 in
+  -c)
+    [ "${STUB_GASGAUGE_C+x}" = x ] || { echo "cat: can't open '/sys/class/power_supply/*bat*/capacity'" >&2; exit 1; }
+    printf '%s\n' "$STUB_GASGAUGE_C"
+    ;;
+  *) echo "usage: gasgauge-info [-chklms]" >&2; exit 1 ;;
+esac

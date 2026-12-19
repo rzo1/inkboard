@@ -1,0 +1,312 @@
+#!/bin/sh
+# Inkboard wrapper for kindle-dash's next-wakeup (https://github.com/pascalw/kindle-dash).
+#
+# kindle-dash's dash.sh asks "$DIR/next-wakeup --schedule=... --timezone=..." for the
+# number of seconds until the next refresh, once per loop (src/dash.sh line 102). The
+# stock binary evaluates exactly one cron expression. This wrapper takes its place
+# (the stock binary is renamed to next-wakeup.bin, see kindle/install.sh) and:
+#   - uses the schedule the Inkboard server sent last (local/state/inkboard-schedule,
+#     written by local/fetch-dashboard.sh from the X-Inkboard-Schedule header), else
+#     $INKBOARD_SCHEDULE from local/env.sh, else the --schedule argument;
+#   - accepts several cron expressions separated by ';' and returns the earliest
+#     wake-up of all of them (union of the expressions), computed by next-wakeup.bin;
+#   - always prints a positive integer: if nothing can be computed it prints
+#     $INKBOARD_FALLBACK_INTERVAL (default 1800 s), so dash.sh never gets an empty value.
+# Diagnostics go to stderr (kindle-dash's log), the result to stdout.
+#
+# The kindle-dash author suggests replacing next-wakeup by a shell script for custom
+# intervals: https://github.com/pascalw/kindle-dash/issues/17#issuecomment-893769600
+#
+# POSIX sh; tested with busybox 1.28.3 ash, dash and bash --posix.
+# INKBOARD-NEXT-WAKEUP-WRAPPER (marker used by install.sh)
+
+set +x
+DIR=$(dirname "$0")
+BIN=${INKBOARD_NEXT_WAKEUP_BIN:-$DIR/next-wakeup.bin}
+STATE_DIR=${INKBOARD_STATE_DIR:-$DIR/local/state}
+FALLBACK=${INKBOARD_FALLBACK_INTERVAL:-1800}
+MIN_SLEEP=${INKBOARD_MIN_SLEEP:-20}
+MAX_SLEEP=${INKBOARD_MAX_SLEEP:-86400}
+
+note() {
+  printf '%s\n' "inkboard next-wakeup: $*" >&2
+}
+
+# >>> inkboard-common (keep identical in fetch-dashboard.sh.tmpl and next-wakeup)
+# trim VALUE: strip leading and trailing white space (incl. CR).
+trim() {
+  _t=$1
+  _t=${_t#"${_t%%[![:space:]]*}"}
+  _t=${_t%"${_t##*[![:space:]]}"}
+  printf '%s' "$_t"
+}
+
+# as_int VALUE MIN MAX: print VALUE as a plain decimal integer if it is one (optional
+# minus sign, at most 9 digits, no other characters) and lies in [MIN, MAX]. Leading
+# zeros are removed (sh arithmetic would read them as octal).
+as_int() {
+  _v=$(trim "$1")
+  _neg=
+  case $_v in -*) _neg=-; _v=${_v#-} ;; esac
+  case $_v in '' | *[!0-9]*) return 1 ;; esac
+  [ ${#_v} -le 9 ] || return 1
+  _v=${_v#"${_v%%[!0]*}"}
+  [ -n "$_v" ] || _v=0
+  [ "$_v" = 0 ] && _neg=
+  _v=$_neg$_v
+  [ "$_v" -ge "$2" ] && [ "$_v" -le "$3" ] || return 1
+  printf '%s' "$_v"
+}
+# <<< inkboard-common
+
+# >>> inkboard-schedule (keep identical in fetch-dashboard.sh.tmpl and next-wakeup)
+# Same rules as in the Inkboard next-wakeup wrapper (kindle/next-wakeup). Accepts the
+# subset of cron that kindle-dash's next-wakeup (cron-parser 0.7.7) evaluates
+# correctly: 5 fields; elements *, */N, N, A-B; weekday names SUN..SAT; no A-B/N.
+
+cron_value() { # VALUE MIN MAX DOW(0|1)
+  if [ "$4" = 1 ]; then
+    case $1 in
+      [Ss][Uu][Nn]) printf 0; return 0 ;; [Mm][Oo][Nn]) printf 1; return 0 ;;
+      [Tt][Uu][Ee]) printf 2; return 0 ;; [Ww][Ee][Dd]) printf 3; return 0 ;;
+      [Tt][Hh][Uu]) printf 4; return 0 ;; [Ff][Rr][Ii]) printf 5; return 0 ;;
+      [Ss][Aa][Tt]) printf 6; return 0 ;;
+    esac
+  fi
+  case $1 in '' | *[!0-9]*) return 1 ;; esac
+  as_int "$1" "$2" "$3"
+}
+
+cron_field() { # FIELD MIN MAX DOW
+  _cf_min=$2
+  _cf_max=$3
+  _cf_dow=$4
+  [ -n "$1" ] || return 1
+  case $1 in ,* | *, | *,,*) return 1 ;; esac
+  _cf_old_ifs=$IFS
+  IFS=,
+  set -f
+  # shellcheck disable=SC2086
+  set -- $1
+  set +f
+  IFS=$_cf_old_ifs
+  for _cf_e in "$@"; do
+    case $_cf_e in
+      '*') ;;
+      '*/'*) as_int "${_cf_e#\*/}" 1 "$_cf_max" >/dev/null || return 1 ;;
+      *-*-* | */*) return 1 ;;
+      *-*)
+        _cf_a=$(cron_value "${_cf_e%-*}" "$_cf_min" "$_cf_max" "$_cf_dow") || return 1
+        _cf_b=$(cron_value "${_cf_e#*-}" "$_cf_min" "$_cf_max" "$_cf_dow") || return 1
+        [ "$_cf_a" -le "$_cf_b" ] || return 1
+        ;;
+      *) cron_value "$_cf_e" "$_cf_min" "$_cf_max" "$_cf_dow" >/dev/null || return 1 ;;
+    esac
+  done
+  return 0
+}
+
+cron_expr() { # EXPRESSION
+  set -f
+  # shellcheck disable=SC2086
+  set -- $1
+  set +f
+  [ $# -eq 5 ] || return 1
+  cron_field "$1" 0 59 0 && cron_field "$2" 0 23 0 && cron_field "$3" 1 31 0 &&
+    cron_field "$4" 1 12 0 && cron_field "$5" 0 6 1
+}
+
+# schedule_list LIST: 1..16 expressions separated by ';', at most 1024 characters.
+schedule_list() {
+  _sl=$1
+  [ -n "$_sl" ] && [ ${#_sl} -le 1024 ] || return 1
+  [ -z "$(printf '%s' "$_sl" | tr -d '0-9A-Za-z*,/; -')" ] || return 1
+  _sl_count=0
+  while :; do
+    case $_sl in
+      *';'*) _sl_e=${_sl%%;*}; _sl=${_sl#*;} ;;
+      *) _sl_e=$_sl; _sl= ;;
+    esac
+    cron_expr "$_sl_e" || return 1
+    _sl_count=$((_sl_count + 1))
+    [ "$_sl_count" -le 16 ] || return 1
+    [ -n "$_sl" ] || break
+  done
+  return 0
+}
+
+# timezone_name NAME: IANA zone name such as Europe/Berlin.
+timezone_name() {
+  [ -n "$1" ] && [ ${#1} -le 64 ] || return 1
+  case $1 in /* | */ | *..* | *//*) return 1 ;; esac
+  [ -z "$(printf '%s' "$1" | tr -d 'A-Za-z0-9_+/-')" ]
+}
+
+# tz_posix RULE: POSIX TZ rule string such as CET-1CEST,M3.5.0,M10.5.0/3 (no file
+# reference, i.e. not starting with ':'), used with date to find the UTC offset.
+tz_posix() {
+  [ ${#1} -ge 4 ] && [ ${#1} -le 64 ] || return 1
+  case $1 in *[0-9]*) ;; *) return 1 ;; esac
+  case $1 in [A-Za-z]* | '<'*) ;; *) return 1 ;; esac
+  [ -z "$(printf '%s' "$1" | tr -d 'A-Za-z0-9<>+,./:-')" ]
+}
+# <<< inkboard-schedule
+
+first_line() {
+  [ -r "$1" ] || return 1
+  _l=
+  IFS= read -r _l <"$1" 2>/dev/null || [ -n "$_l" ] || return 1
+  printf '%s' "$_l"
+}
+
+# ---------------------------------------------------------------- arguments
+ARG_SCHEDULE=
+ARG_TZ=
+while [ $# -gt 0 ]; do
+  case $1 in
+    --schedule=* | -s=*) ARG_SCHEDULE=${1#*=} ;;
+    --timezone=* | -tz=*) ARG_TZ=${1#*=} ;;
+    --schedule | -s) shift; ARG_SCHEDULE=${1:-} ;;
+    --timezone | -tz) shift; ARG_TZ=${1:-} ;;
+  esac
+  [ $# -gt 0 ] && shift
+done
+
+# ---------------------------------------------------------------- schedule and zone
+SCHEDULE=
+SOURCE=
+_s=$(first_line "$STATE_DIR/inkboard-schedule")
+if [ -n "$_s" ]; then
+  if schedule_list "$_s"; then
+    SCHEDULE=$_s
+    SOURCE="server schedule"
+  else
+    note "ignoring invalid $STATE_DIR/inkboard-schedule"
+  fi
+fi
+if [ -z "$SCHEDULE" ] && [ -n "$INKBOARD_SCHEDULE" ]; then
+  if schedule_list "$INKBOARD_SCHEDULE"; then
+    SCHEDULE=$INKBOARD_SCHEDULE
+    SOURCE="INKBOARD_SCHEDULE from env.sh"
+  else
+    note "ignoring invalid INKBOARD_SCHEDULE"
+  fi
+fi
+if [ -z "$SCHEDULE" ] && [ -n "$ARG_SCHEDULE" ]; then
+  if schedule_list "$ARG_SCHEDULE"; then
+    SCHEDULE=$ARG_SCHEDULE
+    SOURCE="REFRESH_SCHEDULE"
+  else
+    note "ignoring invalid REFRESH_SCHEDULE"
+  fi
+fi
+
+TZNAME=
+TZSRC=
+_z=$(first_line "$STATE_DIR/inkboard-timezone")
+if [ -n "$_z" ] && timezone_name "$_z"; then
+  TZNAME=$_z
+  TZSRC='server'
+fi
+if [ -z "$TZNAME" ] && timezone_name "$ARG_TZ"; then
+  TZNAME=$ARG_TZ
+  TZSRC='env'
+fi
+
+# ---------------------------------------------------------------- DST fall-back overlap
+# next-wakeup.bin resolves an ambiguous local time to the later instant (chrono
+# .latest()), so in the hours before a fall-back transition it skips the first pass
+# through the repeated hour (02:10 CEST -> "02:30" becomes 02:30 CET, 80 min instead
+# of 20). Fix: also evaluate in the current fixed UTC offset (Etc/GMT-N) and take that
+# result if it is earlier and the zone really still has the current offset at that
+# instant. The offset comes from a POSIX TZ rule (no zoneinfo files on Kindle FW 5.x):
+# local/state/inkboard-tz-posix (X-Inkboard-Tz-Posix), else INKBOARD_TZ_POSIX from
+# env.sh, else the footer line of the zoneinfo file, if one exists.
+# The rule must belong to the zone in use: the stored rule only with the stored zone
+# (both come from the server), INKBOARD_TZ_POSIX only with TIMEZONE (both from env.sh).
+TZRULE=
+_r=$(first_line "$STATE_DIR/inkboard-tz-posix")
+# the stored file is "rule" then "zone it belongs to"; a rule for another zone is ignored
+_rz=$(sed -n 2p "$STATE_DIR/inkboard-tz-posix" 2>/dev/null | tr -d ' 	')
+if [ "$TZSRC" = server ] && [ -n "$_r" ] && [ "$_rz" = "$TZNAME" ] && tz_posix "$_r"; then TZRULE=$_r; fi
+if [ "$TZSRC" = env ] && [ -n "${INKBOARD_TZ_POSIX:-}" ] && tz_posix "$INKBOARD_TZ_POSIX"; then TZRULE=$INKBOARD_TZ_POSIX; fi
+if [ -z "$TZRULE" ] && [ -n "$TZNAME" ] && [ -r "${INKBOARD_ZONEINFO:-/usr/share/zoneinfo}/$TZNAME" ]; then
+  _r=$(tail -n 1 "${INKBOARD_ZONEINFO:-/usr/share/zoneinfo}/$TZNAME" 2>/dev/null)
+  if tz_posix "$_r"; then TZRULE=$_r; fi
+fi
+
+# offset_at EPOCH: UTC offset (+HHMM) of the target zone at EPOCH, or nothing.
+offset_at() {
+  _o=$(TZ="$TZRULE" date -d "@$1" +%z 2>/dev/null)
+  case $_o in
+    [+-][0-9][0-9][0-9][0-9]) printf '%s' "$_o" ;;
+    *) return 1 ;;
+  esac
+}
+
+NOW=${INKBOARD_NOW_EPOCH:-$(date +%s 2>/dev/null)}
+case $NOW in '' | *[!0-9]* | ?????????????*) NOW= ;; esac
+OFF_NOW=
+FIXED=
+if [ -n "$TZRULE" ] && [ -n "$NOW" ] && OFF_NOW=$(offset_at "$NOW"); then
+  _oh=${OFF_NOW#?}
+  _om=${_oh#??}
+  _oh=${_oh%??}
+  _oh=${_oh#0}
+  if [ "$_om" = 00 ]; then
+    case $OFF_NOW in
+      +0000 | -0000) FIXED=Etc/GMT ;;
+      +*) FIXED=Etc/GMT-$_oh ;;
+      -*) FIXED=Etc/GMT+$_oh ;;
+    esac
+  fi
+fi
+
+# ---------------------------------------------------------------- earliest wake-up
+BEST=
+if [ -z "$SCHEDULE" ]; then
+  note "no valid schedule"
+elif [ -z "$TZNAME" ]; then
+  note "no valid time zone"
+elif [ ! -x "$BIN" ]; then
+  note "$BIN missing or not executable (rename the stock next-wakeup to next-wakeup.bin)"
+else
+  _rest=$SCHEDULE
+  while [ -n "$_rest" ]; do
+    case $_rest in
+      *';'*)
+        _e=${_rest%%;*}
+        _rest=${_rest#*;}
+        ;;
+      *)
+        _e=$_rest
+        _rest=
+        ;;
+    esac
+    [ -n "$_e" ] || continue
+    _secs=$("$BIN" --schedule="$_e" --timezone="$TZNAME" 2>/dev/null)
+    if _secs=$(as_int "$_secs" 0 999999999); then
+      if [ -n "$FIXED" ]; then
+        _fix=$("$BIN" --schedule="$_e" --timezone="$FIXED" 2>/dev/null)
+        # a DST overlap shifts by at most one hour: a larger gain means a wrong rule
+        if _fix=$(as_int "$_fix" 0 999999999) && [ "$_fix" -lt "$_secs" ] && [ $((_secs - _fix)) -le 3600 ] &&
+          [ "$(offset_at $((NOW + _fix)))" = "$OFF_NOW" ]; then
+          note "repeated hour before a DST change: ${_fix}s instead of ${_secs}s for '$_e'"
+          _secs=$_fix
+        fi
+      fi
+      if [ -z "$BEST" ] || [ "$_secs" -lt "$BEST" ]; then BEST=$_secs; fi
+    else
+      note "next-wakeup.bin failed for '$_e'"
+    fi
+  done
+fi
+
+if [ -z "$BEST" ]; then
+  BEST=$(as_int "$FALLBACK" 1 999999999) || BEST=1800
+  SOURCE="fallback interval"
+fi
+[ "$BEST" -lt "$MIN_SLEEP" ] && BEST=$MIN_SLEEP
+[ "$BEST" -gt "$MAX_SLEEP" ] && BEST=$MAX_SLEEP
+note "${BEST}s (${SOURCE}, ${TZNAME:-no time zone})"
+printf '%s\n' "$BEST"

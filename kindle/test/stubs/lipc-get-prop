@@ -1,0 +1,16 @@
+#!/bin/sh
+# Stub of the Kindle's lipc-get-prop. The value of PUBLISHER PROPERTY comes from the
+# environment variable STUB_LIPC_<PROPERTY> (e.g. STUB_LIPC_battLevel=73); if it is
+# unset the stub fails like lipc-get-prop does for an unknown property.
+[ -n "$STUB_LOG" ] && echo "lipc-get-prop $*" >>"$STUB_LOG"
+case $1 in -*) shift ;; esac
+prop=$2
+case $prop in '' | *[!A-Za-z0-9]*) echo "lipc-get-prop: bad property" >&2; exit 1 ;; esac
+isset=
+val=
+eval "isset=\${STUB_LIPC_$prop+x} val=\${STUB_LIPC_$prop}"
+if [ "$isset" != x ]; then
+  echo "Failed to get property $prop on $1 (0x8 lipcErrNoSuchProperty)" >&2
+  exit 1
+fi
+printf '%s\n' "$val"

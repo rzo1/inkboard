@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Persistence unit of the messages module (OpenJPA, the provider TomEE ships), on the same DataSources as
+  the core's unit. JTA; services are CDI @ApplicationScoped @Transactional beans. Flyway owns the schema
+  (db/migration/messages): OpenJPA never creates or alters tables. Entities are enhanced at build time.
+-->
+<persistence xmlns="https://jakarta.ee/xml/ns/persistence" version="3.0">
+  <persistence-unit name="inkboard-messages" transaction-type="JTA">
+    <provider>org.apache.openjpa.persistence.PersistenceProviderImpl</provider>
+    <jta-data-source>jdbc/inkboard</jta-data-source>
+    <non-jta-data-source>jdbc/inkboardNonJta</non-jta-data-source>
+    <class>dev.inkboard.messages.store.MessageEntity</class>
+    <exclude-unlisted-classes>true</exclude-unlisted-classes>
+    <properties>
+      <property name="openjpa.jdbc.SynchronizeMappings" value="false"/>
+      <!-- PostgreSQL (M6c); explicit, so no connection is needed to detect it -->
+      <property name="openjpa.jdbc.DBDictionary" value="postgres"/>
+      <property name="openjpa.RuntimeUnenhancedClasses" value="unsupported"/>
+      <property name="openjpa.DataCache" value="false"/>
+      <property name="openjpa.Log" value="org.apache.openjpa.lib.log.Log4J2LogFactory"/>
+    </properties>
+  </persistence-unit>
+</persistence>

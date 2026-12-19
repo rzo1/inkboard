@@ -1,0 +1,194 @@
+package dev.inkboard.core.web;
+
+import jakarta.servlet.Filter;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.FilterConfig;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.ServletRequest;
+import jakarta.servlet.ServletResponse;
+import jakarta.servlet.annotation.WebFilter;
+import jakarta.servlet.http.HttpServletMapping;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequestWrapper;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletResponseWrapper;
+import jakarta.servlet.http.MappingMatch;
+import java.io.IOException;
+import java.util.Collections;
+import java.util.Enumeration;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * Caching of the static web-app files (everything Tomcat's {@code DefaultServlet} serves: the app shell, {@code js/},
+ * {@code lib/}, {@code css/}, {@code i18n/}, {@code editor/}, {@code pwa/}, {@code vendor/}, icons, manifests).
+ *
+ * <p>Tomcat's own validators are useless here: the WAR is built reproducibly, so every file has the mtime
+ * 1980-02-01, which Tomcat sends as {@code Last-Modified} (browsers then cache heuristically for years without
+ * asking) and uses in its weak ETag {@code W/"<length>-<mtime>"} (a changed file of the same length would even be
+ * answered with 304). So, for these files only:
+ * <ul>
+ *   <li>{@code Cache-Control: no-cache}: browsers may keep a copy but must revalidate it on every use. No URL is
+ *       content-versioned, so there is nothing that could be cached for longer;</li>
+ *   <li>a strong ETag from the SHA-256 of the content ({@link ContentEtags}); a matching {@code If-None-Match}
+ *       is answered with 304 here, without the servlet;</li>
+ *   <li>Tomcat's {@code Last-Modified} and ETag are dropped, and the conditional request headers are hidden from
+ *       the servlet, so it never answers 304/412 by the meaningless mtime or its weak ETag. A {@code Range} with an
+ *       {@code If-Range} that does not name the current ETag gets the whole file.</li>
+ * </ul>
+ * Only GET and HEAD of files that exist in the web app are touched. The API, health and the Kindle image keep their
+ * own headers.
+ */
+@WebFilter(filterName = "inkboard-static-cache", urlPatterns = "/*")
+public class StaticCacheFilter implements Filter {
+
+    static final String CACHE_CONTROL = "no-cache";
+
+    private static final Set<String> CONDITIONAL = Set.of("if-none-match", "if-modified-since", "if-match",
+            "if-unmodified-since", "if-range");
+
+    private ContentEtags etags;
+
+    @Override
+    public void init(FilterConfig config) {
+        etags = new ContentEtags(path -> config.getServletContext().getResourceAsStream(path));
+    }
+
+    @Override
+    public void doFilter(ServletRequest req, ServletResponse res, FilterChain chain)
+            throws IOException, ServletException {
+        if (!(req instanceof HttpServletRequest request) || !(res instanceof HttpServletResponse response)
+                || !servedByDefaultServlet(request)) {
+            chain.doFilter(req, res);
+            return;
+        }
+        String method = request.getMethod();
+        String path = resourcePath(request);
+        Optional<String> etag = ("GET".equals(method) || "HEAD".equals(method)) && path != null
+                ? etags.etag(path) : Optional.empty();
+        if (etag.isEmpty()) {
+            // not a file of the web app (404, a redirect to a directory, or a filter further down the chain answers,
+            // e.g. TomEE's MicroProfile Health on /health): not ours
+            chain.doFilter(req, res);
+            return;
+        }
+        response.setHeader("Cache-Control", CACHE_CONTROL);
+        response.setHeader("ETag", etag.get());
+        if (ContentEtags.noneMatchHits(request.getHeader("If-None-Match"), etag.get())) {
+            response.setStatus(HttpServletResponse.SC_NOT_MODIFIED);
+            return;
+        }
+        String ifRange = request.getHeader("If-Range");
+        boolean dropRange = ifRange != null && !ifRange.trim().equals(etag.get());
+        chain.doFilter(new WithoutConditionals(request, dropRange), new WithoutTomcatValidators(response));
+    }
+
+    /** Tomcat's {@code DefaultServlet} (servlet name {@code default}, mapped to {@code /}). */
+    static boolean servedByDefaultServlet(HttpServletRequest request) {
+        HttpServletMapping mapping = request.getHttpServletMapping();
+        return mapping != null
+                && (mapping.getMappingMatch() == MappingMatch.DEFAULT || "default".equals(mapping.getServletName()));
+    }
+
+    /**
+     * The file the request names, null for protected or odd paths. For a welcome file Tomcat's mapper already put
+     * the file into the servlet path ({@code /} → {@code /index.html}); a directory path is completed the same way.
+     */
+    static String resourcePath(HttpServletRequest request) {
+        String path = request.getServletPath() + (request.getPathInfo() == null ? "" : request.getPathInfo());
+        if (path.isEmpty() || path.charAt(0) != '/') {
+            return null;
+        }
+        String upper = path.toUpperCase(Locale.ROOT);
+        if (upper.startsWith("/WEB-INF") || upper.startsWith("/META-INF") || path.contains("..")
+                || path.indexOf('\\') >= 0 || path.indexOf('\0') >= 0) {
+            return null;
+        }
+        return path.endsWith("/") ? path + "index.html" : path;
+    }
+
+    /** Hides the conditional headers (and, when its {@code If-Range} is stale, the range) from the servlet. */
+    private static final class WithoutConditionals extends HttpServletRequestWrapper {
+
+        private final boolean dropRange;
+
+        WithoutConditionals(HttpServletRequest request, boolean dropRange) {
+            super(request);
+            this.dropRange = dropRange;
+        }
+
+        private boolean hidden(String name) {
+            String lower = name.toLowerCase(Locale.ROOT);
+            return CONDITIONAL.contains(lower) || (dropRange && lower.equals("range"));
+        }
+
+        @Override
+        public String getHeader(String name) {
+            return hidden(name) ? null : super.getHeader(name);
+        }
+
+        @Override
+        public Enumeration<String> getHeaders(String name) {
+            return hidden(name) ? Collections.emptyEnumeration() : super.getHeaders(name);
+        }
+
+        @Override
+        public long getDateHeader(String name) {
+            return hidden(name) ? -1 : super.getDateHeader(name);
+        }
+
+        @Override
+        public int getIntHeader(String name) {
+            return hidden(name) ? -1 : super.getIntHeader(name);
+        }
+
+        @Override
+        public Enumeration<String> getHeaderNames() {
+            List<String> names = Collections.list(super.getHeaderNames());
+            names.removeIf(this::hidden);
+            return Collections.enumeration(names);
+        }
+    }
+
+    /** Drops the {@code ETag} and {@code Last-Modified} Tomcat sets; ours was set on the wrapped response before. */
+    private static final class WithoutTomcatValidators extends HttpServletResponseWrapper {
+
+        WithoutTomcatValidators(HttpServletResponse response) {
+            super(response);
+        }
+
+        private static boolean dropped(String name) {
+            return "etag".equalsIgnoreCase(name) || "last-modified".equalsIgnoreCase(name);
+        }
+
+        @Override
+        public void setHeader(String name, String value) {
+            if (!dropped(name)) {
+                super.setHeader(name, value);
+            }
+        }
+
+        @Override
+        public void addHeader(String name, String value) {
+            if (!dropped(name)) {
+                super.addHeader(name, value);
+            }
+        }
+
+        @Override
+        public void setDateHeader(String name, long date) {
+            if (!dropped(name)) {
+                super.setDateHeader(name, date);
+            }
+        }
+
+        @Override
+        public void addDateHeader(String name, long date) {
+            if (!dropped(name)) {
+                super.addDateHeader(name, date);
+            }
+        }
+    }
+}

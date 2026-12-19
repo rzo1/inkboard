@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<D:multistatus xmlns:D="DAV:" xmlns:a="urn:ietf:params:xml:ns:caldav"><D:response><D:href>/SOGo/dav/max.mustermann%40example.org/Calendar/personal/1F0D-6747A980-3-5E5E4B00.ics</D:href><D:propstat><D:status>HTTP/1.1 200 OK</D:status><D:prop><D:getetag>"gcs00000003"</D:getetag><a:calendar-data>BEGIN:VCALENDAR&#13;
+VERSION:2.0&#13;
+PRODID:-//Inverse inc./SOGo 5.11.2//EN&#13;
+BEGIN:VTIMEZONE&#13;
+TZID:Europe/Berlin&#13;
+X-LIC-LOCATION:Europe/Berlin&#13;
+BEGIN:DAYLIGHT&#13;
+TZOFFSETFROM:+0100&#13;
+TZOFFSETTO:+0200&#13;
+TZNAME:CEST&#13;
+DTSTART:19700329T020000&#13;
+RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU&#13;
+END:DAYLIGHT&#13;
+BEGIN:STANDARD&#13;
+TZOFFSETFROM:+0200&#13;
+TZOFFSETTO:+0100&#13;
+TZNAME:CET&#13;
+DTSTART:19701025T030000&#13;
+RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU&#13;
+END:STANDARD&#13;
+END:VTIMEZONE&#13;
+BEGIN:VEVENT&#13;
+UID:1F0D-6747A980-3-5E5E4B00&#13;
+SUMMARY:Teammeeting&#13;
+LOCATION:Büro 2.17&#13;
+CLASS:PUBLIC&#13;
+CREATED:20261102T081500Z&#13;
+DTSTAMP:20261102T081500Z&#13;
+LAST-MODIFIED:20261102T081500Z&#13;
+DTSTART;TZID=Europe/Berlin:20261102T093000&#13;
+DTEND;TZID=Europe/Berlin:20261102T103000&#13;
+RRULE:FREQ=WEEKLY;BYDAY=MO&#13;
+EXDATE;TZID=Europe/Berlin:20261214T093000&#13;
+TRANSP:OPAQUE&#13;
+BEGIN:VALARM&#13;
+ACTION:DISPLAY&#13;
+DESCRIPTION:Teammeeting&#13;
+TRIGGER;VALUE=DURATION:-PT15M&#13;
+END:VALARM&#13;
+END:VEVENT&#13;
+END:VCALENDAR&#13;
+</a:calendar-data></D:prop></D:propstat></D:response><D:response><D:href>2A3B-6747B100-1-4C1D2E00.ics</D:href><D:propstat><D:status>HTTP/1.1 200 OK</D:status><D:prop><D:getetag>"gcs00000001"</D:getetag><a:calendar-data>BEGIN:VCALENDAR&#13;
+VERSION:2.0&#13;
+PRODID:-//Inverse inc./SOGo 5.11.2//EN&#13;
+BEGIN:VEVENT&#13;
+UID:2A3B-6747B100-1-4C1D2E00&#13;
+SUMMARY:Geburtstag Oma Müller&#13;
+CLASS:PRIVATE&#13;
+CREATED:20240115T193000Z&#13;
+DTSTAMP:20240115T193000Z&#13;
+DTSTART;VALUE=DATE:19501210&#13;
+DTEND;VALUE=DATE:19501211&#13;
+RRULE:FREQ=YEARLY&#13;
+TRANSP:TRANSPARENT&#13;
+END:VEVENT&#13;
+END:VCALENDAR&#13;
+</a:calendar-data></D:prop></D:propstat></D:response><response xmlns="DAV:" xmlns:cal="urn:ietf:params:xml:ns:caldav"><href>https://mail.example.org/SOGo/dav/max.mustermann%40example.org/Calendar/personal/3C4D-6747C200-5-7A8B9C00.ics</href><propstat><prop><getetag>"gcs00000005"</getetag><cal:calendar-data><![CDATA[BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Inverse inc./SOGo 5.11.2//EN
+BEGIN:VEVENT
+UID:3C4D-6747C200-5-7A8B9C00
+SUMMARY:Größe prüfen – Müßiggang vermeiden
+LOCATION:Café Kränzchen\, Hauptstraße 5
+DTSTAMP:20261201T120000Z
+DTSTART;TZID=Europe/Berlin:20261215T140000
+DTEND;TZID=Europe/Berlin:20261215T153000
+END:VEVENT
+END:VCALENDAR
+]]></cal:calendar-data></prop><status>HTTP/1.1 200 OK</status></propstat></response><D:response><D:href>/SOGo/dav/max.mustermann%40example.org/Calendar/personal/4D5E-6747D300-2-1A2B3C00.ics</D:href><D:propstat><D:status>HTTP/1.1 200 OK</D:status><D:prop><D:getetag>"gcs00000002"</D:getetag></D:prop></D:propstat><D:propstat><D:status>HTTP/1.1 404 Not Found</D:status><D:prop><a:calendar-data/></D:prop></D:propstat></D:response><D:response><D:href>/SOGo/dav/max.mustermann%40example.org/Calendar/personal/5E6F-gone.ics</D:href><D:status>HTTP/1.1 404 Not Found</D:status></D:response></D:multistatus>

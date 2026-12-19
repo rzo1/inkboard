@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Inkboard</title>
+  <!-- full bleed; artwork kept inside the 80 % safe zone (circle of radius 205 around the center) -->
+  <rect width="512" height="512" fill="#3a3a3a"/>
+  <g transform="translate(256 256) scale(0.72) translate(-256 -256)">
+    <rect x="120" y="56" width="272" height="400" rx="28" fill="#1e1e1e"/>
+    <rect x="144" y="84" width="224" height="312" rx="6" fill="#e6e6e2"/>
+    <rect x="160" y="100" width="192" height="44" rx="4" fill="#2b2b2b"/>
+    <rect x="160" y="156" width="88" height="104" rx="4" fill="#8a8a8a"/>
+    <rect x="260" y="156" width="92" height="48" rx="4" fill="#b4b4b4"/>
+    <rect x="260" y="212" width="92" height="48" rx="4" fill="#5c5c5c"/>
+    <rect x="160" y="272" width="192" height="12" rx="3" fill="#6e6e6e"/>
+    <rect x="160" y="294" width="150" height="12" rx="3" fill="#9a9a9a"/>
+    <rect x="160" y="316" width="170" height="12" rx="3" fill="#9a9a9a"/>
+    <rect x="160" y="338" width="120" height="12" rx="3" fill="#b4b4b4"/>
+    <rect x="236" y="414" width="40" height="8" rx="4" fill="#4a4a4a"/>
+  </g>
+</svg>

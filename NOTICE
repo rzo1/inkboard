@@ -1,0 +1,18 @@
+Inkboard
+Copyright 2026 Richard Zowalla
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+It includes third-party software and assets that keep their own licenses:
+
+- Atkinson Hyperlegible font, Copyright 2020 Braille Institute of America, Inc.
+  SIL Open Font License 1.1 (OFL.txt next to the font files)
+- TeX hyphenation patterns (German reformed spelling, British English), hyph-utf8 package, MIT
+- Unicode CLDR Windows time zone mapping, Copyright Unicode, Inc., Unicode License v3
+- gridstack.js, Copyright 2019-2026 Alain Dumesny, MIT
+- kindle-dash dash.sh, Copyright 2021 Pascal Widdershoven, MIT (kindle/LICENSE.kindle-dash)
+- Libraries in the WAR and the Docker image (Flyway, TwelveMonkeys ImageIO, iCal4j, Apache Commons,
+  ThreeTen-Extra, QR Code generator library by Project Nayuki, PostgreSQL JDBC driver, Apache Log4j 2,
+  Apache TomEE)
+
+The full list with versions, licenses and sources is in THIRD_PARTY.md.

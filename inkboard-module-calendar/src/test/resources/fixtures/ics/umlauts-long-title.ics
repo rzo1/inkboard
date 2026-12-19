@@ -1,0 +1,44 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Inkboard//Fixture Umlaute//DE
+BEGIN:VEVENT
+UID:umlaute@example.org
+DTSTAMP:20261201T000000Z
+DTSTART;TZID=Europe/Berlin:20261216T180000
+DTEND;TZID=Europe/Berlin:20261216T190000
+SUMMARY:Größe messen & Müßiggang genießen – Ärger über Öl? Übung
+ !
+LOCATION:Straße der Einheit 1\, Fürth\; Hinterhof
+DESCRIPTION:Zeile 1\nZeile 2\, mit Komma
+END:VEVENT
+BEGIN:VEVENT
+UID:sehr-lang@example.org
+DTSTAMP:20261201T000000Z
+DTSTART;TZID=Europe/Berlin:20261217T190000
+DTEND;TZID=Europe/Berlin:20261217T220000
+SUMMARY:Jahreshauptversammlung des Fördervereins der Grundschule am Märch
+ enwald mit Bericht des Vorstands, Kassenprüfung, Entlastung, Neuwahlen, A
+ nträgen zur Satzungsänderung und anschließendem gemütlichen Beisammens
+ ein bei Glühwein, Lebkuchen und Bratäpfeln; Jahreshauptversammlung des F
+ ördervereins der Grundschule am Märchenwald mit Bericht des Vorstands, K
+ assenprüfung, Entlastung, Neuwahlen, Anträgen zur Satzungsänderung und 
+ anschließendem gemütlichen Beisammensein bei Glühwein, Lebkuchen und Br
+ atäpfeln; Jahreshauptversammlung des Fördervereins der Grundschule am M
+ ärchenwald mit Bericht des Vorstands, Kassenprüfung, Entlastung, Neuwahl
+ en, Anträgen zur Satzungsänderung und anschließendem gemütlichen Beisa
+ mmensein bei Glühwein, Lebkuchen und Bratäpfeln; Jahreshauptversammlung 
+ des Fördervereins der Grundschule am Märchenwald mit Bericht des Vorstan
+ ds, Kassenprüfung, Entlastung, Neuwahlen, Anträgen zur Satzungsänderung
+  und anschließendem gemütlichen Beisammensein bei Glühwein, Lebkuchen u
+ nd Bratäpfeln;
+END:VEVENT
+BEGIN:VEVENT
+UID:mittel-lang@example.org
+DTSTAMP:20261201T000000Z
+DTSTART;TZID=Europe/Berlin:20261218T080000
+DTEND;TZID=Europe/Berlin:20261218T083000
+SUMMARY:Übergabe der Schlüssel für die Gemeindehalle an den Hausmeister 
+ Herrn Größmann und Besprechung der Heizungsablesung vor den Ferien
+LOCATION:Gemeindehalle\nEingang Süd
+END:VEVENT
+END:VCALENDAR

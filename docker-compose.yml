@@ -1,0 +1,115 @@
+# Inkboard with its PostgreSQL database: two services, one network, the database never published.
+#
+# Before the first start:
+#   mkdir -p secrets && openssl rand -base64 32 | tr -d '\n' > secrets/db_password.txt
+#   sudo chown 568:568 secrets/db_password.txt && sudo chmod 400 secrets/db_password.txt
+#   (compose bind-mounts the file with its host owner and mode; uid/gid/mode of a secret are ignored without
+#   Swarm. Inkboard runs as 568 and must be able to read it; postgres reads it as root. README "Docker compose".)
+#   (optional) put INKBOARD_ADMIN_BOOTSTRAP_PASSWORD=... into .env; otherwise Inkboard generates one and logs
+#   it once at WARN: docker compose logs inkboard | grep -i bootstrap
+#   docker compose up -d
+#
+# The Inkboard image: INKBOARD_IMAGE (default inkboard:latest), built from the Dockerfile at the repository root
+# (scripts/build-image.sh; multi-arch amd64/arm64 with --platform, see README "Docker image").
+# Host port: INKBOARD_HTTP_PORT (default 8080), plain HTTP on the LAN (the Kindle cannot do modern TLS).
+#
+# The Inkboard container runs as UID/GID 568 with a read-only root file system: only /data (volume) and the tmpfs
+# mounts below are writable. "docker compose stop" sends SIGTERM; Inkboard stops cleanly within a few seconds
+# (stop_grace_period 30 s). Healthy only when /health/ready answers 200 (database reachable, startup complete).
+#
+# TrueNAS SCALE (Apps > Discover Apps > Custom App > "Install via YAML"):
+#   - replace the named volumes by host paths on your pool, e.g.
+#       /mnt/tank/apps/inkboard/data      -> /data                     (owner 568:568, Inkboard's user)
+#       /mnt/tank/apps/inkboard/postgres  -> /var/lib/postgresql       (the postgres image fixes its own owner)
+#   - put the password file on the pool (e.g. /mnt/tank/apps/inkboard/secrets/db_password.txt, owner 568:568,
+#     mode 400) and use that
+#     absolute path below, or set POSTGRES_PASSWORD / INKBOARD_DB_PASSWORD as environment variables instead
+#     of the *_FILE variables (both services need the same value).
+#   - back up both paths: /data holds secret.key, without which encrypted settings (CalDAV passwords, API
+#     keys) cannot be read; the database holds everything else. The admin UI also offers a logical backup
+#     (Settings > Backup); see README "Backup and restore".
+#
+# PostgreSQL major upgrades (18 -> 19 ...) need a dump and restore: README "PostgreSQL major upgrade".
+
+name: inkboard
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: inkboard
+      POSTGRES_USER: inkboard
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+      # TCP (also inside the compose network, i.e. Inkboard): password, scram-sha-256. The Unix socket inside the
+      # postgres container: trust, so the backup/restore/upgrade commands of the README ("docker compose exec
+      # postgres psql/pg_dump ...") need no password; only who may "docker exec" (root-equivalent on the host)
+      # reaches that socket. Applies when the volume is initialized (first start).
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --auth-local=trust
+    secrets:
+      - db_password
+    volumes:
+      # PostgreSQL 18 images keep their data below /var/lib/postgresql/<major>/docker
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -q -U inkboard -d inkboard"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    stop_grace_period: 30s
+
+  inkboard:
+    image: ${INKBOARD_IMAGE:-inkboard:latest}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    user: "568:568"
+    read_only: true
+    tmpfs:
+      # java.io.tmpdir is /usr/local/tomee/temp; work/ holds Tomcat's per-application work files; nothing is written
+      # to logs/ (everything goes to the console), it only has to exist and be writable. With options, Docker mounts
+      # a tmpfs as root:root 755, unwritable for 568: hence uid/gid/mode (/tmp: the usual 1777).
+      - /tmp:size=64m,mode=1777
+      - /usr/local/tomee/temp:size=256m,uid=568,gid=568,mode=0700
+      - /usr/local/tomee/work:size=64m,uid=568,gid=568,mode=0700
+      - /usr/local/tomee/logs:size=16m,uid=568,gid=568,mode=0700
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    # the JVM heap is half of this limit (-XX:MaxRAMPercentage=50 in setenv.sh); at least 768 MB
+    mem_limit: 1g
+    environment:
+      INKBOARD_DATA_DIR: /data
+      INKBOARD_DB_URL: jdbc:postgresql://postgres:5432/inkboard
+      INKBOARD_DB_USER: inkboard
+      INKBOARD_DB_PASSWORD_FILE: /run/secrets/db_password
+      INKBOARD_ADMIN_BOOTSTRAP_PASSWORD: ${INKBOARD_ADMIN_BOOTSTRAP_PASSWORD:-}
+      TZ: Europe/Berlin
+    secrets:
+      - db_password
+    volumes:
+      - data:/data
+    ports:
+      - "${INKBOARD_HTTP_PORT:-8080}:8080"
+    healthcheck:
+      # the image's own healthcheck: only HTTP 200 from /health/ready is healthy (503 while the database is down or
+      # Inkboard is starting, 404 if no application runs); the container's start guard additionally ends the JVM
+      # when the application did not start, so "restart" applies
+      test: ["CMD", "/usr/local/bin/inkboard-healthcheck"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+      start_interval: 5s
+    stop_grace_period: 30s
+
+secrets:
+  db_password:
+    file: ./secrets/db_password.txt
+
+volumes:
+  data:
+  pgdata:

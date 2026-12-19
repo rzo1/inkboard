@@ -1,0 +1,7 @@
+{
+  "_fixtureNote": "FROM DOCUMENTATION, UNVERIFIED AGAINST THE LIVE API. Hand-written ErrorResponse (RFC 7807) per the OpenBoards 1.0.3 OpenAPI schema; title/detail/errorCode texts are placeholders.",
+  "title": "Not found",
+  "detail": "No stop-place found for the given dhid",
+  "status": "404",
+  "errorCode": "PLACEHOLDER-404"
+}

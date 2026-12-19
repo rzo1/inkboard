@@ -1,0 +1,510 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>dev.inkboard</groupId>
+    <artifactId>inkboard-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>inkboard-app</artifactId>
+  <packaging>war</packaging>
+  <name>Inkboard :: App (WAR)</name>
+  <description>Deployable WAR: wiring of all modules, resources.xml, PWA static files; container configuration (log4j2.xml, server.xml, setenv.sh) for tomee:run, the IT distribution and the image.</description>
+
+  <properties>
+    <!-- Data directory of a local "tomee:run". Inside target/, so it is never committed. -->
+    <inkboard.data.dir>${project.build.directory}/inkboard-data</inkboard.data.dir>
+    <inkboard.http.port>8080</inkboard.http.port>
+    <!-- TomEE distribution with Inkboard's container libraries and configuration, built for DistributionIT -->
+    <inkboard.distribution.dir>${project.build.directory}/inkboard-tomee</inkboard.distribution.dir>
+    <skipITs>false</skipITs>
+    <!--
+      Dev-only frontend files that must not ship: the browser test page, the test suites, the editor's mock backend
+      and the READMEs. They are served from the source tree by scripts/browser-check-frontend.sh (or any static
+      server). To include them in a local WAR anyway: -Dinkboard.war.excludes=none
+    -->
+    <inkboard.war.excludes>editor/tests/**,editor/tests.html,editor/mock-api.js,**/README.md</inkboard.war.excludes>
+    <!-- Tomcat of TomEE ${version.tomee} (tomee-project: tomcat.version); compile-only API of the start guard -->
+    <version.tomcat>11.0.27</version.tomcat>
+  </properties>
+
+  <dependencies>
+    <!-- Inkboard modules -->
+    <dependency>
+      <groupId>dev.inkboard</groupId>
+      <artifactId>inkboard-core</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>dev.inkboard</groupId>
+      <artifactId>inkboard-module-calendar</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>dev.inkboard</groupId>
+      <artifactId>inkboard-module-weather</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>dev.inkboard</groupId>
+      <artifactId>inkboard-module-mealplan</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>dev.inkboard</groupId>
+      <artifactId>inkboard-module-messages</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>dev.inkboard</groupId>
+      <artifactId>inkboard-module-photo</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>dev.inkboard</groupId>
+      <artifactId>inkboard-module-todo</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>dev.inkboard</groupId>
+      <artifactId>inkboard-module-transit</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>dev.inkboard</groupId>
+      <artifactId>inkboard-module-waste</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>dev.inkboard</groupId>
+      <artifactId>inkboard-module-wifi</artifactId>
+    </dependency>
+
+    <!--
+      Compile-only: Tomcat's API for the container-level start guard (src/tomcat, lib/inkboard-tomcat.jar); the
+      server provides it. Not packaged into the WAR.
+    -->
+    <dependency>
+      <groupId>org.apache.tomcat</groupId>
+      <artifactId>tomcat-catalina</artifactId>
+      <version>${version.tomcat}</version>
+      <scope>provided</scope>
+    </dependency>
+
+    <!--
+      Not packaged: the PostgreSQL driver and the Log4j2 implementation live in the container's lib directory
+      (see <libs> of the tomee-maven-plugin below). Here only for the embedded ITs, which also start their
+      PostgreSQL server through inkboard-testsupport (Testcontainers).
+    -->
+    <dependency>
+      <groupId>dev.inkboard</groupId>
+      <artifactId>inkboard-testsupport</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.logging.log4j</groupId>
+      <artifactId>log4j-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.logging.log4j</groupId>
+      <artifactId>log4j-jul</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.logging.log4j</groupId>
+      <artifactId>log4j-slf4j2-impl</artifactId>
+      <scope>test</scope>
+    </dependency>
+
+    <!-- test: full TomEE MicroProfile stack embedded in the failsafe JVM -->
+    <dependency>
+      <groupId>org.apache.tomee</groupId>
+      <artifactId>tomee-embedded</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <!-- the library set of the TomEE MicroProfile distribution -->
+      <groupId>org.apache.tomee.bom</groupId>
+      <artifactId>tomee-microprofile</artifactId>
+      <version>${version.tomee}</version>
+      <type>pom</type>
+      <scope>test</scope>
+      <exclusions>
+        <!--
+          SAML / WS-Security libraries of the distribution: not needed by Inkboard, and the only
+          artifacts that are not on Maven Central (the BOM declares the Shibboleth repository for
+          them). Excluded so that no third-party-repository jar is on the test classpath.
+        -->
+        <exclusion>
+          <groupId>org.opensaml</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>net.shibboleth</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <!-- as on the server (<libs> below): Log4j2 is the only SLF4J provider -->
+        <exclusion>
+          <groupId>org.slf4j</groupId>
+          <artifactId>slf4j-jdk14</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <!-- WifiIT decodes the Kindle PNG's QR code back to its payload -->
+      <groupId>com.google.zxing</groupId>
+      <artifactId>core</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.google.zxing</groupId>
+      <artifactId>javase</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.assertj</groupId>
+      <artifactId>assertj-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <finalName>inkboard</finalName>
+    <plugins>
+      <!--
+        The JVM-wide resolver guard (JEP 418 InetAddressResolverProvider, src/resolver): JDK-only classes, built
+        into target/tomee-lib/inkboard-resolver.jar, which the tomee-maven-plugin copies into lib/ (<lib> below);
+        bin/setenv.sh puts it on the JVM class path (the JDK loads resolver providers with the system class loader).
+      -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <executions>
+          <execution>
+            <!--
+              the unit test of the resolver guard (package dev.inkboard.resolver) needs its classes; compiled into
+              test-classes without the service file, so the surefire JVM does not install the provider
+            -->
+            <id>default-testCompile</id>
+            <configuration>
+              <compileSourceRoots>
+                <compileSourceRoot>${project.basedir}/src/test/java</compileSourceRoot>
+                <compileSourceRoot>${project.basedir}/src/resolver/java</compileSourceRoot>
+                <compileSourceRoot>${project.basedir}/src/tomcat/java</compileSourceRoot>
+              </compileSourceRoots>
+            </configuration>
+          </execution>
+          <execution>
+            <!--
+              The container-level start guard (src/tomcat, dev.inkboard.tomcat.ApplicationStartGuard, declared in
+              conf/server.xml): exits the JVM when the ROOT application did not start, so a container restarts instead
+              of answering 404 forever. Built into target/tomee-lib/inkboard-tomcat.jar, copied into lib/ like the
+              resolver jar.
+            -->
+            <id>compile-tomcat-guard</id>
+            <phase>process-classes</phase>
+            <goals>
+              <goal>compile</goal>
+            </goals>
+            <configuration>
+              <compileSourceRoots>
+                <compileSourceRoot>${project.basedir}/src/tomcat/java</compileSourceRoot>
+              </compileSourceRoots>
+              <outputDirectory>${project.build.directory}/tomcat-classes</outputDirectory>
+            </configuration>
+          </execution>
+          <execution>
+            <id>compile-resolver</id>
+            <phase>process-classes</phase>
+            <goals>
+              <goal>compile</goal>
+            </goals>
+            <configuration>
+              <!--
+                plus the SPI's address classification, compiled from the same source file, so the URL guard and the
+                resolver guard cannot drift apart (the jar stays JDK-only: the two SPI classes have no other imports)
+              -->
+              <compileSourceRoots>
+                <compileSourceRoot>${project.basedir}/src/resolver/java</compileSourceRoot>
+                <compileSourceRoot>${project.basedir}/../inkboard-spi/src/main/java</compileSourceRoot>
+              </compileSourceRoots>
+              <includes>
+                <include>dev/inkboard/resolver/**/*.java</include>
+                <include>dev/inkboard/spi/net/AddressClassifier.java</include>
+                <include>dev/inkboard/spi/net/BlockReason.java</include>
+              </includes>
+              <outputDirectory>${project.build.directory}/resolver-classes</outputDirectory>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-resources-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>resolver-resources</id>
+            <phase>process-classes</phase>
+            <goals>
+              <goal>copy-resources</goal>
+            </goals>
+            <configuration>
+              <outputDirectory>${project.build.directory}/resolver-classes</outputDirectory>
+              <resources>
+                <resource>
+                  <directory>${project.basedir}/src/resolver/resources</directory>
+                </resource>
+              </resources>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>tomcat-guard-jar</id>
+            <phase>prepare-package</phase>
+            <goals>
+              <goal>jar</goal>
+            </goals>
+            <configuration>
+              <classesDirectory>${project.build.directory}/tomcat-classes</classesDirectory>
+              <classifier>tomcat</classifier>
+              <outputDirectory>${project.build.directory}/tomee-lib</outputDirectory>
+            </configuration>
+          </execution>
+          <execution>
+            <id>resolver-jar</id>
+            <phase>prepare-package</phase>
+            <goals>
+              <goal>jar</goal>
+            </goals>
+            <configuration>
+              <classesDirectory>${project.build.directory}/resolver-classes</classesDirectory>
+              <classifier>resolver</classifier>
+              <outputDirectory>${project.build.directory}/tomee-lib</outputDirectory>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-war-plugin</artifactId>
+        <configuration>
+          <failOnMissingWebXml>false</failOnMissingWebXml>
+          <warSourceExcludes>${inkboard.war.excludes}</warSourceExcludes>
+          <!-- also from the archive, so stale copies in target/inkboard/ (builds without clean) never ship -->
+          <packagingExcludes>${inkboard.war.excludes}</packagingExcludes>
+        </configuration>
+      </plugin>
+
+      <!-- E2E tests (*IT.java) run against the packaged WAR -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
+        <executions>
+          <execution>
+            <goals>
+              <goal>integration-test</goal>
+              <goal>verify</goal>
+            </goals>
+          </execution>
+        </executions>
+        <configuration>
+          <!--
+            One JVM per IT class: tomee-embedded registers its REST service (and with it /health) only
+            for the first container started in a JVM.
+          -->
+          <forkCount>1</forkCount>
+          <reuseForks>false</reuseForks>
+          <!--
+            Black-box setup like a real server: the libraries packaged into the WAR are taken off the
+            test classpath, so the application can only load them from its own WEB-INF/lib.
+            The PostgreSQL driver and Log4j2 stay: on the server they are container libraries as well.
+          -->
+          <classpathDependencyExcludes>
+            <!-- the WAR's modules; inkboard-testsupport (the test PostgreSQL) stays on the test side -->
+            <classpathDependencyExclude>dev.inkboard:inkboard-spi</classpathDependencyExclude>
+            <classpathDependencyExclude>dev.inkboard:inkboard-core</classpathDependencyExclude>
+            <classpathDependencyExclude>dev.inkboard:inkboard-module-calendar</classpathDependencyExclude>
+            <classpathDependencyExclude>dev.inkboard:inkboard-module-weather</classpathDependencyExclude>
+            <classpathDependencyExclude>dev.inkboard:inkboard-module-mealplan</classpathDependencyExclude>
+            <classpathDependencyExclude>dev.inkboard:inkboard-module-messages</classpathDependencyExclude>
+            <classpathDependencyExclude>dev.inkboard:inkboard-module-photo</classpathDependencyExclude>
+            <classpathDependencyExclude>dev.inkboard:inkboard-module-todo</classpathDependencyExclude>
+            <classpathDependencyExclude>dev.inkboard:inkboard-module-transit</classpathDependencyExclude>
+            <classpathDependencyExclude>dev.inkboard:inkboard-module-wifi</classpathDependencyExclude>
+            <classpathDependencyExclude>io.nayuki:qrcodegen</classpathDependencyExclude>
+            <classpathDependencyExclude>dev.inkboard:inkboard-module-waste</classpathDependencyExclude>
+            <classpathDependencyExclude>org.flywaydb:*</classpathDependencyExclude>
+            <classpathDependencyExclude>com.twelvemonkeys.imageio:*</classpathDependencyExclude>
+            <classpathDependencyExclude>com.twelvemonkeys.common:*</classpathDependencyExclude>
+          </classpathDependencyExcludes>
+          <!-- as on the server: the resolver guard on the JVM class path -->
+          <additionalClasspathElements>
+            <additionalClasspathElement>${project.build.directory}/tomee-lib/inkboard-resolver.jar</additionalClasspathElement>
+          </additionalClasspathElements>
+          <systemPropertyVariables>
+            <inkboard.it.resolver.jar>${project.build.directory}/tomee-lib/inkboard-resolver.jar</inkboard.it.resolver.jar>
+            <inkboard.it.war>${project.build.directory}/${project.build.finalName}.war</inkboard.it.war>
+            <inkboard.it.workdir>${project.build.directory}/it</inkboard.it.workdir>
+            <inkboard.it.tomee.home>${inkboard.distribution.dir}</inkboard.it.tomee.home>
+            <!-- real DWD fixtures (station catalog, MOSMIX_L KMZ) served by the local stub of WeatherIT -->
+            <inkboard.it.dwd.fixtures>${project.basedir}/../inkboard-module-weather/src/test/resources/dwd</inkboard.it.dwd.fixtures>
+            <!-- the embedded ITs use the server's Log4j2 configuration -->
+            <log4j2.configurationFile>${project.basedir}/src/main/tomee/conf/log4j2.xml</log4j2.configurationFile>
+          </systemPropertyVariables>
+        </configuration>
+      </plugin>
+
+      <!--
+        Local run on TomEE ${version.tomee} MicroProfile, deployed as ROOT context:
+          mvn -pl inkboard-app -am -Prun package      (builds what is needed, then runs; no install)
+          mvn -pl inkboard-app tomee:run              (after "mvn install"; runs the WAR built last)
+        "mvn -pl inkboard-app -am tomee:run" cannot work with this plugin: tomee:run neither forks the build
+        lifecycle nor has a skip switch, so with -am it would start an empty TomEE in the parent POM first.
+      -->
+      <plugin>
+        <groupId>org.apache.tomee.maven</groupId>
+        <artifactId>tomee-maven-plugin</artifactId>
+        <version>${version.tomee}</version>
+        <configuration>
+          <tomeeVersion>${version.tomee}</tomeeVersion>
+          <tomeeClassifier>microprofile</tomeeClassifier>
+          <context>ROOT</context>
+          <!-- default true: starts TomEE with -Dtomee.remote.support=true, which opens /tomee/ejb -->
+          <ejbRemote>false</ejbRemote>
+          <tomeeHttpPort>${inkboard.http.port}</tomeeHttpPort>
+          <!--
+            Container libraries. THE one list: "tomee:run", the distribution built for
+            DistributionIT (target/inkboard-tomee) and later the Docker image all get lib/ from here.
+            Files from src/main/tomee/conf (log4j2.xml) and src/main/tomee/bin (setenv.sh) are
+            copied by the plugin as well.
+          -->
+          <libs>
+            <!-- only one SLF4J provider in the container: Log4j2 -->
+            <lib>remove:slf4j-jdk14</lib>
+            <lib>org.apache.logging.log4j:log4j-api:${version.log4j2}</lib>
+            <lib>org.apache.logging.log4j:log4j-core:${version.log4j2}</lib>
+            <lib>org.apache.logging.log4j:log4j-jul:${version.log4j2}</lib>
+            <lib>org.apache.logging.log4j:log4j-slf4j2-impl:${version.log4j2}</lib>
+            <!--
+              JDBC driver of the container-managed DataSources (PostgreSQL). "remove:postgresql-" first: lib/ of an
+              existing target/apache-tomee or target/inkboard-tomee keeps jars of earlier builds, and two driver
+              versions on the container class path would be loaded in undefined order.
+            -->
+            <lib>remove:postgresql-</lib>
+            <lib>org.postgresql:postgresql:${version.postgresql}</lib>
+          </libs>
+          <!-- copied into lib/ as well: inkboard-resolver.jar (built above) -->
+          <lib>${project.build.directory}/tomee-lib</lib>
+          <!--
+            "tomee:run" starts the JVM itself (no catalina.sh, so no setenv.sh): same class path
+            additions and options as bin/setenv.sh. The log manager class must be on the JVM class path.
+          -->
+          <classpaths>
+            <classpath>${project.build.directory}/apache-tomee/lib/log4j-api-${version.log4j2}.jar</classpath>
+            <classpath>${project.build.directory}/apache-tomee/lib/log4j-core-${version.log4j2}.jar</classpath>
+            <classpath>${project.build.directory}/apache-tomee/lib/log4j-jul-${version.log4j2}.jar</classpath>
+            <classpath>${project.build.directory}/apache-tomee/lib/inkboard-resolver.jar</classpath>
+          </classpaths>
+          <!-- native access: Tomcat loads its native library through a restricted method (JDK 24+ warns) -->
+          <args>--enable-native-access=ALL-UNNAMED -Djava.util.logging.manager=org.apache.logging.log4j.jul.LogManager -Dlog4j2.julLoggerAdapter=org.apache.logging.log4j.jul.CoreLoggerAdapter</args>
+          <systemVariables>
+            <openejb.log.factory>log4j2</openejb.log.factory>
+            <log4j2.configurationFile>${project.build.directory}/apache-tomee/conf/log4j2.xml</log4j2.configurationFile>
+            <inkboard.data.dir>${inkboard.data.dir}</inkboard.data.dir>
+            <java.awt.headless>true</java.awt.headless>
+          </systemVariables>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+
+  <profiles>
+    <!--
+      Screenshot galleries of widgets that need core + a feature module (demo data, fixed clock, production renderer):
+        mvn -q -Pgallery -pl inkboard-app -am test
+          calendar (M2):  inkboard-app/target/gallery/index.html
+          weather (M3):   inkboard-app/target/gallery/weather/index.html
+          warnings:       inkboard-app/target/gallery/warnings/index.html
+      (the core widgets' gallery is in inkboard-core, same profile id)
+      The final gallery of all modules (M9) is not a profile: scripts/gallery.sh writes target/gallery/final/.
+    -->
+    <profile>
+      <id>gallery</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-surefire-plugin</artifactId>
+            <configuration>
+              <test>ModuleGalleryRender,WeatherGalleryRender,WarningsGalleryRender</test>
+              <failIfNoSpecifiedTests>false</failIfNoSpecifiedTests>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+    <!--
+      Builds the Inkboard TomEE distribution (TomEE MicroProfile zip + <libs> + conf + bin + ROOT.war)
+      in target/inkboard-tomee before the ITs; DistributionIT starts it with bin/catalina.sh.
+      Not active with -DskipITs.
+    -->
+    <profile>
+      <id>distribution-for-its</id>
+      <activation>
+        <property>
+          <name>skipITs</name>
+          <value>!true</value>
+        </property>
+      </activation>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.tomee.maven</groupId>
+            <artifactId>tomee-maven-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>build-distribution</id>
+                <phase>pre-integration-test</phase>
+                <goals>
+                  <goal>build</goal>
+                </goals>
+                <configuration>
+                  <catalinaBase>${inkboard.distribution.dir}</catalinaBase>
+                  <zip>false</zip>
+                  <attach>false</attach>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+    <!-- "mvn -pl inkboard-app -am -Prun package": package the WAR, then start TomEE with it -->
+    <profile>
+      <id>run</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.tomee.maven</groupId>
+            <artifactId>tomee-maven-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>run-after-package</id>
+                <phase>package</phase>
+                <goals>
+                  <goal>run</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
+</project>

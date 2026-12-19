@@ -1,0 +1,1172 @@
+{
+ "_derived": "DERIVED fixture, not a live response: copy of efa-bw-dm-lauffen-bahnhof-2026-12-06.json in this directory (real EFA-BW XML_DM_REQUEST rapidJSON, recorded 2026-12-06), trimmed to the first 10 stopEvents and edited by hand: stopEvents[1] (MEX12 to Tuebingen 13:07Z) got isCancelled=true; stopEvents[3] (MEX18 to Tuebingen 13:40Z) got realtimeStatus [\"TRIP_CANCELLED\"] without isCancelled.",
+ "serverInfo": {
+  "controllerVersion": "10.6.34.3",
+  "serverID": "bw-ww35",
+  "virtDir": "nvbw",
+  "serverTime": "2026-12-06T13:47:44",
+  "calcTime": 131.419,
+  "logRequestId": "7698c4a6709a4bc8"
+ },
+ "version": "11.0.6.72",
+ "systemMessages": [],
+ "locations": [
+  {
+   "id": "de:08125:1438",
+   "isGlobalId": true,
+   "name": "Lauffen (Neckar), Lauffen (N)",
+   "disassembledName": "Lauffen (N)",
+   "coord": [
+    5712246.0,
+    1018071.0
+   ],
+   "type": "stop",
+   "parent": {
+    "id": "placeID:8125056:1",
+    "name": "Lauffen (Neckar)",
+    "type": "locality"
+   },
+   "assignedStops": [
+    {
+     "id": "de:08125:1438",
+     "isGlobalId": true,
+     "name": "Lauffen (N)",
+     "type": "stop",
+     "coord": [
+      5712246.0,
+      1018071.0
+     ],
+     "parent": {
+      "name": "Lauffen (Neckar)",
+      "type": "locality"
+     },
+     "productClasses": [
+      1,
+      5,
+      6,
+      13
+     ],
+     "connectingMode": 100,
+     "properties": {
+      "stopId": "5401438"
+     }
+    }
+   ],
+   "properties": {
+    "stopId": "5401438"
+   }
+  }
+ ],
+ "stopEvents": [
+  {
+   "realtimeStatus": [
+    "MONITORED"
+   ],
+   "isRealtimeControlled": true,
+   "location": {
+    "id": "de:08125:1438:3:2",
+    "isGlobalId": true,
+    "name": "Lauffen (N)",
+    "disassembledName": "2",
+    "type": "platform",
+    "pointType": "TRACK",
+    "coord": [
+     5712150.0,
+     1018140.0
+    ],
+    "properties": {
+     "occupancy": "MANY_SEATS",
+     "stopId": "5401438",
+     "area": "3",
+     "platform": "2",
+     "platformName": "2",
+     "plannedPlatformName": "2"
+    },
+    "parent": {
+     "id": "de:08125:1438",
+     "isGlobalId": true,
+     "name": "Lauffen (N)",
+     "type": "stop",
+     "parent": {
+      "name": "Lauffen (Neckar)",
+      "type": "locality"
+     },
+     "properties": {
+      "stopId": "5401438"
+     }
+    }
+   },
+   "departureTimePlanned": "2026-12-06T12:51:00Z",
+   "departureTimeBaseTimetable": "2026-12-06T12:51:00Z",
+   "departureTimeEstimated": "2026-12-06T12:59:00Z",
+   "transportation": {
+    "id": "ddb:90MEX:A:H:j26",
+    "name": "R-Bahn MEX12",
+    "number": "MEX12",
+    "product": {
+     "id": 8,
+     "class": 13,
+     "name": "R-Bahn",
+     "iconId": 6
+    },
+    "operator": {
+     "code": "SBS",
+     "id": "SBS",
+     "name": "DB Regio Stuttgart GmbH"
+    },
+    "destination": {
+     "id": "5400026",
+     "name": "Heilbronn Hauptbahnhof",
+     "type": "stop"
+    },
+    "properties": {
+     "trainName": "Regional-Express",
+     "trainType": "NRE",
+     "trainNumber": "19230",
+     "tripCode": 62,
+     "lineDisplay": "LINE",
+     "globalId": "de:nvbw:90T12_:",
+     "OperatorURL": "https://regional.bahn.de/regionen/baden-wuerttemberg/ueb/partner/db-regio-stuttgart"
+    },
+    "origin": {
+     "id": "8011000",
+     "name": "Tübingen Hauptbahnhof",
+     "type": "stop"
+    }
+   },
+   "infos": [
+    {
+     "timestamps": {
+      "creation": "2026-11-12T08:43:00Z"
+     },
+     "priority": "normal",
+     "id": "VVS-ems-28976",
+     "version": 1,
+     "type": "lineInfo",
+     "properties": {
+      "publisher": "ems.comm.addinfo",
+      "infoType": "lineInfo",
+      "sourceSystemID": "live_efa_config"
+     },
+     "infoLinks": [
+      {
+       "urlText": "Heilbronn - Bietigheim: nächtliche Zugausfälle wegen Instandhaltungsmaßnahmen",
+       "url": "http://nohost",
+       "content": "<div>Wegen Instandhaltungsmaßnahmen kommt es bei den Linien MEX12/18 in der Nacht 5./.6. Dezember von ca. 22:00 bis 05:00 Uhr, in den Nächten bis 9./10. Dezember 2026 zu jeweils von ca. 22:00 bis 01:00 Uhr zu Zugausfällen zwischen Bietigheim und Heilbronn. Es fahren Ersatzbusse.</div>",
+       "subtitle": "Heilbronn - Bietigheim: nächtliche Zugausfälle wegen Instandhaltungsmaßnahmen",
+       "htmlText": "<div>Wegen Instandhaltungsmaßnahmen kommt es bei den Linien MEX12/18 in der Nacht 5./.6. Dezember von ca. 22:00 bis 05:00 Uhr, in den Nächten bis 9./10. Dezember 2026 zu jeweils von ca. 22:00 bis 01:00 Uhr zu Zugausfällen zwischen Bietigheim und Heilbronn. Es fahren Ersatzbusse.</div>"
+      }
+     ]
+    }
+   ],
+   "hints": [
+    {
+     "content": "WLAN verfügbar",
+     "providerCode": "A__WV",
+     "type": "Timetable",
+     "properties": {
+      "subnet": "ddb"
+     }
+    },
+    {
+     "content": "Verspätung aus vorheriger Fahrt",
+     "providerCode": "ddb90MEXAH_IncidentCall62_5401438_1",
+     "type": "RTIncidentCall",
+     "properties": {
+      "subnet": "ddb"
+     }
+    }
+   ],
+   "properties": {
+    "AVMSTripID": "19230-SBSMEX-8000141-120500"
+   }
+  },
+  {
+   "realtimeStatus": [
+    "MONITORED"
+   ],
+   "isRealtimeControlled": true,
+   "location": {
+    "id": "de:08125:1438:3:3",
+    "isGlobalId": true,
+    "name": "Lauffen (N)",
+    "disassembledName": "3",
+    "type": "platform",
+    "pointType": "TRACK",
+    "coord": [
+     5712136.0,
+     1018136.0
+    ],
+    "properties": {
+     "occupancy": "MANY_SEATS",
+     "stopId": "5401438",
+     "area": "3",
+     "platform": "3",
+     "platformName": "3",
+     "plannedPlatformName": "3"
+    },
+    "parent": {
+     "id": "de:08125:1438",
+     "isGlobalId": true,
+     "name": "Lauffen (N)",
+     "type": "stop",
+     "parent": {
+      "name": "Lauffen (Neckar)",
+      "type": "locality"
+     },
+     "properties": {
+      "stopId": "5401438"
+     }
+    }
+   },
+   "departureTimePlanned": "2026-12-06T13:07:00Z",
+   "departureTimeBaseTimetable": "2026-12-06T13:07:00Z",
+   "departureTimeEstimated": "2026-12-06T13:08:00Z",
+   "transportation": {
+    "id": "ddb:90MEX:A:R:j26",
+    "name": "R-Bahn MEX12",
+    "number": "MEX12",
+    "product": {
+     "id": 8,
+     "class": 13,
+     "name": "R-Bahn",
+     "iconId": 6
+    },
+    "operator": {
+     "code": "SBS",
+     "id": "SBS",
+     "name": "DB Regio Stuttgart GmbH"
+    },
+    "destination": {
+     "id": "8011000",
+     "name": "Tübingen Hauptbahnhof",
+     "type": "stop"
+    },
+    "properties": {
+     "trainName": "Regional-Express",
+     "trainType": "NRE",
+     "trainNumber": "19227",
+     "tripCode": 270,
+     "lineDisplay": "LINE",
+     "globalId": "de:nvbw:90T12_:",
+     "OperatorURL": "https://regional.bahn.de/regionen/baden-wuerttemberg/ueb/partner/db-regio-stuttgart"
+    },
+    "origin": {
+     "id": "5400026",
+     "name": "Heilbronn Hauptbahnhof",
+     "type": "stop"
+    }
+   },
+   "infos": [
+    {
+     "timestamps": {
+      "creation": "2026-11-12T08:43:00Z"
+     },
+     "priority": "normal",
+     "id": "VVS-ems-28976",
+     "version": 1,
+     "type": "lineInfo",
+     "properties": {
+      "publisher": "ems.comm.addinfo",
+      "infoType": "lineInfo",
+      "sourceSystemID": "live_efa_config"
+     },
+     "infoLinks": [
+      {
+       "urlText": "Heilbronn - Bietigheim: nächtliche Zugausfälle wegen Instandhaltungsmaßnahmen",
+       "url": "http://nohost",
+       "content": "<div>Wegen Instandhaltungsmaßnahmen kommt es bei den Linien MEX12/18 in der Nacht 5./.6. Dezember von ca. 22:00 bis 05:00 Uhr, in den Nächten bis 9./10. Dezember 2026 zu jeweils von ca. 22:00 bis 01:00 Uhr zu Zugausfällen zwischen Bietigheim und Heilbronn. Es fahren Ersatzbusse.</div>",
+       "subtitle": "Heilbronn - Bietigheim: nächtliche Zugausfälle wegen Instandhaltungsmaßnahmen",
+       "htmlText": "<div>Wegen Instandhaltungsmaßnahmen kommt es bei den Linien MEX12/18 in der Nacht 5./.6. Dezember von ca. 22:00 bis 05:00 Uhr, in den Nächten bis 9./10. Dezember 2026 zu jeweils von ca. 22:00 bis 01:00 Uhr zu Zugausfällen zwischen Bietigheim und Heilbronn. Es fahren Ersatzbusse.</div>"
+      }
+     ]
+    }
+   ],
+   "hints": [
+    {
+     "content": "WLAN verfügbar",
+     "providerCode": "A__WV",
+     "type": "Timetable",
+     "properties": {
+      "subnet": "ddb"
+     }
+    }
+   ],
+   "properties": {
+    "AVMSTripID": "19227-SBSMEX-8000157-135700"
+   },
+   "isCancelled": true
+  },
+  {
+   "realtimeStatus": [
+    "MONITORED"
+   ],
+   "isRealtimeControlled": true,
+   "location": {
+    "id": "de:08125:1438:3:2",
+    "isGlobalId": true,
+    "name": "Lauffen (N)",
+    "disassembledName": "2",
+    "type": "platform",
+    "pointType": "TRACK",
+    "coord": [
+     5712150.0,
+     1018140.0
+    ],
+    "properties": {
+     "occupancy": "MANY_SEATS",
+     "stopId": "5401438",
+     "area": "3",
+     "platform": "2",
+     "platformName": "2",
+     "plannedPlatformName": "2"
+    },
+    "parent": {
+     "id": "de:08125:1438",
+     "isGlobalId": true,
+     "name": "Lauffen (N)",
+     "type": "stop",
+     "parent": {
+      "name": "Lauffen (Neckar)",
+      "type": "locality"
+     },
+     "properties": {
+      "stopId": "5401438"
+     }
+    }
+   },
+   "departureTimePlanned": "2026-12-06T13:16:00Z",
+   "departureTimeBaseTimetable": "2026-12-06T13:16:00Z",
+   "departureTimeEstimated": "2026-12-06T13:18:00Z",
+   "transportation": {
+    "id": "ddb:90MEX:B:H:j26",
+    "name": "R-Bahn MEX18",
+    "number": "MEX18",
+    "product": {
+     "id": 8,
+     "class": 13,
+     "name": "R-Bahn",
+     "iconId": 6
+    },
+    "operator": {
+     "code": "SBS",
+     "id": "SBS",
+     "name": "DB Regio Stuttgart GmbH"
+    },
+    "destination": {
+     "id": "6008200",
+     "name": "Osterburken, Bahnhof",
+     "type": "stop"
+    },
+    "properties": {
+     "trainName": "Regional-Express",
+     "trainType": "NRE",
+     "trainNumber": "19318",
+     "tripCode": 75,
+     "lineDisplay": "LINE",
+     "globalId": "de:nvbw:90T18_:",
+     "OperatorURL": "https://regional.bahn.de/regionen/baden-wuerttemberg/ueb/partner/db-regio-stuttgart"
+    },
+    "origin": {
+     "id": "8011000",
+     "name": "Tübingen Hauptbahnhof",
+     "type": "stop"
+    }
+   },
+   "infos": [
+    {
+     "timestamps": {
+      "creation": "2026-11-12T08:43:00Z"
+     },
+     "priority": "normal",
+     "id": "VVS-ems-28976",
+     "version": 1,
+     "type": "lineInfo",
+     "properties": {
+      "publisher": "ems.comm.addinfo",
+      "infoType": "lineInfo",
+      "sourceSystemID": "live_efa_config"
+     },
+     "infoLinks": [
+      {
+       "urlText": "Heilbronn - Bietigheim: nächtliche Zugausfälle wegen Instandhaltungsmaßnahmen",
+       "url": "http://nohost",
+       "content": "<div>Wegen Instandhaltungsmaßnahmen kommt es bei den Linien MEX12/18 in der Nacht 5./.6. Dezember von ca. 22:00 bis 05:00 Uhr, in den Nächten bis 9./10. Dezember 2026 zu jeweils von ca. 22:00 bis 01:00 Uhr zu Zugausfällen zwischen Bietigheim und Heilbronn. Es fahren Ersatzbusse.</div>",
+       "subtitle": "Heilbronn - Bietigheim: nächtliche Zugausfälle wegen Instandhaltungsmaßnahmen",
+       "htmlText": "<div>Wegen Instandhaltungsmaßnahmen kommt es bei den Linien MEX12/18 in der Nacht 5./.6. Dezember von ca. 22:00 bis 05:00 Uhr, in den Nächten bis 9./10. Dezember 2026 zu jeweils von ca. 22:00 bis 01:00 Uhr zu Zugausfällen zwischen Bietigheim und Heilbronn. Es fahren Ersatzbusse.</div>"
+      }
+     ]
+    }
+   ],
+   "hints": [
+    {
+     "content": "WLAN verfügbar",
+     "providerCode": "A__WV",
+     "type": "Timetable",
+     "properties": {
+      "subnet": "ddb"
+     }
+    }
+   ],
+   "properties": {
+    "AVMSTripID": "19318-SBSMEX-8000141-123300"
+   }
+  },
+  {
+   "realtimeStatus": [
+    "TRIP_CANCELLED"
+   ],
+   "isRealtimeControlled": true,
+   "location": {
+    "id": "de:08125:1438:3:3",
+    "isGlobalId": true,
+    "name": "Lauffen (N)",
+    "disassembledName": "3",
+    "type": "platform",
+    "pointType": "TRACK",
+    "coord": [
+     5712136.0,
+     1018136.0
+    ],
+    "properties": {
+     "occupancy": "FEW_SEATS",
+     "stopId": "5401438",
+     "area": "3",
+     "platform": "3",
+     "platformName": "3",
+     "plannedPlatformName": "3"
+    },
+    "parent": {
+     "id": "de:08125:1438",
+     "isGlobalId": true,
+     "name": "Lauffen (N)",
+     "type": "stop",
+     "parent": {
+      "name": "Lauffen (Neckar)",
+      "type": "locality"
+     },
+     "properties": {
+      "stopId": "5401438"
+     }
+    }
+   },
+   "departureTimePlanned": "2026-12-06T13:40:00Z",
+   "departureTimeBaseTimetable": "2026-12-06T13:40:00Z",
+   "departureTimeEstimated": "2026-12-06T13:44:00Z",
+   "transportation": {
+    "id": "ddb:90MEX:B:R:j26",
+    "name": "R-Bahn MEX18",
+    "number": "MEX18",
+    "product": {
+     "id": 8,
+     "class": 13,
+     "name": "R-Bahn",
+     "iconId": 6
+    },
+    "operator": {
+     "code": "SBS",
+     "id": "SBS",
+     "name": "DB Regio Stuttgart GmbH"
+    },
+    "destination": {
+     "id": "8011000",
+     "name": "Tübingen Hauptbahnhof",
+     "type": "stop"
+    },
+    "properties": {
+     "trainName": "Regional-Express",
+     "trainType": "NRE",
+     "trainNumber": "19323",
+     "tripCode": 314,
+     "lineDisplay": "LINE",
+     "globalId": "de:nvbw:90T18_:",
+     "OperatorURL": "https://regional.bahn.de/regionen/baden-wuerttemberg/ueb/partner/db-regio-stuttgart"
+    },
+    "origin": {
+     "id": "6008200",
+     "name": "Osterburken, Bahnhof",
+     "type": "stop"
+    }
+   },
+   "infos": [
+    {
+     "timestamps": {
+      "creation": "2026-11-12T08:43:00Z"
+     },
+     "priority": "normal",
+     "id": "VVS-ems-28976",
+     "version": 1,
+     "type": "lineInfo",
+     "properties": {
+      "publisher": "ems.comm.addinfo",
+      "infoType": "lineInfo",
+      "sourceSystemID": "live_efa_config"
+     },
+     "infoLinks": [
+      {
+       "urlText": "Heilbronn - Bietigheim: nächtliche Zugausfälle wegen Instandhaltungsmaßnahmen",
+       "url": "http://nohost",
+       "content": "<div>Wegen Instandhaltungsmaßnahmen kommt es bei den Linien MEX12/18 in der Nacht 5./.6. Dezember von ca. 22:00 bis 05:00 Uhr, in den Nächten bis 9./10. Dezember 2026 zu jeweils von ca. 22:00 bis 01:00 Uhr zu Zugausfällen zwischen Bietigheim und Heilbronn. Es fahren Ersatzbusse.</div>",
+       "subtitle": "Heilbronn - Bietigheim: nächtliche Zugausfälle wegen Instandhaltungsmaßnahmen",
+       "htmlText": "<div>Wegen Instandhaltungsmaßnahmen kommt es bei den Linien MEX12/18 in der Nacht 5./.6. Dezember von ca. 22:00 bis 05:00 Uhr, in den Nächten bis 9./10. Dezember 2026 zu jeweils von ca. 22:00 bis 01:00 Uhr zu Zugausfällen zwischen Bietigheim und Heilbronn. Es fahren Ersatzbusse.</div>"
+      }
+     ]
+    }
+   ],
+   "hints": [
+    {
+     "content": "WLAN verfügbar",
+     "providerCode": "A__WV",
+     "type": "Timetable",
+     "properties": {
+      "subnet": "ddb"
+     }
+    }
+   ],
+   "properties": {
+    "AVMSTripID": "19323-SBSMEX-8000295-133600"
+   }
+  },
+  {
+   "realtimeStatus": [
+    "MONITORED"
+   ],
+   "isRealtimeControlled": true,
+   "location": {
+    "id": "de:08125:1438:3:2",
+    "isGlobalId": true,
+    "name": "Lauffen (N)",
+    "disassembledName": "2",
+    "type": "platform",
+    "pointType": "TRACK",
+    "coord": [
+     5712150.0,
+     1018140.0
+    ],
+    "properties": {
+     "occupancy": "MANY_SEATS",
+     "stopId": "5401438",
+     "area": "3",
+     "platform": "2",
+     "platformName": "2",
+     "plannedPlatformName": "2"
+    },
+    "parent": {
+     "id": "de:08125:1438",
+     "isGlobalId": true,
+     "name": "Lauffen (N)",
+     "type": "stop",
+     "parent": {
+      "name": "Lauffen (Neckar)",
+      "type": "locality"
+     },
+     "properties": {
+      "stopId": "5401438"
+     }
+    }
+   },
+   "departureTimePlanned": "2026-12-06T13:51:00Z",
+   "departureTimeBaseTimetable": "2026-12-06T13:51:00Z",
+   "departureTimeEstimated": "2026-12-06T13:52:00Z",
+   "transportation": {
+    "id": "ddb:90MEX:A:H:j26",
+    "name": "R-Bahn MEX12",
+    "number": "MEX12",
+    "product": {
+     "id": 8,
+     "class": 13,
+     "name": "R-Bahn",
+     "iconId": 6
+    },
+    "operator": {
+     "code": "SBS",
+     "id": "SBS",
+     "name": "DB Regio Stuttgart GmbH"
+    },
+    "destination": {
+     "id": "5400026",
+     "name": "Heilbronn Hauptbahnhof",
+     "type": "stop"
+    },
+    "properties": {
+     "trainName": "Regional-Express",
+     "trainType": "NRE",
+     "trainNumber": "19232",
+     "tripCode": 66,
+     "lineDisplay": "LINE",
+     "globalId": "de:nvbw:90T12_:",
+     "OperatorURL": "https://regional.bahn.de/regionen/baden-wuerttemberg/ueb/partner/db-regio-stuttgart"
+    },
+    "origin": {
+     "id": "8011000",
+     "name": "Tübingen Hauptbahnhof",
+     "type": "stop"
+    }
+   },
+   "infos": [
+    {
+     "timestamps": {
+      "creation": "2026-11-12T08:43:00Z"
+     },
+     "priority": "normal",
+     "id": "VVS-ems-28976",
+     "version": 1,
+     "type": "lineInfo",
+     "properties": {
+      "publisher": "ems.comm.addinfo",
+      "infoType": "lineInfo",
+      "sourceSystemID": "live_efa_config"
+     },
+     "infoLinks": [
+      {
+       "urlText": "Heilbronn - Bietigheim: nächtliche Zugausfälle wegen Instandhaltungsmaßnahmen",
+       "url": "http://nohost",
+       "content": "<div>Wegen Instandhaltungsmaßnahmen kommt es bei den Linien MEX12/18 in der Nacht 5./.6. Dezember von ca. 22:00 bis 05:00 Uhr, in den Nächten bis 9./10. Dezember 2026 zu jeweils von ca. 22:00 bis 01:00 Uhr zu Zugausfällen zwischen Bietigheim und Heilbronn. Es fahren Ersatzbusse.</div>",
+       "subtitle": "Heilbronn - Bietigheim: nächtliche Zugausfälle wegen Instandhaltungsmaßnahmen",
+       "htmlText": "<div>Wegen Instandhaltungsmaßnahmen kommt es bei den Linien MEX12/18 in der Nacht 5./.6. Dezember von ca. 22:00 bis 05:00 Uhr, in den Nächten bis 9./10. Dezember 2026 zu jeweils von ca. 22:00 bis 01:00 Uhr zu Zugausfällen zwischen Bietigheim und Heilbronn. Es fahren Ersatzbusse.</div>"
+      }
+     ]
+    }
+   ],
+   "hints": [
+    {
+     "content": "WLAN verfügbar",
+     "providerCode": "A__WV",
+     "type": "Timetable",
+     "properties": {
+      "subnet": "ddb"
+     }
+    }
+   ],
+   "properties": {
+    "AVMSTripID": "19232-SBSMEX-8000141-130500"
+   }
+  },
+  {
+   "location": {
+    "id": "de:08125:1438:3:3",
+    "isGlobalId": true,
+    "name": "Lauffen (N)",
+    "disassembledName": "3",
+    "type": "platform",
+    "pointType": "TRACK",
+    "coord": [
+     5712136.0,
+     1018136.0
+    ],
+    "properties": {
+     "occupancy": "MANY_SEATS",
+     "stopId": "5401438",
+     "area": "3",
+     "platform": "3",
+     "platformName": "3",
+     "plannedPlatformName": "3"
+    },
+    "parent": {
+     "id": "de:08125:1438",
+     "isGlobalId": true,
+     "name": "Lauffen (N)",
+     "type": "stop",
+     "parent": {
+      "name": "Lauffen (Neckar)",
+      "type": "locality"
+     },
+     "properties": {
+      "stopId": "5401438"
+     }
+    }
+   },
+   "departureTimePlanned": "2026-12-06T14:07:00Z",
+   "departureTimeBaseTimetable": "2026-12-06T14:07:00Z",
+   "transportation": {
+    "id": "ddb:90MEX:A:R:j26",
+    "name": "R-Bahn MEX12",
+    "number": "MEX12",
+    "product": {
+     "id": 8,
+     "class": 13,
+     "name": "R-Bahn",
+     "iconId": 6
+    },
+    "operator": {
+     "code": "SBS",
+     "id": "SBS",
+     "name": "DB Regio Stuttgart GmbH"
+    },
+    "destination": {
+     "id": "8011000",
+     "name": "Tübingen Hauptbahnhof",
+     "type": "stop"
+    },
+    "properties": {
+     "trainName": "Regional-Express",
+     "trainType": "NRE",
+     "trainNumber": "19229",
+     "tripCode": 274,
+     "lineDisplay": "LINE",
+     "globalId": "de:nvbw:90T12_:",
+     "OperatorURL": "https://regional.bahn.de/regionen/baden-wuerttemberg/ueb/partner/db-regio-stuttgart"
+    },
+    "origin": {
+     "id": "5400026",
+     "name": "Heilbronn Hauptbahnhof",
+     "type": "stop"
+    }
+   },
+   "infos": [
+    {
+     "timestamps": {
+      "creation": "2026-11-12T08:43:00Z"
+     },
+     "priority": "normal",
+     "id": "VVS-ems-28976",
+     "version": 1,
+     "type": "lineInfo",
+     "properties": {
+      "publisher": "ems.comm.addinfo",
+      "infoType": "lineInfo",
+      "sourceSystemID": "live_efa_config"
+     },
+     "infoLinks": [
+      {
+       "urlText": "Heilbronn - Bietigheim: nächtliche Zugausfälle wegen Instandhaltungsmaßnahmen",
+       "url": "http://nohost",
+       "content": "<div>Wegen Instandhaltungsmaßnahmen kommt es bei den Linien MEX12/18 in der Nacht 5./.6. Dezember von ca. 22:00 bis 05:00 Uhr, in den Nächten bis 9./10. Dezember 2026 zu jeweils von ca. 22:00 bis 01:00 Uhr zu Zugausfällen zwischen Bietigheim und Heilbronn. Es fahren Ersatzbusse.</div>",
+       "subtitle": "Heilbronn - Bietigheim: nächtliche Zugausfälle wegen Instandhaltungsmaßnahmen",
+       "htmlText": "<div>Wegen Instandhaltungsmaßnahmen kommt es bei den Linien MEX12/18 in der Nacht 5./.6. Dezember von ca. 22:00 bis 05:00 Uhr, in den Nächten bis 9./10. Dezember 2026 zu jeweils von ca. 22:00 bis 01:00 Uhr zu Zugausfällen zwischen Bietigheim und Heilbronn. Es fahren Ersatzbusse.</div>"
+      }
+     ]
+    }
+   ],
+   "hints": [
+    {
+     "content": "WLAN verfügbar",
+     "providerCode": "A__WV",
+     "type": "Timetable",
+     "properties": {
+      "subnet": "ddb"
+     }
+    }
+   ],
+   "properties": {
+    "AVMSTripID": "19229-SBSMEX-8000157-145700"
+   }
+  },
+  {
+   "realtimeStatus": [
+    "MONITORED"
+   ],
+   "isRealtimeControlled": true,
+   "location": {
+    "id": "de:08125:1438:3:2",
+    "isGlobalId": true,
+    "name": "Lauffen (N)",
+    "disassembledName": "2",
+    "type": "platform",
+    "pointType": "TRACK",
+    "coord": [
+     5712150.0,
+     1018140.0
+    ],
+    "properties": {
+     "occupancy": "MANY_SEATS",
+     "stopId": "5401438",
+     "area": "3",
+     "platform": "2",
+     "platformName": "2",
+     "plannedPlatformName": "2"
+    },
+    "parent": {
+     "id": "de:08125:1438",
+     "isGlobalId": true,
+     "name": "Lauffen (N)",
+     "type": "stop",
+     "parent": {
+      "name": "Lauffen (Neckar)",
+      "type": "locality"
+     },
+     "properties": {
+      "stopId": "5401438"
+     }
+    }
+   },
+   "departureTimePlanned": "2026-12-06T14:16:00Z",
+   "departureTimeBaseTimetable": "2026-12-06T14:16:00Z",
+   "departureTimeEstimated": "2026-12-06T14:17:00Z",
+   "transportation": {
+    "id": "ddb:90MEX:B:H:j26",
+    "name": "R-Bahn MEX18",
+    "number": "MEX18",
+    "product": {
+     "id": 8,
+     "class": 13,
+     "name": "R-Bahn",
+     "iconId": 6
+    },
+    "operator": {
+     "code": "SBS",
+     "id": "SBS",
+     "name": "DB Regio Stuttgart GmbH"
+    },
+    "destination": {
+     "id": "6008200",
+     "name": "Osterburken, Bahnhof",
+     "type": "stop"
+    },
+    "properties": {
+     "trainName": "Regional-Express",
+     "trainType": "NRE",
+     "trainNumber": "19320",
+     "tripCode": 80,
+     "lineDisplay": "LINE",
+     "globalId": "de:nvbw:90T18_:",
+     "OperatorURL": "https://regional.bahn.de/regionen/baden-wuerttemberg/ueb/partner/db-regio-stuttgart"
+    },
+    "origin": {
+     "id": "8011000",
+     "name": "Tübingen Hauptbahnhof",
+     "type": "stop"
+    }
+   },
+   "infos": [
+    {
+     "timestamps": {
+      "creation": "2026-11-12T08:43:00Z"
+     },
+     "priority": "normal",
+     "id": "VVS-ems-28976",
+     "version": 1,
+     "type": "lineInfo",
+     "properties": {
+      "publisher": "ems.comm.addinfo",
+      "infoType": "lineInfo",
+      "sourceSystemID": "live_efa_config"
+     },
+     "infoLinks": [
+      {
+       "urlText": "Heilbronn - Bietigheim: nächtliche Zugausfälle wegen Instandhaltungsmaßnahmen",
+       "url": "http://nohost",
+       "content": "<div>Wegen Instandhaltungsmaßnahmen kommt es bei den Linien MEX12/18 in der Nacht 5./.6. Dezember von ca. 22:00 bis 05:00 Uhr, in den Nächten bis 9./10. Dezember 2026 zu jeweils von ca. 22:00 bis 01:00 Uhr zu Zugausfällen zwischen Bietigheim und Heilbronn. Es fahren Ersatzbusse.</div>",
+       "subtitle": "Heilbronn - Bietigheim: nächtliche Zugausfälle wegen Instandhaltungsmaßnahmen",
+       "htmlText": "<div>Wegen Instandhaltungsmaßnahmen kommt es bei den Linien MEX12/18 in der Nacht 5./.6. Dezember von ca. 22:00 bis 05:00 Uhr, in den Nächten bis 9./10. Dezember 2026 zu jeweils von ca. 22:00 bis 01:00 Uhr zu Zugausfällen zwischen Bietigheim und Heilbronn. Es fahren Ersatzbusse.</div>"
+      }
+     ]
+    }
+   ],
+   "hints": [
+    {
+     "content": "WLAN verfügbar",
+     "providerCode": "A__WV",
+     "type": "Timetable",
+     "properties": {
+      "subnet": "ddb"
+     }
+    }
+   ],
+   "properties": {
+    "AVMSTripID": "19320-SBSMEX-8000141-133300"
+   }
+  },
+  {
+   "realtimeStatus": [
+    "MONITORED"
+   ],
+   "isRealtimeControlled": true,
+   "location": {
+    "id": "de:08125:1438:2:Hp2",
+    "isGlobalId": true,
+    "name": "Lauffen (N) Bahnhof",
+    "type": "platform",
+    "coord": [
+     5712229.0,
+     1018064.0
+    ],
+    "properties": {
+     "stopId": "5401438",
+     "area": "2",
+     "platform": "Hp2"
+    },
+    "parent": {
+     "id": "de:08125:1438",
+     "isGlobalId": true,
+     "name": "Lauffen (N) Bahnhof",
+     "disassembledName": "Bahnhof",
+     "type": "stop",
+     "parent": {
+      "name": "Lauffen (Neckar)",
+      "type": "locality"
+     },
+     "properties": {
+      "stopId": "5401438"
+     }
+    }
+   },
+   "departureTimePlanned": "2026-12-06T14:30:00Z",
+   "departureTimeBaseTimetable": "2026-12-06T14:30:00Z",
+   "departureTimeEstimated": "2026-12-06T14:30:00Z",
+   "transportation": {
+    "id": "hnv:31664: :R:j26",
+    "name": "Bus 664",
+    "disassembledName": "664",
+    "number": "664",
+    "description": "Lauffen - Hausen - Meimsheim - Brackenheim",
+    "product": {
+     "id": 5,
+     "class": 5,
+     "name": "Bus",
+     "iconId": 3
+    },
+    "operator": {
+     "id": "15",
+     "name": "Omnibus-Verkehr Ruoff GmbH"
+    },
+    "destination": {
+     "id": "5401440",
+     "name": "Brackenheim ZOB",
+     "type": "stop"
+    },
+    "properties": {
+     "trainType": "NRE",
+     "isSTT": true,
+     "tripCode": 24,
+     "lineDisplay": "LINE",
+     "globalId": "de:h3nv:31664_:",
+     "OperatorURL": "www.ovr-bus.de"
+    },
+    "origin": {
+     "id": "5401438",
+     "name": "Lauffen (N) Bahnhof",
+     "type": "stop"
+    }
+   },
+   "properties": {
+    "AVMSTripID": "ZAB714_66301_664_061226"
+   }
+  },
+  {
+   "location": {
+    "id": "de:08125:1438:3:3",
+    "isGlobalId": true,
+    "name": "Lauffen (N)",
+    "disassembledName": "3",
+    "type": "platform",
+    "pointType": "TRACK",
+    "coord": [
+     5712136.0,
+     1018136.0
+    ],
+    "properties": {
+     "occupancy": "MANY_SEATS",
+     "stopId": "5401438",
+     "area": "3",
+     "platform": "3",
+     "platformName": "3",
+     "plannedPlatformName": "3"
+    },
+    "parent": {
+     "id": "de:08125:1438",
+     "isGlobalId": true,
+     "name": "Lauffen (N)",
+     "type": "stop",
+     "parent": {
+      "name": "Lauffen (Neckar)",
+      "type": "locality"
+     },
+     "properties": {
+      "stopId": "5401438"
+     }
+    }
+   },
+   "departureTimePlanned": "2026-12-06T14:40:00Z",
+   "departureTimeBaseTimetable": "2026-12-06T14:40:00Z",
+   "transportation": {
+    "id": "ddb:90MEX:B:R:j26",
+    "name": "R-Bahn MEX18",
+    "number": "MEX18",
+    "product": {
+     "id": 8,
+     "class": 13,
+     "name": "R-Bahn",
+     "iconId": 6
+    },
+    "operator": {
+     "code": "SBS",
+     "id": "SBS",
+     "name": "DB Regio Stuttgart GmbH"
+    },
+    "destination": {
+     "id": "8011000",
+     "name": "Tübingen Hauptbahnhof",
+     "type": "stop"
+    },
+    "properties": {
+     "trainName": "Regional-Express",
+     "trainType": "NRE",
+     "trainNumber": "19325",
+     "tripCode": 319,
+     "lineDisplay": "LINE",
+     "globalId": "de:nvbw:90T18_:",
+     "OperatorURL": "https://regional.bahn.de/regionen/baden-wuerttemberg/ueb/partner/db-regio-stuttgart"
+    },
+    "origin": {
+     "id": "6008200",
+     "name": "Osterburken, Bahnhof",
+     "type": "stop"
+    }
+   },
+   "infos": [
+    {
+     "timestamps": {
+      "creation": "2026-11-12T08:43:00Z"
+     },
+     "priority": "normal",
+     "id": "VVS-ems-28976",
+     "version": 1,
+     "type": "lineInfo",
+     "properties": {
+      "publisher": "ems.comm.addinfo",
+      "infoType": "lineInfo",
+      "sourceSystemID": "live_efa_config"
+     },
+     "infoLinks": [
+      {
+       "urlText": "Heilbronn - Bietigheim: nächtliche Zugausfälle wegen Instandhaltungsmaßnahmen",
+       "url": "http://nohost",
+       "content": "<div>Wegen Instandhaltungsmaßnahmen kommt es bei den Linien MEX12/18 in der Nacht 5./.6. Dezember von ca. 22:00 bis 05:00 Uhr, in den Nächten bis 9./10. Dezember 2026 zu jeweils von ca. 22:00 bis 01:00 Uhr zu Zugausfällen zwischen Bietigheim und Heilbronn. Es fahren Ersatzbusse.</div>",
+       "subtitle": "Heilbronn - Bietigheim: nächtliche Zugausfälle wegen Instandhaltungsmaßnahmen",
+       "htmlText": "<div>Wegen Instandhaltungsmaßnahmen kommt es bei den Linien MEX12/18 in der Nacht 5./.6. Dezember von ca. 22:00 bis 05:00 Uhr, in den Nächten bis 9./10. Dezember 2026 zu jeweils von ca. 22:00 bis 01:00 Uhr zu Zugausfällen zwischen Bietigheim und Heilbronn. Es fahren Ersatzbusse.</div>"
+      }
+     ]
+    }
+   ],
+   "hints": [
+    {
+     "content": "WLAN verfügbar",
+     "providerCode": "A__WV",
+     "type": "Timetable",
+     "properties": {
+      "subnet": "ddb"
+     }
+    }
+   ],
+   "properties": {
+    "AVMSTripID": "19325-SBSMEX-8000295-143600"
+   }
+  },
+  {
+   "realtimeStatus": [
+    "MONITORED"
+   ],
+   "isRealtimeControlled": true,
+   "location": {
+    "id": "de:08125:1438:3:2",
+    "isGlobalId": true,
+    "name": "Lauffen (N)",
+    "disassembledName": "2",
+    "type": "platform",
+    "pointType": "TRACK",
+    "coord": [
+     5712150.0,
+     1018140.0
+    ],
+    "properties": {
+     "occupancy": "MANY_SEATS",
+     "stopId": "5401438",
+     "area": "3",
+     "platform": "2",
+     "platformName": "2",
+     "plannedPlatformName": "2"
+    },
+    "parent": {
+     "id": "de:08125:1438",
+     "isGlobalId": true,
+     "name": "Lauffen (N)",
+     "type": "stop",
+     "parent": {
+      "name": "Lauffen (Neckar)",
+      "type": "locality"
+     },
+     "properties": {
+      "stopId": "5401438"
+     }
+    }
+   },
+   "departureTimePlanned": "2026-12-06T14:51:00Z",
+   "departureTimeBaseTimetable": "2026-12-06T14:51:00Z",
+   "departureTimeEstimated": "2026-12-06T14:52:00Z",
+   "transportation": {
+    "id": "ddb:90MEX:A:H:j26",
+    "name": "R-Bahn MEX12",
+    "number": "MEX12",
+    "product": {
+     "id": 8,
+     "class": 13,
+     "name": "R-Bahn",
+     "iconId": 6
+    },
+    "operator": {
+     "code": "SBS",
+     "id": "SBS",
+     "name": "DB Regio Stuttgart GmbH"
+    },
+    "destination": {
+     "id": "5400026",
+     "name": "Heilbronn Hauptbahnhof",
+     "type": "stop"
+    },
+    "properties": {
+     "trainName": "Regional-Express",
+     "trainType": "NRE",
+     "trainNumber": "19234",
+     "tripCode": 71,
+     "lineDisplay": "LINE",
+     "globalId": "de:nvbw:90T12_:",
+     "OperatorURL": "https://regional.bahn.de/regionen/baden-wuerttemberg/ueb/partner/db-regio-stuttgart"
+    },
+    "origin": {
+     "id": "8011000",
+     "name": "Tübingen Hauptbahnhof",
+     "type": "stop"
+    }
+   },
+   "infos": [
+    {
+     "timestamps": {
+      "creation": "2026-11-12T08:43:00Z"
+     },
+     "priority": "normal",
+     "id": "VVS-ems-28976",
+     "version": 1,
+     "type": "lineInfo",
+     "properties": {
+      "publisher": "ems.comm.addinfo",
+      "infoType": "lineInfo",
+      "sourceSystemID": "live_efa_config"
+     },
+     "infoLinks": [
+      {
+       "urlText": "Heilbronn - Bietigheim: nächtliche Zugausfälle wegen Instandhaltungsmaßnahmen",
+       "url": "http://nohost",
+       "content": "<div>Wegen Instandhaltungsmaßnahmen kommt es bei den Linien MEX12/18 in der Nacht 5./.6. Dezember von ca. 22:00 bis 05:00 Uhr, in den Nächten bis 9./10. Dezember 2026 zu jeweils von ca. 22:00 bis 01:00 Uhr zu Zugausfällen zwischen Bietigheim und Heilbronn. Es fahren Ersatzbusse.</div>",
+       "subtitle": "Heilbronn - Bietigheim: nächtliche Zugausfälle wegen Instandhaltungsmaßnahmen",
+       "htmlText": "<div>Wegen Instandhaltungsmaßnahmen kommt es bei den Linien MEX12/18 in der Nacht 5./.6. Dezember von ca. 22:00 bis 05:00 Uhr, in den Nächten bis 9./10. Dezember 2026 zu jeweils von ca. 22:00 bis 01:00 Uhr zu Zugausfällen zwischen Bietigheim und Heilbronn. Es fahren Ersatzbusse.</div>"
+      }
+     ]
+    }
+   ],
+   "hints": [
+    {
+     "content": "WLAN verfügbar",
+     "providerCode": "A__WV",
+     "type": "Timetable",
+     "properties": {
+      "subnet": "ddb"
+     }
+    }
+   ],
+   "properties": {
+    "AVMSTripID": "19234-SBSMEX-8000141-140500"
+   }
+  }
+ ]
+}

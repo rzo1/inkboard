@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Persistence unit of the meal plan module (OpenJPA, the provider TomEE ships), same settings as the
+  core's unit: JTA on jdbc/inkboard, Flyway owns the schema (SynchronizeMappings off), entities
+  enhanced at build time.
+
+  Only the slots are JPA entities. Meal entries are read and written with the JDBC helper of the SPI
+  on the same JTA DataSource (natural key, insert-if-absent and upsert are SQL-shaped).
+-->
+<persistence xmlns="https://jakarta.ee/xml/ns/persistence" version="3.0">
+  <persistence-unit name="inkboard-mealplan" transaction-type="JTA">
+    <provider>org.apache.openjpa.persistence.PersistenceProviderImpl</provider>
+    <jta-data-source>jdbc/inkboard</jta-data-source>
+    <non-jta-data-source>jdbc/inkboardNonJta</non-jta-data-source>
+    <class>dev.inkboard.mealplan.persistence.MealSlotEntity</class>
+    <exclude-unlisted-classes>true</exclude-unlisted-classes>
+    <properties>
+      <property name="openjpa.jdbc.SynchronizeMappings" value="false"/>
+      <!-- PostgreSQL (M6c); explicit, so no connection is needed to detect it -->
+      <property name="openjpa.jdbc.DBDictionary" value="postgres"/>
+      <property name="openjpa.RuntimeUnenhancedClasses" value="unsupported"/>
+      <property name="openjpa.DataCache" value="false"/>
+      <property name="openjpa.Log" value="org.apache.openjpa.lib.log.Log4J2LogFactory"/>
+    </properties>
+  </persistence-unit>
+</persistence>

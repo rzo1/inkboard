@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Container-provided resources of the Inkboard web application: TomEE's own pooled DataSources on
+  the PostgreSQL database (no HikariCP).
+
+  jdbc/inkboard        JTA-managed. Used by the JPA persistence units (jta-data-source) and by the
+                       JDBC helper; both take part in the container transaction of the caller.
+  jdbc/inkboardNonJta  Same database, not JTA-managed. Used by Flyway at startup (migrations run
+                       outside any JTA transaction), by the backup export (its own REPEATABLE READ
+                       transaction) and as non-jta-data-source of the persistence units.
+
+  JdbcUrl, UserName and Password are not written here. They are contributed by the properties providers
+  (dev.inkboard.core.db.DataSourceProperties, NonJtaDataSourceProperties) from the MicroProfile Config
+  bootstrap values
+      INKBOARD_DB_URL       (default jdbc:postgresql://localhost:5432/inkboard)
+      INKBOARD_DB_USER      (default inkboard)
+      INKBOARD_DB_PASSWORD  or INKBOARD_DB_PASSWORD_FILE (Docker secret)
+  plus per pool (parameters the administrator already put into the URL win):
+      jdbc/inkboard        options "-c lock_timeout=5s -c statement_timeout=8s",
+                           connectTimeout=5, loginTimeout=5, socketTimeout=10 (seconds), tcpKeepAlive
+      jdbc/inkboardNonJta  options "-c lock_timeout=60s -c statement_timeout=0" (migrations, backup),
+                           connectTimeout=5, loginTimeout=10, socketTimeout=900, tcpKeepAlive
+  statement_timeout and lock_timeout are enforced by the server; connect/login/socketTimeout are the
+  client-side deadlines that also end a call when the server stops answering altogether (frozen, paused,
+  partitioned), so no thread waits for the database without a bound.
+
+  The PostgreSQL driver is in the container's lib directory (see <libs> in inkboard-app/pom.xml).
+
+  InitialSize 0: the deployment itself never needs the database (InkboardStartup retries if it is not
+  reachable yet). MaxWaitTime: how long a caller waits for a free pool connection.
+  Validation on borrow without a ValidationQuery: the pool (tomcat-jdbc) then calls Connection.isValid(3),
+  which pgJDBC runs with a 3 s network timeout, so a frozen server fails validation after 3 s. (A
+  ValidationQuery only gets Statement.setQueryTimeout, which pgJDBC implements as a cancel request to the
+  server: useless when the server is frozen, the 10 s socket timeout was the bound.) Measured with
+  "docker pause" of the database: a request ends after about 10 s while a pool connection is free, after up
+  to about 20 s when more than MaxActive (8) concurrent requests queue for a connection (MaxWaitTime 5 s on
+  top); both under the Kindle script's 25 s.
+  /health/ready additionally answers within 3 s whatever the database does (DatabaseProbe).
+-->
+<resources>
+  <Resource id="jdbc/inkboard" type="javax.sql.DataSource"
+            properties-provider="dev.inkboard.core.db.DataSourceProperties">
+    JtaManaged = true
+    JdbcDriver = org.postgresql.Driver
+    InitialSize = 0
+    MaxActive = 8
+    MinIdle = 1
+    MaxIdle = 8
+    MaxWaitTime = 5 seconds
+    ValidationQueryTimeout = 3
+    TestOnBorrow = true
+    TestWhileIdle = true
+    TimeBetweenEvictionRuns = 1 minute
+  </Resource>
+
+  <Resource id="jdbc/inkboardNonJta" type="javax.sql.DataSource"
+            properties-provider="dev.inkboard.core.db.NonJtaDataSourceProperties">
+    JtaManaged = false
+    JdbcDriver = org.postgresql.Driver
+    InitialSize = 0
+    MaxActive = 2
+    MinIdle = 0
+    MaxIdle = 1
+    MaxWaitTime = 5 seconds
+    ValidationQueryTimeout = 3
+    TestOnBorrow = true
+  </Resource>
+
+  <!--
+    CXF's WADL generator with requests ignored: registered as JAX-RS provider of InkboardApi in
+    WEB-INF/openejb-jar.xml, it replaces CXF's default one, so "?_wadl" never describes the API.
+  -->
+  <Service id="inkboard-wadl-off" class-name="org.apache.cxf.jaxrs.model.wadl.WadlGenerator">
+    ignoreRequests = true
+  </Service>
+</resources>

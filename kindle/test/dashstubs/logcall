@@ -1,0 +1,5 @@
+#!/bin/sh
+# Generic stub: records "<name> <args>" in $STUB_LOG. Linked as eips, stop, initctl,
+# lipc-set-prop and rtcwake for the dash.sh tests.
+echo "$(basename "$0") $*" >>"${STUB_LOG:-/dev/null}"
+exit 0

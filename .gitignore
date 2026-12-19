@@ -1,0 +1,20 @@
+/target/
+/*/target/
+/data/
+*.db
+.idea/
+*.iml
+.DS_Store
+inkboard-scaffold.zip
+.claude/settings.local.json
+.claude/worktrees/
+# docker compose: database password and local settings
+/secrets/
+/.env
+__pycache__/
+
+# Maintainer-local notes and agent configuration (not published)
+/docs/
+/.claude/
+/CLAUDE.md
+/KICKOFF.md

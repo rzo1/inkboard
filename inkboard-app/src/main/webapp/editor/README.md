@@ -1,0 +1,48 @@
+# Layout editor
+
+Vanilla ES modules, no build step. Talks to the server only through `../lib/api.js`
+(the contract is defined by the server's REST resources; `lib/api.js` is the only place that knows paths and JSON shapes).
+
+| File | Purpose |
+|---|---|
+| `index.html`, `editor.css`, `editor.js` | page, styles, wiring (targets, pages, save, tabs, language) |
+| `grid-view.js` | gridstack wrapper: 12 columns, rows from the target aspect ratio, keyboard move/resize |
+| `grid-math.js` | rows/cell geometry (pure, shared rules with the renderer) |
+| `layout-model.js` | placement, min sizes, overlap/bounds validation, clamping, dirty snapshot (pure) |
+| `palette.js` | widget palette (drag in on desktop, tap/Enter to add; bottom sheet on phones) |
+| `inspector.js` | geometry fields, generic config form (`../lib/forms.js`), per-widget preview |
+| `preview-pane.js` | live page preview (draft via POST when dirty), debounced, cache busting |
+| `page-list.js` | pages: select, add, rename, reorder, delete |
+| `playlist-editor.js`, `playlist-model.js` | playlist order, time windows, weekdays, "what shows when" check |
+| `mock-api.js` | in-memory backend as a fake `fetch` (implements the contract) with canvas-drawn previews |
+| `messages/de.json`, `messages/en.json` | UI strings (German default) |
+| `tests.html`, `tests/` | test runner page and test suites |
+
+## Mock mode
+
+Open `/editor/index.html?mock=1` (optional `&latency=300` to simulate a slow server). Everything runs in memory;
+`window.inkboardEditor.mock` exposes helpers such as `simulateConcurrentEdit(pageId)` (next save gets 409),
+`failNextRequest(503, 'x')`, `rejectCsrfOnce()`,
+
+`expireSession()` (every admin call answers 401 until the in-page re-login with password `admin`).
+
+**Not in the production WAR:** `mock-api.js`, `tests.html`, `tests/` and the READMEs are excluded by
+`warSourceExcludes` in `inkboard-app/pom.xml` (property `inkboard.war.excludes`; `-Dinkboard.war.excludes=none` keeps
+them for a local build). In the shipped app `?mock=1` only shows "mock mode unavailable". Use the source tree:
+
+Any static file server works, e.g. `python3 -m http.server -d inkboard-app/src/main/webapp 0` and then
+`http://<your-lan-ip>:<port>/editor/index.html?mock=1`.
+
+## Tests
+
+- Node (no npm): `scripts/test-frontend.sh` runs all suites with `node --test` (DOM tests are skipped there).
+- Browser: open `/editor/tests.html` (served by TomEE or any static server). All suites, including DOM tests,
+  run in the page; the summary line says `OK` or `FAILED`.
+- Headless at Pixel 6a / iPhone 17 Pro Max / desktop viewports: `scripts/browser-check-frontend.sh`
+  (Chrome via the DevTools protocol, over plain HTTP on the host name `inkboard.test` mapped to 127.0.0.1, i.e. an
+  insecure context like the real LAN deployment). Screenshots and `report.json` go to `target/frontend-check/`.
+
+## Keyboard
+
+Widgets in the grid are focusable: arrow keys move, Shift + arrows resize, Delete removes (with confirmation),
+Enter opens the settings. The inspector also has numeric position/size fields. Ctrl/Cmd+S saves.

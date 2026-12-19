@@ -1,0 +1,209 @@
+{
+ "_derived": "DERIVED fixture, not a live response: copy of efa-bw-dm-lauffen-bahnhof-2026-12-06.json in this directory (real EFA-BW XML_DM_REQUEST rapidJSON, recorded 2026-12-06), trimmed to the first 10 stopEvents and edited by hand: only the bus 664 stopEvents (stop point Hp2) kept; the first one got estimated 14:34Z (+4 min).",
+ "serverInfo": {
+  "controllerVersion": "10.6.34.3",
+  "serverID": "bw-ww35",
+  "virtDir": "nvbw",
+  "serverTime": "2026-12-06T13:47:44",
+  "calcTime": 131.419,
+  "logRequestId": "7698c4a6709a4bc8"
+ },
+ "version": "11.0.6.72",
+ "systemMessages": [],
+ "locations": [
+  {
+   "id": "de:08125:1438",
+   "isGlobalId": true,
+   "name": "Lauffen (Neckar), Lauffen (N)",
+   "disassembledName": "Lauffen (N)",
+   "coord": [
+    5712246.0,
+    1018071.0
+   ],
+   "type": "stop",
+   "parent": {
+    "id": "placeID:8125056:1",
+    "name": "Lauffen (Neckar)",
+    "type": "locality"
+   },
+   "assignedStops": [
+    {
+     "id": "de:08125:1438",
+     "isGlobalId": true,
+     "name": "Lauffen (N)",
+     "type": "stop",
+     "coord": [
+      5712246.0,
+      1018071.0
+     ],
+     "parent": {
+      "name": "Lauffen (Neckar)",
+      "type": "locality"
+     },
+     "productClasses": [
+      1,
+      5,
+      6,
+      13
+     ],
+     "connectingMode": 100,
+     "properties": {
+      "stopId": "5401438"
+     }
+    }
+   ],
+   "properties": {
+    "stopId": "5401438"
+   }
+  }
+ ],
+ "stopEvents": [
+  {
+   "realtimeStatus": [
+    "MONITORED"
+   ],
+   "isRealtimeControlled": true,
+   "location": {
+    "id": "de:08125:1438:2:Hp2",
+    "isGlobalId": true,
+    "name": "Lauffen (N) Bahnhof",
+    "type": "platform",
+    "coord": [
+     5712229.0,
+     1018064.0
+    ],
+    "properties": {
+     "stopId": "5401438",
+     "area": "2",
+     "platform": "Hp2"
+    },
+    "parent": {
+     "id": "de:08125:1438",
+     "isGlobalId": true,
+     "name": "Lauffen (N) Bahnhof",
+     "disassembledName": "Bahnhof",
+     "type": "stop",
+     "parent": {
+      "name": "Lauffen (Neckar)",
+      "type": "locality"
+     },
+     "properties": {
+      "stopId": "5401438"
+     }
+    }
+   },
+   "departureTimePlanned": "2026-12-06T14:30:00Z",
+   "departureTimeBaseTimetable": "2026-12-06T14:30:00Z",
+   "departureTimeEstimated": "2026-12-06T14:34:00Z",
+   "transportation": {
+    "id": "hnv:31664: :R:j26",
+    "name": "Bus 664",
+    "disassembledName": "664",
+    "number": "664",
+    "description": "Lauffen - Hausen - Meimsheim - Brackenheim",
+    "product": {
+     "id": 5,
+     "class": 5,
+     "name": "Bus",
+     "iconId": 3
+    },
+    "operator": {
+     "id": "15",
+     "name": "Omnibus-Verkehr Ruoff GmbH"
+    },
+    "destination": {
+     "id": "5401440",
+     "name": "Brackenheim ZOB",
+     "type": "stop"
+    },
+    "properties": {
+     "trainType": "NRE",
+     "isSTT": true,
+     "tripCode": 24,
+     "lineDisplay": "LINE",
+     "globalId": "de:h3nv:31664_:",
+     "OperatorURL": "www.ovr-bus.de"
+    },
+    "origin": {
+     "id": "5401438",
+     "name": "Lauffen (N) Bahnhof",
+     "type": "stop"
+    }
+   },
+   "properties": {
+    "AVMSTripID": "ZAB714_66301_664_061226"
+   }
+  },
+  {
+   "location": {
+    "id": "de:08125:1438:2:Hp2",
+    "isGlobalId": true,
+    "name": "Lauffen (N) Bahnhof",
+    "type": "platform",
+    "coord": [
+     5712229.0,
+     1018064.0
+    ],
+    "properties": {
+     "stopId": "5401438",
+     "area": "2",
+     "platform": "Hp2"
+    },
+    "parent": {
+     "id": "de:08125:1438",
+     "isGlobalId": true,
+     "name": "Lauffen (N) Bahnhof",
+     "disassembledName": "Bahnhof",
+     "type": "stop",
+     "parent": {
+      "name": "Lauffen (Neckar)",
+      "type": "locality"
+     },
+     "properties": {
+      "stopId": "5401438"
+     }
+    }
+   },
+   "departureTimePlanned": "2026-12-06T17:00:00Z",
+   "departureTimeBaseTimetable": "2026-12-06T17:00:00Z",
+   "transportation": {
+    "id": "hnv:31664: :R:j26",
+    "name": "Bus 664",
+    "disassembledName": "664",
+    "number": "664",
+    "description": "Lauffen - Hausen - Meimsheim - Brackenheim",
+    "product": {
+     "id": 5,
+     "class": 5,
+     "name": "Bus",
+     "iconId": 3
+    },
+    "operator": {
+     "id": "15",
+     "name": "Omnibus-Verkehr Ruoff GmbH"
+    },
+    "destination": {
+     "id": "5401440",
+     "name": "Brackenheim ZOB",
+     "type": "stop"
+    },
+    "properties": {
+     "trainType": "NRE",
+     "isSTT": true,
+     "tripCode": 31,
+     "lineDisplay": "LINE",
+     "globalId": "de:h3nv:31664_:",
+     "OperatorURL": "www.ovr-bus.de"
+    },
+    "origin": {
+     "id": "5401438",
+     "name": "Lauffen (N) Bahnhof",
+     "type": "stop"
+    }
+   },
+   "properties": {
+    "AVMSTripID": "ZAB718_66102_664_061226"
+   }
+  }
+ ]
+}

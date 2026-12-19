@@ -1,0 +1,179 @@
+{
+  "_fixtureNote": "FROM DOCUMENTATION, UNVERIFIED AGAINST THE LIVE API. Written by hand on 2026-12-06 to match the schema DepartureBoardResponse of the OpenBoards 1.0.3 OpenAPI document (DB API Marketplace, not included here). The document contains no example payloads. Lines, times and platforms are modelled on the real EFA-BW recording for Lauffen (Neckar) of 2026-12-06; EVA numbers 8099901..8099905, journey ids and message ids are PLACEHOLDERS, not real values.",
+  "meta": {
+    "consideredStopPlaces": ["8099901"]
+  },
+  "administrations": [
+    {
+      "administrationId": "800643",
+      "operatorCode": "SBS",
+      "operatorName": "DB Regio Baden-Württemberg"
+    }
+  ],
+  "stopPlaces": [
+    {"evaNumber": "8099901", "ifopt": "de:08125:1438", "localizedNames": [{"language": "deu", "name": "Lauffen(Neckar)"}]},
+    {"evaNumber": "8099902", "localizedNames": [{"language": "deu", "name": "Heilbronn Hbf"}, {"language": "eng", "name": "Heilbronn central station"}]},
+    {"evaNumber": "8099903", "localizedNames": [{"language": "deu", "name": "Tübingen Hbf"}]},
+    {"evaNumber": "8099904", "localizedNames": [{"language": "deu", "name": "Osterburken"}]},
+    {"evaNumber": "8099905", "localizedNames": [{"language": "deu", "name": "Stuttgart Hbf"}]}
+  ],
+  "messages": {
+    "notes": [
+      {
+        "messageID": 1,
+        "category": "Bauarbeiten",
+        "descriptions": [
+          {"language": "deu", "textShort": "Bauarbeiten Heilbronn – Bietigheim", "text": "Wegen Bauarbeiten <b>Zugausfälle</b> zwischen Bietigheim und Heilbronn. Es fahren Ersatzbusse."}
+        ]
+      }
+    ],
+    "risCauseCodes": [
+      {
+        "messageID": 2,
+        "code": "43",
+        "descriptions": [{"language": "deu", "text": "Verspätung eines vorausfahrenden Zuges"}, {"language": "eng", "text": "Delay of a preceding train"}]
+      }
+    ],
+    "attributes": [
+      {
+        "messageID": 3,
+        "code": "WV",
+        "descriptions": [{"language": "deu", "text": "WLAN verfügbar"}]
+      }
+    ]
+  },
+  "departures": [
+    {
+      "departureId": "1",
+      "journeyId": "placeholder-journey-1",
+      "evaNumber": "8099901",
+      "time": "2026-12-06T12:59:00Z",
+      "timeSchedule": "2026-12-06T12:51:00Z",
+      "timeType": "PREVIEW",
+      "platform": {"name": "2"},
+      "platformSchedule": {"name": "2"},
+      "cancelled": false,
+      "messages": [2, 3],
+      "journeyInfo": {
+        "type": "REGULAR",
+        "headerAdministrationId": "800643",
+        "headerJourneyNumber": 19230,
+        "scheduledStartTime": "2026-12-06T11:05:00Z",
+        "origin": {"evaNumber": "8099903"},
+        "destination": {"evaNumber": "8099902"},
+        "transportAtStart": {"administrationId": "800643", "category": "MEX", "categoryInternal": "RE", "journeyDescription": "MEX 12 (19230)", "journeyNumber": 19230, "operationalJourneyNumber": "19230", "type": "REGIONAL_TRAIN"}
+      },
+      "transport": {
+        "administrationId": "800643",
+        "category": "MEX",
+        "categoryInternal": "RE",
+        "journeyDescription": "MEX 12 (19230)",
+        "journeyNumber": 19230,
+        "operationalJourneyNumber": "19230",
+        "type": "REGIONAL_TRAIN",
+        "line": {"name": "MEX12"},
+        "direction": {"texts": ["Heilbronn Hbf"], "stopPlaces": [{"evaNumber": "8099902"}]}
+      }
+    },
+    {
+      "departureId": "2",
+      "journeyId": "placeholder-journey-2",
+      "evaNumber": "8099901",
+      "time": "2026-12-06T13:07:00Z",
+      "timeSchedule": "2026-12-06T13:07:00Z",
+      "timeType": "SCHEDULE",
+      "platform": {"name": "3"},
+      "platformSchedule": {"name": "3"},
+      "cancelled": true,
+      "messages": [1],
+      "journeyInfo": {
+        "type": "REGULAR",
+        "headerAdministrationId": "800643",
+        "headerJourneyNumber": 19231,
+        "scheduledStartTime": "2026-12-06T12:30:00Z",
+        "origin": {"evaNumber": "8099902"},
+        "destination": {"evaNumber": "8099903"},
+        "transportAtStart": {"administrationId": "800643", "category": "MEX", "categoryInternal": "RE", "journeyDescription": "MEX 12 (19231)", "journeyNumber": 19231, "operationalJourneyNumber": "19231", "type": "REGIONAL_TRAIN"}
+      },
+      "transport": {
+        "administrationId": "800643",
+        "category": "MEX",
+        "categoryInternal": "RE",
+        "journeyDescription": "MEX 12 (19231)",
+        "journeyNumber": 19231,
+        "operationalJourneyNumber": "19231",
+        "type": "REGIONAL_TRAIN",
+        "line": {"name": "MEX12"},
+        "direction": {"texts": ["Tübingen Hbf"]},
+        "via": [{"evaNumber": "8099905", "displayPriority": 1}, {"evaNumber": "8099999", "displayPriority": 2}]
+      }
+    },
+    {
+      "departureId": "3",
+      "journeyId": "placeholder-journey-3",
+      "evaNumber": "8099901",
+      "time": "2026-12-06T13:18:00Z",
+      "timeSchedule": "2026-12-06T13:16:00Z",
+      "timeType": "PREVIEW",
+      "platform": {"name": "3"},
+      "platformSchedule": {"name": "2"},
+      "platformHistory": [{"name": "2"}, {"name": "3"}],
+      "journeyInfo": {
+        "type": "REGULAR",
+        "headerAdministrationId": "800643",
+        "headerJourneyNumber": 19330,
+        "scheduledStartTime": "2026-12-06T12:10:00Z",
+        "origin": {"evaNumber": "8099903"},
+        "destination": {"evaNumber": "8099904"},
+        "transportAtStart": {"administrationId": "800643", "category": "MEX", "categoryInternal": "RE", "journeyDescription": "MEX 18 (19330)", "journeyNumber": 19330, "operationalJourneyNumber": "19330", "type": "REGIONAL_TRAIN"}
+      },
+      "transport": {
+        "administrationId": "800643",
+        "category": "MEX",
+        "categoryInternal": "RE",
+        "journeyDescription": "MEX 18 (19330)",
+        "journeyNumber": 19330,
+        "operationalJourneyNumber": "19330",
+        "type": "REGIONAL_TRAIN",
+        "line": {"name": "MEX18"},
+        "via": [{"evaNumber": "8099902", "displayPriority": 1}]
+      }
+    },
+    {
+      "departureId": "4",
+      "journeyId": "placeholder-journey-4",
+      "evaNumber": "8099901",
+      "time": "2026-12-06T13:25:00Z",
+      "timeSchedule": "2026-12-06T13:25:00Z",
+      "timeType": "SCHEDULE",
+      "platform": {"name": "Bstg. A"},
+      "journeyInfo": {
+        "type": "REPLACEMENT",
+        "headerAdministrationId": "800643",
+        "headerJourneyNumber": 19999,
+        "scheduledStartTime": "2026-12-06T13:25:00Z",
+        "origin": {"evaNumber": "8099901"},
+        "destination": {"evaNumber": "8099905"},
+        "transportAtStart": {"administrationId": "800643", "category": "Bus", "categoryInternal": "Bus", "journeyDescription": "Bus SEV (19999)", "journeyNumber": 19999, "operationalJourneyNumber": "19999", "type": "REGIONAL_TRAIN"}
+      },
+      "transport": {
+        "administrationId": "800643",
+        "category": "Bus",
+        "categoryInternal": "Bus",
+        "journeyDescription": "Bus SEV (19999)",
+        "journeyNumber": 19999,
+        "operationalJourneyNumber": "19999",
+        "type": "REGIONAL_TRAIN",
+        "replacementTransport": {"realType": "BUS"}
+      }
+    },
+    {
+      "departureId": "5",
+      "journeyId": "placeholder-journey-5",
+      "evaNumber": "8099901",
+      "timeType": "SCHEDULE",
+      "journeyInfo": {"type": "REGULAR"},
+      "transport": {"category": "RE", "journeyNumber": 1, "type": "REGIONAL_TRAIN"}
+    }
+  ]
+}

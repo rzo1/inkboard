@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Persistence unit of the weather module (OpenJPA, the provider TomEE ships), on the same container
+  DataSources as the core. Flyway owns the schema (db/migration/weather): SynchronizeMappings off.
+  Entities are enhanced at build time (openjpa-maven-plugin).
+-->
+<persistence xmlns="https://jakarta.ee/xml/ns/persistence" version="3.0">
+  <persistence-unit name="inkboard-weather" transaction-type="JTA">
+    <provider>org.apache.openjpa.persistence.PersistenceProviderImpl</provider>
+    <jta-data-source>jdbc/inkboard</jta-data-source>
+    <non-jta-data-source>jdbc/inkboardNonJta</non-jta-data-source>
+    <class>dev.inkboard.weather.service.StationOverrideEntity</class>
+    <exclude-unlisted-classes>true</exclude-unlisted-classes>
+    <properties>
+      <property name="openjpa.jdbc.SynchronizeMappings" value="false"/>
+      <!-- PostgreSQL (M6c); explicit, so no connection is needed to detect it -->
+      <property name="openjpa.jdbc.DBDictionary" value="postgres"/>
+      <property name="openjpa.RuntimeUnenhancedClasses" value="unsupported"/>
+      <property name="openjpa.DataCache" value="false"/>
+      <property name="openjpa.Log" value="org.apache.openjpa.lib.log.Log4J2LogFactory"/>
+    </properties>
+  </persistence-unit>
+</persistence>

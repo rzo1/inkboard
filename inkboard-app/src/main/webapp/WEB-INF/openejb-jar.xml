@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  TomEE configuration of the JAX-RS application dev.inkboard.core.web.InkboardApi (/api).
+
+  cxf.jaxrs.providers adds the provider "inkboard-wadl-off" (a Service in resources.xml): CXF's own
+  WadlGenerator with ignoreRequests = true. It replaces CXF's default WADL generator, so "?_wadl"
+  (in any spelling, CXF decodes the query) never produces a description of the API; CXF answers 404.
+  The servlet filter dev.inkboard.core.web.RequestGuardFilter refuses "_wadl" as well (defence in depth).
+-->
+<openejb-jar xmlns="http://www.openejb.org/openejb-jar/1.1">
+  <pojo-deployment class-name="dev.inkboard.core.web.InkboardApi">
+    <properties>
+      cxf.jaxrs.providers = inkboard-wadl-off
+    </properties>
+  </pojo-deployment>
+</openejb-jar>

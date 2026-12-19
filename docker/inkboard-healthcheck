@@ -1,0 +1,8 @@
+#!/bin/sh
+# Healthcheck of the Inkboard image (Dockerfile HEALTHCHECK, docker-compose.yml): healthy only on HTTP 200 from
+# /health/ready; 503 (database down or still starting), 404 (no application), timeouts and refused connections are
+# unhealthy. A small JVM (Java probe, docker/HealthProbe.java), so it does not depend on curl/wget in the base image.
+# -XX:-UsePerfData: no hsperfdata file (read-only root file system). User JVM options are not applied to the probe.
+unset JAVA_TOOL_OPTIONS JDK_JAVA_OPTIONS
+exec java -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -XX:-UsePerfData -Xmx16m -Xss256k \
+  -cp /opt/inkboard/probe HealthProbe "${1:-http://127.0.0.1:8080/health/ready}"

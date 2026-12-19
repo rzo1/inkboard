@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The one Log4j2 configuration of the Inkboard server: container (Tomcat, OpenEJB/TomEE, CXF,
+  OpenJPA) and application log through it.
+
+  How it gets active:
+    - the Log4j2 jars are in the container's lib directory, TomEE's slf4j-jdk14 is removed,
+    - the JVM is started with
+        -Djava.util.logging.manager=org.apache.logging.log4j.jul.LogManager   (all java.util.logging)
+        -Dopenejb.log.factory=log4j2                                          (OpenEJB/TomEE)
+        -Dlog4j2.configurationFile=<this file>
+      by bin/setenv.sh (catalina.sh, Docker), by the tomee-maven-plugin configuration (tomee:run)
+      and by the test JVM arguments.
+
+  Console only: the container runtime (Docker) collects stdout. follow="true" keeps the appender
+  on the current System.out.
+
+  shutdownHook="disable": Log4j2 would otherwise stop itself in a JVM shutdown hook while Tomcat is
+  still stopping, and the last messages (undeploy, closing of the DataSource pool) would be lost or
+  printed by Log4j's fallback logger. The console appender writes through, nothing to flush.
+-->
+<Configuration status="WARN" name="inkboard" shutdownHook="disable">
+  <Appenders>
+    <!--
+      No secrets in logs: the Kindle token travels in the query string (?token=...). The access log uses %U (path
+      only), but Tomcat's Http11Processor prints the whole request target at INFO when it rejects a malformed request
+      line (and other components may print URLs in messages or exception texts). Every token=VALUE in the message and
+      in the throwable (stack trace incl. causes) is masked here, in the one layout all output goes through.
+      alwaysWriteExceptions="false" because the throwable is written by the masked %throwable below; otherwise the
+      layout would append it a second time, unmasked.
+    -->
+    <Console name="console" target="SYSTEM_OUT" follow="true">
+      <PatternLayout alwaysWriteExceptions="false"
+          pattern="%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%t] %logger{1.} - %replace{%msg}{([?&amp;]token=)[^&amp;\s\]]+}{$1***}%n%replace{%throwable}{([?&amp;]token=)[^&amp;\s\]]+}{$1***}"/>
+    </Console>
+  </Appenders>
+  <Loggers>
+    <Logger name="dev.inkboard" level="INFO"/>
+    <Logger name="org.flywaydb" level="INFO"/>
+    <Logger name="org.apache.cxf" level="WARN"/>
+    <Logger name="openjpa" level="WARN"/>
+    <!-- Tomcat's connector: request parse errors (malformed request lines from devices or scanners) are INFO noise
+         and carry the request target; the layout masks tokens anyway, this keeps them out entirely. -->
+    <Logger name="org.apache.coyote" level="WARN"/>
+    <!-- except the connector lifecycle lines (Starting/Pausing/Stopping/Destroying ProtocolHandler, logged through the
+         protocol class's own logger): parse errors come from Http11Processor/Http11InputBuffer,
+         and "Destroying ProtocolHandler" is how scripts/docker-check.sh sees a complete shutdown -->
+    <Logger name="org.apache.coyote.http11.Http11NioProtocol" level="INFO"/>
+    <!--
+      TomEE's MicroProfileHealthReporter logs "Reporting DOWN status: {...}" at ERROR on the category OpenEJB for
+      EVERY health probe that is DOWN (the Docker healthcheck asks every 30 s, so a database outage floods the log).
+      The line is dropped here; Inkboard's DatabaseReadinessCheck logs the state changes instead (DOWN once at
+      WARN, UP again at INFO). Only this message is filtered, everything else of OpenEJB passes.
+    -->
+    <Logger name="OpenEJB">
+      <RegexFilter regex="(?s)Reporting DOWN status.*" onMatch="DENY" onMismatch="NEUTRAL"/>
+    </Logger>
+    <Root level="INFO">
+      <AppenderRef ref="console"/>
+    </Root>
+  </Loggers>
+</Configuration>

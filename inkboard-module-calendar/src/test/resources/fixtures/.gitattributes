@@ -1,0 +1,2 @@
+# Fixtures are byte-exact test input (CRLF vs. LF line endings, folding): never normalize them.
+* -text

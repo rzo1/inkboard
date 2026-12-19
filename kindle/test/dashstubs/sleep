@@ -1,0 +1,11 @@
+#!/bin/sh
+# sleep stub for the dash.sh tests: records the call and returns at once. On call
+# number $STUB_SLEEP_KILL_AFTER it terminates the calling shell (dash.sh), which ends
+# its endless main loop.
+echo "sleep $*" >>"${STUB_LOG:-/dev/null}"
+n=$(grep -c '^sleep ' "${STUB_LOG:-/dev/null}" 2>/dev/null)
+if [ -n "$STUB_SLEEP_KILL_AFTER" ] && [ "$n" -ge "$STUB_SLEEP_KILL_AFTER" ]; then
+  echo "stopped by sleep stub" >>"${STUB_LOG:-/dev/null}"
+  kill -TERM "$PPID"
+fi
+exit 0

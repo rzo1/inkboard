@@ -1,0 +1,527 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>dev.inkboard</groupId>
+  <artifactId>inkboard-parent</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+  <name>Inkboard :: Parent</name>
+  <description>Self-hosted e-ink dashboard server for jailbroken Kindles</description>
+  <url>https://github.com/rzo1/inkboard</url>
+
+  <licenses>
+    <license>
+      <name>Apache-2.0</name>
+      <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+      <distribution>repo</distribution>
+    </license>
+  </licenses>
+
+  <modules>
+    <module>inkboard-testsupport</module>
+    <module>inkboard-spi</module>
+    <module>inkboard-core</module>
+    <module>inkboard-module-calendar</module>
+    <module>inkboard-module-weather</module>
+    <module>inkboard-module-mealplan</module>
+    <module>inkboard-module-transit</module>
+    <module>inkboard-module-todo</module>
+    <module>inkboard-module-messages</module>
+    <module>inkboard-module-photo</module>
+    <module>inkboard-module-waste</module>
+    <module>inkboard-module-wifi</module>
+    <module>inkboard-app</module>
+  </modules>
+
+  <properties>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+
+    <!-- Java 25 class files (major version 69). TomEE 11.0.0-M2 (ASM 9.10) scans them fine, compiling for release 21 is not needed. -->
+    <java.release>25</java.release>
+    <maven.compiler.release>${java.release}</maven.compiler.release>
+
+    <!-- runtime -->
+    <version.tomee>11.0.0-M2</version.tomee>
+    <version.jakartaee-api>11.0.0-M1</version.jakartaee-api>
+    <version.microprofile-health>4.0.1</version.microprofile-health>
+    <version.microprofile-config>3.1</version.microprofile-config>
+    <!-- MicroProfile Config implementation shipped with TomEE ${version.tomee}; tests only -->
+    <version.smallrye-config>3.18.2</version.smallrye-config>
+    <!-- JAX-RS implementation shipped with TomEE ${version.tomee}; tests only (RuntimeDelegate for Response in component tests) -->
+    <version.cxf>4.2.4</version.cxf>
+    <!-- JSON-P / JSON-B implementation shipped with TomEE ${version.tomee}; tests only -->
+    <version.johnzon>2.2.0</version.johnzon>
+
+    <!-- JPA provider shipped with TomEE ${version.tomee} (provided, never packaged) -->
+    <version.openjpa>4.1.1</version.openjpa>
+    <!-- shaded ASM shipped with TomEE ${version.tomee}; used by the OpenJPA enhancer at build time -->
+    <version.xbean-asm>5.0.0</version.xbean-asm>
+
+    <!-- JDBC driver of the container DataSources: container lib (<libs> of inkboard-app), never in the WAR -->
+    <version.postgresql>42.7.15</version.postgresql>
+
+    <!-- libraries packaged into the WAR -->
+    <version.twelvemonkeys>3.15.3</version.twelvemonkeys>
+    <version.flyway>13.13.0</version.flyway>
+    <version.log4j2>2.26.1</version.log4j2>
+    <version.slf4j>2.0.20</version.slf4j>
+    <version.ical4j>4.5.0</version.ical4j>
+    <!-- QR code encoder of the Wi-Fi module (MIT, no dependencies) -->
+    <version.qrcodegen>1.8.0</version.qrcodegen>
+
+    <!--
+      JVM arguments of every test JVM (surefire and failsafe), same as the server: Log4j2 is the
+      JUL log manager and OpenEJB/TomEE log through Log4j2.
+    -->
+    <inkboard.test.jvm.args>-Dopenejb.log.factory=log4j2 -Djava.util.logging.manager=org.apache.logging.log4j.jul.LogManager -Dlog4j2.julLoggerAdapter=org.apache.logging.log4j.jul.CoreLoggerAdapter</inkboard.test.jvm.args>
+
+    <!-- test -->
+    <!-- one PostgreSQL container per test JVM (inkboard-testsupport); "mvn verify" needs Docker -->
+    <version.testcontainers>2.0.5</version.testcontainers>
+    <version.junit>6.1.3</version.junit>
+    <version.assertj>3.27.7</version.assertj>
+    <!-- QR decoder, tests only: rendered Wi-Fi QR codes are decoded back to their payload -->
+    <version.zxing>3.5.4</version.zxing>
+
+    <!-- plugins -->
+    <version.plugin.clean>3.5.0</version.plugin.clean>
+    <version.plugin.compiler>3.16.0</version.plugin.compiler>
+    <version.plugin.dependency>3.11.0</version.plugin.dependency>
+    <version.plugin.deploy>3.2.0</version.plugin.deploy>
+    <version.plugin.enforcer>3.7.0</version.plugin.enforcer>
+    <version.plugin.install>3.2.0</version.plugin.install>
+    <version.plugin.jar>3.5.1</version.plugin.jar>
+    <version.plugin.resources>3.5.0</version.plugin.resources>
+    <version.plugin.surefire>3.6.1</version.plugin.surefire>
+    <version.plugin.war>3.5.1</version.plugin.war>
+  </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <!-- own modules -->
+      <dependency>
+        <groupId>dev.inkboard</groupId>
+        <artifactId>inkboard-spi</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>dev.inkboard</groupId>
+        <artifactId>inkboard-core</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>dev.inkboard</groupId>
+        <artifactId>inkboard-module-calendar</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>dev.inkboard</groupId>
+        <artifactId>inkboard-module-weather</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>dev.inkboard</groupId>
+        <artifactId>inkboard-module-mealplan</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>dev.inkboard</groupId>
+        <artifactId>inkboard-module-transit</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>dev.inkboard</groupId>
+        <artifactId>inkboard-module-todo</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>dev.inkboard</groupId>
+        <artifactId>inkboard-module-messages</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>dev.inkboard</groupId>
+        <artifactId>inkboard-module-photo</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>dev.inkboard</groupId>
+        <artifactId>inkboard-module-waste</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>dev.inkboard</groupId>
+        <artifactId>inkboard-module-wifi</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+
+      <!-- BOMs -->
+      <dependency>
+        <groupId>org.apache.logging.log4j</groupId>
+        <artifactId>log4j-bom</artifactId>
+        <version>${version.log4j2}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>org.junit</groupId>
+        <artifactId>junit-bom</artifactId>
+        <version>${version.junit}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+
+      <!-- APIs provided by TomEE (never packaged) -->
+      <dependency>
+        <groupId>org.apache.tomee</groupId>
+        <artifactId>jakartaee-api</artifactId>
+        <version>${version.jakartaee-api}</version>
+        <scope>provided</scope>
+      </dependency>
+      <dependency>
+        <groupId>org.eclipse.microprofile.health</groupId>
+        <artifactId>microprofile-health-api</artifactId>
+        <version>${version.microprofile-health}</version>
+        <scope>provided</scope>
+      </dependency>
+      <dependency>
+        <groupId>org.eclipse.microprofile.config</groupId>
+        <artifactId>microprofile-config-api</artifactId>
+        <version>${version.microprofile-config}</version>
+        <scope>provided</scope>
+      </dependency>
+
+      <!-- data access -->
+      <dependency>
+        <groupId>org.apache.openjpa</groupId>
+        <artifactId>openjpa</artifactId>
+        <version>${version.openjpa}</version>
+        <scope>provided</scope>
+      </dependency>
+      <dependency>
+        <!-- container lib in production (provided); the tests get it through inkboard-testsupport -->
+        <groupId>org.postgresql</groupId>
+        <artifactId>postgresql</artifactId>
+        <version>${version.postgresql}</version>
+        <scope>provided</scope>
+      </dependency>
+      <dependency>
+        <groupId>org.flywaydb</groupId>
+        <artifactId>flyway-core</artifactId>
+        <version>${version.flyway}</version>
+      </dependency>
+      <dependency>
+        <!-- Flyway's PostgreSQL support (a separate module since Flyway 10) -->
+        <groupId>org.flywaydb</groupId>
+        <artifactId>flyway-database-postgresql</artifactId>
+        <version>${version.flyway}</version>
+        <exclusions>
+          <!-- only kept by Flyway for API compatibility; Inkboard runs on PostgreSQL only -->
+          <exclusion>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-cockroachdb</artifactId>
+          </exclusion>
+        </exclusions>
+      </dependency>
+
+      <dependency>
+        <!--
+          OpenJPA ${version.openjpa} asks for an older shaded ASM that cannot read Java 25 class files;
+          TomEE ${version.tomee} ships this version, so tests must use it as well.
+        -->
+        <groupId>org.apache.xbean</groupId>
+        <artifactId>xbean-asm9-shaded</artifactId>
+        <version>${version.xbean-asm}</version>
+      </dependency>
+
+      <!-- images -->
+      <dependency>
+        <groupId>com.twelvemonkeys.imageio</groupId>
+        <artifactId>imageio-core</artifactId>
+        <version>${version.twelvemonkeys}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.twelvemonkeys.imageio</groupId>
+        <artifactId>imageio-jpeg</artifactId>
+        <version>${version.twelvemonkeys}</version>
+      </dependency>
+
+      <!-- calendar -->
+      <dependency>
+        <groupId>org.mnode.ical4j</groupId>
+        <artifactId>ical4j</artifactId>
+        <version>${version.ical4j}</version>
+      </dependency>
+
+      <!-- QR codes (Wi-Fi module) -->
+      <dependency>
+        <groupId>io.nayuki</groupId>
+        <artifactId>qrcodegen</artifactId>
+        <version>${version.qrcodegen}</version>
+      </dependency>
+
+      <!-- logging -->
+      <dependency>
+        <groupId>org.slf4j</groupId>
+        <artifactId>slf4j-api</artifactId>
+        <version>${version.slf4j}</version>
+        <!--
+          The container lib ships slf4j-api with log4j-slf4j2-impl as its provider. A second slf4j-api in
+          WEB-INF/lib (pulled in by ical4j) is loaded by the webapp class loader and rejects the container's
+          provider ("not a subtype"), which silences ical4j's logging.
+        -->
+        <scope>provided</scope>
+      </dependency>
+
+      <!-- test -->
+      <dependency>
+        <groupId>dev.inkboard</groupId>
+        <artifactId>inkboard-testsupport</artifactId>
+        <version>${project.version}</version>
+        <scope>test</scope>
+      </dependency>
+      <dependency>
+        <groupId>org.testcontainers</groupId>
+        <artifactId>testcontainers-postgresql</artifactId>
+        <version>${version.testcontainers}</version>
+      </dependency>
+      <dependency>
+        <!-- JSON-P implementation of TomEE ${version.tomee}, for plain unit tests -->
+        <groupId>org.apache.johnzon</groupId>
+        <artifactId>johnzon-core</artifactId>
+        <version>${version.johnzon}</version>
+        <scope>test</scope>
+      </dependency>
+      <dependency>
+        <groupId>io.smallrye.config</groupId>
+        <artifactId>smallrye-config</artifactId>
+        <version>${version.smallrye-config}</version>
+        <scope>test</scope>
+      </dependency>
+      <dependency>
+        <groupId>org.assertj</groupId>
+        <artifactId>assertj-core</artifactId>
+        <version>${version.assertj}</version>
+        <scope>test</scope>
+      </dependency>
+      <dependency>
+        <groupId>com.google.zxing</groupId>
+        <artifactId>core</artifactId>
+        <version>${version.zxing}</version>
+        <scope>test</scope>
+      </dependency>
+      <dependency>
+        <groupId>com.google.zxing</groupId>
+        <artifactId>javase</artifactId>
+        <version>${version.zxing}</version>
+        <scope>test</scope>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.cxf</groupId>
+        <artifactId>cxf-rt-frontend-jaxrs</artifactId>
+        <version>${version.cxf}</version>
+        <scope>test</scope>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.tomee</groupId>
+        <artifactId>openejb-core</artifactId>
+        <version>${version.tomee}</version>
+        <scope>test</scope>
+        <exclusions>
+          <!-- only one SLF4J provider: Log4j2 (log4j-slf4j2-impl), as on the server -->
+          <exclusion>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-jdk14</artifactId>
+          </exclusion>
+        </exclusions>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.tomee</groupId>
+        <artifactId>openejb-junit5</artifactId>
+        <version>${version.tomee}</version>
+        <scope>test</scope>
+        <exclusions>
+          <exclusion>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-jdk14</artifactId>
+          </exclusion>
+        </exclusions>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.tomee</groupId>
+        <artifactId>tomee-embedded</artifactId>
+        <version>${version.tomee}</version>
+        <scope>test</scope>
+        <exclusions>
+          <exclusion>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-jdk14</artifactId>
+          </exclusion>
+        </exclusions>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <build>
+    <pluginManagement>
+      <plugins>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-clean-plugin</artifactId>
+          <version>${version.plugin.clean}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-resources-plugin</artifactId>
+          <version>${version.plugin.resources}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-compiler-plugin</artifactId>
+          <version>${version.plugin.compiler}</version>
+          <configuration>
+            <release>${java.release}</release>
+            <parameters>true</parameters>
+            <showWarnings>true</showWarnings>
+          </configuration>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-surefire-plugin</artifactId>
+          <version>${version.plugin.surefire}</version>
+          <configuration>
+            <!-- keeps "mvn -q verify" quiet; test output is in target/*-reports/*-output.txt -->
+            <redirectTestOutputToFile>true</redirectTestOutputToFile>
+            <argLine>${inkboard.test.jvm.args}</argLine>
+            <systemPropertyVariables>
+              <java.awt.headless>true</java.awt.headless>
+              <!-- a failed start in a test JVM (embedded server, ApplicationComposer) must not end the JVM;
+                   the separate distribution processes of DistributionIT keep the production default -->
+              <inkboard.startup.exit-on-failure>false</inkboard.startup.exit-on-failure>
+            </systemPropertyVariables>
+            <!--
+              tests set bootstrap values as system properties; the shell's INKBOARD_* bootstrap variables (e.g. from
+              scripts/run-local.sh) must not leak into the test JVM, where a blank value cannot hide them
+            -->
+            <excludedEnvironmentVariables>
+              <excludedEnvironmentVariable>INKBOARD_ADMIN_BOOTSTRAP_PASSWORD</excludedEnvironmentVariable>
+              <excludedEnvironmentVariable>INKBOARD_ADMIN_BOOTSTRAP_PASSWORD_FILE</excludedEnvironmentVariable>
+              <excludedEnvironmentVariable>INKBOARD_DATA_DIR</excludedEnvironmentVariable>
+            </excludedEnvironmentVariables>
+          </configuration>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-failsafe-plugin</artifactId>
+          <version>${version.plugin.surefire}</version>
+          <configuration>
+            <!-- keeps "mvn -q verify" quiet; test output is in target/*-reports/*-output.txt -->
+            <redirectTestOutputToFile>true</redirectTestOutputToFile>
+            <argLine>${inkboard.test.jvm.args}</argLine>
+            <systemPropertyVariables>
+              <java.awt.headless>true</java.awt.headless>
+              <!-- a failed start in a test JVM (embedded server, ApplicationComposer) must not end the JVM;
+                   the separate distribution processes of DistributionIT keep the production default -->
+              <inkboard.startup.exit-on-failure>false</inkboard.startup.exit-on-failure>
+            </systemPropertyVariables>
+          </configuration>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-dependency-plugin</artifactId>
+          <version>${version.plugin.dependency}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-jar-plugin</artifactId>
+          <version>${version.plugin.jar}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-war-plugin</artifactId>
+          <version>${version.plugin.war}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-install-plugin</artifactId>
+          <version>${version.plugin.install}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-deploy-plugin</artifactId>
+          <version>${version.plugin.deploy}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-enforcer-plugin</artifactId>
+          <version>${version.plugin.enforcer}</version>
+        </plugin>
+        <plugin>
+          <!-- build-time enhancement of JPA entities, same OpenJPA version as TomEE ships -->
+          <groupId>org.apache.openjpa</groupId>
+          <artifactId>openjpa-maven-plugin</artifactId>
+          <version>${version.openjpa}</version>
+          <dependencies>
+            <!--
+              OpenJPA ${version.openjpa} brings an ASM that stops at Java 24 class files. TomEE ${version.tomee}
+              runs the same OpenJPA with this newer shaded ASM, which reads Java 25 (major version 69).
+            -->
+            <dependency>
+              <groupId>org.apache.xbean</groupId>
+              <artifactId>xbean-asm9-shaded</artifactId>
+              <version>${version.xbean-asm}</version>
+            </dependency>
+          </dependencies>
+        </plugin>
+        <!--
+          tomee-maven-plugin is deliberately NOT managed here but declared in inkboard-app only.
+          "tomee:run" has no skip switch and does not fork the build lifecycle, so in a reactor it
+          would start an (empty) TomEE in every module, beginning with this parent POM.
+        -->
+      </plugins>
+    </pluginManagement>
+
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>enforce-build-environment</id>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <rules>
+                <requireJavaVersion>
+                  <version>[25,)</version>
+                  <message>Inkboard requires JDK 25 or newer to build.</message>
+                </requireJavaVersion>
+                <requireMavenVersion>
+                  <version>[3.9,)</version>
+                  <message>Inkboard requires Maven 3.9 or newer.</message>
+                </requireMavenVersion>
+                <!-- Project rule: no Spring of any kind, no HikariCP, no Hibernate (TomEE's own DataSource pool and OpenJPA instead) -->
+                <bannedDependencies>
+                  <excludes>
+                    <exclude>org.springframework*</exclude>
+                    <exclude>com.zaxxer:HikariCP</exclude>
+                    <exclude>org.hibernate*</exclude>
+                    <!-- PostgreSQL replaces H2: H2's FK check does not lock the parent row, so a child insert racing a parent delete can leave an orphan -->
+                    <exclude>com.h2database*</exclude>
+                  </excludes>
+                  <searchTransitive>true</searchTransitive>
+                  <message>Spring, HikariCP and Hibernate are banned in Inkboard: use OpenJPA (TomEE), the JDBC helper of inkboard-spi and TomEE's own DataSource.</message>
+                </bannedDependencies>
+              </rules>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

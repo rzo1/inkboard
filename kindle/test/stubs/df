@@ -1,0 +1,5 @@
+#!/bin/sh
+# Stub of df: prints $STUB_DF (the full output incl. header line).
+[ -n "$STUB_LOG" ] && echo "df $*" >>"$STUB_LOG"
+[ "${STUB_DF+x}" = x ] || { echo "df: /mnt/us: No such file or directory" >&2; exit 1; }
+printf '%s\n' "$STUB_DF"

@@ -1,0 +1,21 @@
+{
+ "_derived": "DERIVED fixture, not a live response: copy of efa-bw-dm-lauffen-bahnhof-2026-12-06.json in this directory (real EFA-BW XML_DM_REQUEST rapidJSON, recorded 2026-12-06), edited by hand: stopEvents and locations removed, systemMessages replaced by an error entry (code -8011 as seen in the real stop finder recording).",
+ "serverInfo": {
+  "controllerVersion": "10.6.34.3",
+  "serverID": "bw-ww35",
+  "virtDir": "nvbw",
+  "serverTime": "2026-12-06T13:47:44",
+  "calcTime": 131.419,
+  "logRequestId": "7698c4a6709a4bc8"
+ },
+ "version": "11.0.6.72",
+ "systemMessages": [
+  {
+   "type": "error",
+   "module": "BROKER",
+   "code": -8011,
+   "text": "no data"
+  }
+ ],
+ "locations": []
+}

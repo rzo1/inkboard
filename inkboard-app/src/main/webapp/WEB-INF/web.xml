@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Only what annotations cannot express. Servlets, filters and JAX-RS come from annotations
+  (metadata-complete="false").
+
+  Error pages: when Tomcat itself ends a request with 400 or 408 (malformed request, a client that
+  stalls while sending its body and runs into the read timeout), the answer is the same JSON error
+  shape as the API's instead of Tomcat's HTML page. The files are under WEB-INF, so they are not
+  reachable directly.
+
+  MIME mapping: Tomcat's default web.xml has no entry for .webmanifest, so the web app manifest went out without a
+  Content-Type (browsers then sniff or ignore it).
+-->
+<web-app xmlns="https://jakarta.ee/xml/ns/jakartaee"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee https://jakarta.ee/xml/ns/jakartaee/web-app_6_1.xsd"
+         version="6.1"
+         metadata-complete="false">
+
+  <mime-mapping>
+    <extension>webmanifest</extension>
+    <mime-type>application/manifest+json</mime-type>
+  </mime-mapping>
+
+  <error-page>
+    <error-code>400</error-code>
+    <location>/WEB-INF/errors/400.json</location>
+  </error-page>
+  <error-page>
+    <error-code>408</error-code>
+    <location>/WEB-INF/errors/408.json</location>
+  </error-page>
+</web-app>

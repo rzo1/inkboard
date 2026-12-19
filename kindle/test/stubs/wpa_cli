@@ -1,0 +1,5 @@
+#!/bin/sh
+# Stub of wpa_cli: "wpa_cli -i wlan0 signal_poll" prints $STUB_WPA_SIGNAL_POLL.
+[ -n "$STUB_LOG" ] && echo "wpa_cli $*" >>"$STUB_LOG"
+[ "${STUB_WPA_SIGNAL_POLL+x}" = x ] || { echo "Failed to connect to non-global ctrl_ifname: wlan0" >&2; exit 1; }
+printf '%s\n' "$STUB_WPA_SIGNAL_POLL"

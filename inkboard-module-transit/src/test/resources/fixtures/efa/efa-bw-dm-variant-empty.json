@@ -1,0 +1,61 @@
+{
+ "_derived": "DERIVED fixture, not a live response: copy of efa-bw-dm-lauffen-bahnhof-2026-12-06.json in this directory (real EFA-BW XML_DM_REQUEST rapidJSON, recorded 2026-12-06), trimmed to the first 10 stopEvents and edited by hand: stopEvents emptied (stop known, nothing departs).",
+ "serverInfo": {
+  "controllerVersion": "10.6.34.3",
+  "serverID": "bw-ww35",
+  "virtDir": "nvbw",
+  "serverTime": "2026-12-06T13:47:44",
+  "calcTime": 131.419,
+  "logRequestId": "7698c4a6709a4bc8"
+ },
+ "version": "11.0.6.72",
+ "systemMessages": [],
+ "locations": [
+  {
+   "id": "de:08125:1438",
+   "isGlobalId": true,
+   "name": "Lauffen (Neckar), Lauffen (N)",
+   "disassembledName": "Lauffen (N)",
+   "coord": [
+    5712246.0,
+    1018071.0
+   ],
+   "type": "stop",
+   "parent": {
+    "id": "placeID:8125056:1",
+    "name": "Lauffen (Neckar)",
+    "type": "locality"
+   },
+   "assignedStops": [
+    {
+     "id": "de:08125:1438",
+     "isGlobalId": true,
+     "name": "Lauffen (N)",
+     "type": "stop",
+     "coord": [
+      5712246.0,
+      1018071.0
+     ],
+     "parent": {
+      "name": "Lauffen (Neckar)",
+      "type": "locality"
+     },
+     "productClasses": [
+      1,
+      5,
+      6,
+      13
+     ],
+     "connectingMode": 100,
+     "properties": {
+      "stopId": "5401438"
+     }
+    }
+   ],
+   "properties": {
+    "stopId": "5401438"
+   }
+  }
+ ],
+ "stopEvents": []
+}
