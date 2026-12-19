@@ -93,10 +93,7 @@
 }
 .persons-sheet .persons-add-auto-text { display: grid; gap: 2px; margin: 0; }
 .persons-muted { color: var(--ui-muted); font-size: 0.9375rem; }
-.persons-warn {
-  margin: 0; padding: 12px 14px; border-radius: var(--ui-radius-sm); background: var(--ui-warn-soft); color: var(--ui-ink);
-  box-shadow: inset 0 0 0 1px var(--ui-warn-line);
-}
+.persons-limit { font-weight: 600; color: var(--ui-ink); }
 .persons-delete-head { font-size: 1rem; font-weight: 650; margin: 16px 0 6px; padding: 0; }
 .persons-usage {
   list-style: none; margin: 0; padding: 0; border-radius: var(--ui-radius-sm); box-shadow: 0 0 0 1px var(--ui-line);

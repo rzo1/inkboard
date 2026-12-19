@@ -118,6 +118,15 @@ export const tests = {
     const shared = personMarker(null);
     ok(shared.classList.contains('is-shared'));
   },
+  'person marker: the short label is cut at 3 code points, so an emoji counts as one character (like the server)'() {
+    needDom();
+    useStrings();
+    const label = (s) => personMarker({ name: 'X', shortLabel: s, marker: { tone: 3 } }).querySelector('.ui-person-label').textContent;
+    equal(label('😀AB'), '😀AB');
+    equal(label('A😀BC'), 'A😀B');
+    equal(label('ABCD'), 'ABC');
+    equal(label(undefined), '');
+  },
   'status chip, battery, empty state'() {
     needDom();
     useStrings();

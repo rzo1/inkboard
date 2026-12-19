@@ -6,6 +6,33 @@
 // moves the <li> in the DOM and calls `onMove(ids, movedId)` once per finished move with the new order.
 
 const DRAG_THRESHOLD = 6;
+const MAX_SCROLL_STEP = 18; // px per frame at the very edge
+
+/**
+ * Auto-scroll speed while dragging: px per frame, negative = up. Within an edge zone (15 % of the visible height,
+ * 48..120 px; deep enough for the bottom tab bar on phones) the speed grows towards the edge; 0 elsewhere.
+ * @param {number} y pointer position (viewport px)
+ * @param {number} top visible top of the scroll area
+ * @param {number} bottom visible bottom of the scroll area
+ */
+export function edgeScrollSpeed(y, top, bottom) {
+  const height = bottom - top;
+  if (!(height > 0)) return 0;
+  const zone = Math.max(48, Math.min(120, height * 0.15));
+  const depth = y < top + zone ? -(top + zone - y) : y > bottom - zone ? y - (bottom - zone) : 0;
+  if (!depth) return 0;
+  const step = Math.max(2, Math.ceil(MAX_SCROLL_STEP * Math.min(1, Math.abs(depth) / zone)));
+  return Math.sign(depth) * step;
+}
+
+/** The element that scrolls the list: the nearest scrollable ancestor, else the document. */
+function scrollerOf(el) {
+  for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+    const oy = getComputedStyle(p).overflowY;
+    if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight) return p;
+  }
+  return document.scrollingElement ?? document.documentElement;
+}
 
 /**
  * @param {object} o
@@ -39,7 +66,7 @@ export function makeReorderable(o) {
     const handle = e.target.closest?.(o.handle);
     if (!handle || !list.contains(handle) || e.button > 0 || drag) return;
     const li = handle.closest('li');
-    drag = { li, handle, pointerId: e.pointerId, startY: e.clientY, anchorY: e.clientY, active: false, before: ids() };
+    drag = { li, handle, pointerId: e.pointerId, startY: e.clientY, anchorY: e.clientY, y: e.clientY, active: false, before: ids(), frame: 0 };
     try {
       handle.setPointerCapture(e.pointerId);
     } catch {
@@ -57,6 +84,36 @@ export function makeReorderable(o) {
       list.classList.add('is-sorting');
     }
     e.preventDefault();
+    drag.y = y;
+    reposition();
+    if (!drag.frame) drag.frame = requestAnimationFrame(autoScroll);
+  }
+
+  // Near the top or bottom edge the list scrolls on its own (also while the finger rests there), so a row can be
+  // dragged to any position of a list longer than the screen.
+  function autoScroll() {
+    if (!drag?.active) return;
+    drag.frame = 0;
+    const scroller = scrollerOf(list);
+    const doc = scroller === document.scrollingElement || scroller === document.documentElement;
+    const r = doc ? { top: 0, bottom: window.innerHeight } : scroller.getBoundingClientRect();
+    const top = Math.max(0, r.top);
+    const bottom = Math.min(window.innerHeight, r.bottom);
+    const speed = edgeScrollSpeed(drag.y, top, bottom);
+    if (!speed) return;
+    const before = scroller.scrollTop;
+    scroller.scrollTop = before + speed;
+    const delta = scroller.scrollTop - before;
+    if (delta) {
+      // the row's untransformed place moved with the content: keep it under the pointer
+      drag.anchorY -= delta;
+      reposition();
+    }
+    drag.frame = requestAnimationFrame(autoScroll);
+  }
+
+  function reposition() {
+    const y = drag.y;
     // swap with a neighbour once the pointer passes its middle; keep the row under the finger
     for (;;) {
       const li = drag.li;
@@ -84,6 +141,7 @@ export function makeReorderable(o) {
     if (!drag) return;
     const d = drag;
     drag = null;
+    if (d.frame) cancelAnimationFrame(d.frame);
     try {
       d.handle.releasePointerCapture(d.pointerId);
     } catch {

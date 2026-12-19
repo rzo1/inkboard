@@ -3,14 +3,14 @@
 // picker, the Kindle preview and the reorder controller. Runs under node (scripts/test-frontend.sh) and in the
 // browser (ui/tests/index.html); DOM tests skip under node.
 import { ok, equal, deepEqual, skip } from './assert.js';
-import { routes, showServerErrors } from '../sections/persons.js';
+import { routes, showServerErrors, guardDeleteSheet, atLimit, markerTakenError } from '../sections/persons.js';
 import {
   allMarkers, markerKey, parseMarkerKey, codePoints, defaultShortLabel, shortLabelProblem, nameProblem, groupMarkers,
   takenByOther, freeMarkers, sortPersons, moveItem, dropIndex, localized, serverFieldCodes, updateBody, createBody,
   usageTotal, MAX_PERSONS,
 } from '../sections/persons/model.js';
 import { markerPicker, kindlePreview } from '../sections/persons/markers.js';
-import { makeReorderable } from '../sections/persons/reorder.js';
+import { makeReorderable, edgeScrollSpeed } from '../sections/persons/reorder.js';
 import { createUiMock } from '../core/mock.js';
 
 const needsDom = () => {
@@ -213,6 +213,30 @@ export const tests = {
     equal(res.status, 403);
   },
 
+  'drag auto-scroll: 0 in the middle, negative near the top, positive near the bottom, faster at the edge'() {
+    equal(edgeScrollSpeed(400, 0, 800), 0);
+    ok(edgeScrollSpeed(10, 0, 800) < 0, 'up near the top');
+    ok(edgeScrollSpeed(790, 0, 800) > 0, 'down near the bottom');
+    ok(edgeScrollSpeed(799, 0, 800) > edgeScrollSpeed(700, 0, 800), 'faster towards the edge');
+    equal(edgeScrollSpeed(800 - 121, 0, 800), 0, 'the zone is at most 120 px');
+    ok(edgeScrollSpeed(915 - 100, 0, 915) > 0, 'the zone reaches above a phone tab bar (about 84 px)');
+    ok(edgeScrollSpeed(-50, 0, 800) >= -18 && edgeScrollSpeed(2000, 0, 800) <= 18, 'bounded outside the area');
+    equal(edgeScrollSpeed(100, 100, 100), 0, 'no visible area');
+  },
+  'the add limit: "+" explains the limit at 30 persons instead of opening the sheet'() {
+    equal(MAX_PERSONS, 30);
+    equal(atLimit(null), false, 'unknown count: ask the server');
+    equal(atLimit(29), false);
+    equal(atLimit(30), true);
+    equal(atLimit(31), true);
+  },
+  'a marker taken meanwhile is recognised (then the picker is reloaded)'() {
+    ok(markerTakenError({ kind: 'validation', fields: { marker: 'already used by Ben' } }));
+    ok(!markerTakenError({ kind: 'validation', fields: { shortLabel: 'must have at most 3 characters' } }));
+    ok(!markerTakenError({ kind: 'conflict' }));
+    ok(!markerTakenError(null));
+  },
+
   // ---------------------------------------------------------------- DOM
   'DOM: the marker picker offers the 33 markers; others are disabled with the owner label; own one checked'() {
     needsDom();
@@ -312,5 +336,55 @@ export const tests = {
     } finally {
       form.remove();
     }
+  },
+  'DOM: the delete sheet focuses "Abbrechen" and Enter on a radio does not submit (no single key deletes)'() {
+    needsDom();
+    const dialog = document.createElement('dialog');
+    const form = document.createElement('form');
+    const radio = Object.assign(document.createElement('input'), { type: 'radio', name: 'items', value: 'shared' });
+    const text = Object.assign(document.createElement('input'), { type: 'text', name: 'x' });
+    const foot = document.createElement('div');
+    foot.className = 'ui-sheet-foot';
+    const cancel = Object.assign(document.createElement('button'), { type: 'button' });
+    cancel.dataset.cancel = '';
+    foot.append(cancel);
+    form.append(radio, text, foot);
+    dialog.append(form);
+    document.body.append(dialog);
+    try {
+      guardDeleteSheet(dialog, form);
+      equal(dialog.querySelector('[autofocus]'), cancel, 'openSheet focuses [autofocus] first');
+      const enter = (el) => {
+        const e = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+        el.dispatchEvent(e);
+        return e.defaultPrevented;
+      };
+      ok(enter(radio), 'Enter on a radio is swallowed (no implicit submit)');
+      ok(!enter(text), 'other keys and controls are untouched');
+    } finally {
+      dialog.remove();
+    }
+  },
+  'DOM: refresh() redraws taken markers; a choice taken meanwhile falls back to the own marker'() {
+    needsDom();
+    const anna = { id: '1', name: 'Anna', shortLabel: 'AN', marker: { style: 'solid', tone: 3 } };
+    const ben = { id: '2', name: 'Ben', shortLabel: 'BE', marker: { style: 'outline', tone: 0 } };
+    const state = (taken) => allMarkers().map((m) => ({ ...m, takenBy: taken[markerKey(m)] ?? null }));
+    const picker = markerPicker({ markers: state({ 'solid:3': '1', 'outline:0': '2' }), person: anna, persons: [anna, ben] });
+    picker.setLabel('XY');
+    const radio = (key) => picker.querySelector(`input[name=marker][value="${key}"]`);
+    radio('half:6').checked = true;
+    // Ben took half:6 in another tab
+    const ben2 = { ...ben, marker: { style: 'half', tone: 6 } };
+    const chosen = picker.refresh(state({ 'solid:3': '1', 'half:6': '2' }), [anna, ben2]);
+    deepEqual(chosen, { style: 'solid', tone: 3 }, 'back to the own marker');
+    ok(radio('half:6').disabled, 'the marker taken meanwhile cannot be picked');
+    ok(!radio('half:6').checked);
+    ok(!radio('outline:0').disabled, 'a marker freed meanwhile can be picked');
+    equal(radio('half:6').closest('.persons-swatch').querySelector('.ui-person-label').textContent, 'BE', 'owner label');
+    equal(radio('solid:9').nextElementSibling.querySelector('.ui-person-label').textContent, 'XY', 'free swatches keep the edited label');
+    // a choice that is still free stays
+    radio('dotted:0').checked = true;
+    deepEqual(picker.refresh(state({ 'solid:3': '1', 'half:6': '2' }), [anna, ben2]), { style: 'dotted', tone: 0 });
   },
 };

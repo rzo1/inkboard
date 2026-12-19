@@ -4,7 +4,6 @@
   "persons.add.submit": "Anlegen",
   "persons.add.labelHint": "Optional, höchstens 3 Zeichen. Leer: wird aus dem Namen gebildet, z. B. „{example}“.",
   "persons.add.markerAuto": "Markierung (automatisch gewählt, später änderbar)",
-  "persons.add.markersFull": "Alle unterscheidbaren Markierungen sind vergeben. Bitte zuerst bei einer anderen Person eine Markierung freigeben.",
   "persons.add.created": "{name} angelegt",
   "persons.add.changeMarker": "Markierung ändern",
   "persons.list.title": "Haushalt",

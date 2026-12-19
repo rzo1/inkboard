@@ -4,7 +4,6 @@
   "persons.add.submit": "Add",
   "persons.add.labelHint": "Optional, at most 3 characters. Empty: made from the name, e.g. “{example}”.",
   "persons.add.markerAuto": "Marker (chosen automatically, can be changed later)",
-  "persons.add.markersFull": "Every distinguishable marker is taken. Free a marker of another person first.",
   "persons.add.created": "{name} added",
   "persons.add.changeMarker": "Change marker",
   "persons.list.title": "Household",

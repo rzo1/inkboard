@@ -57,6 +57,9 @@ export function showServerErrors(ctx, form, err, o = {}) {
   applyServerErrors(form, { ...err, fields: codes }, { messages: Object.fromEntries(keys.map((k) => [k, k])) });
 }
 
+/** A failed save because the chosen marker belongs to another person by now (`fields.marker: 'already used by …'`). */
+export const markerTakenError = (err) => err?.kind === 'validation' && serverFieldCodes(err.fields).marker === 'persons.error.markerTaken';
+
 const sessionError = (err) => err?.kind === 'unauthorized' || err?.kind === 'password_change_required';
 
 /** A visually hidden polite live region of the page (announces moves and switches). */
@@ -67,13 +70,16 @@ function liveRegion() {
 // ------------------------------------------------------------------ list
 
 async function listPage(ctx) {
+  // the number of persons once the list is loaded: at the limit "+" explains it instead of opening the sheet
+  let count = null;
   const body = ctx.page({
     title: ctx.t('nav.persons'),
-    actions: [{ icon: 'plus-lg', label: ctx.t('persons.add'), onClick: () => addPerson(ctx), attrs: { id: 'persons-add' } }],
+    actions: [{ icon: 'plus-lg', label: ctx.t('persons.add'), onClick: () => addPerson(ctx, count), attrs: { id: 'persons-add' } }],
   });
   const live = liveRegion();
   await loadInto(body, () => ctx.api.request('GET', BASE, { signal: ctx.signal }), (raw) => {
     const persons = sortPersons((raw ?? []).map(fromServerPerson));
+    count = persons.length;
     if (!persons.length) {
       body.append(emptyState({
         icon: 'people', title: ctx.t('persons.empty.title'), text: ctx.t('persons.empty.text'),
@@ -139,7 +145,8 @@ function personList(ctx, persons, live) {
   return group({
     title: ctx.t('persons.list.title'),
     class: 'persons-group',
-    footer: h('span', { id: hintId, text: ctx.t('persons.list.foot') }),
+    footer: [h('span', { id: hintId, text: ctx.t('persons.list.foot') }),
+      atLimit(persons.length) && h('span', { class: 'persons-limit', role: 'note', text: ` ${ctx.t('persons.error.limit', { max: MAX_PERSONS })}` })].filter(Boolean),
     children: ul,
   });
 }
@@ -184,16 +191,28 @@ function personItem(ctx, p, hintId, live) {
 
 // ------------------------------------------------------------------ add
 
-async function addPerson(ctx) {
+/** True when no further person can be added (PersonService.MAX_PERSONS). */
+export const atLimit = (count) => count != null && count >= MAX_PERSONS;
+
+/**
+ * The add sheet. `count` is the number of listed persons (null: unknown); at the limit a hint replaces the sheet, so
+ * the admin does not fill in a form the server must refuse. A 409 limit_reached from the suggestion (a person added
+ * in another tab meanwhile) ends the same way. The marker set (33) is larger than the limit (30), so the server always
+ * has a free marker to suggest.
+ */
+async function addPerson(ctx, count = null) {
+  const limitReached = () => toast(ctx.t('persons.error.limit', { max: MAX_PERSONS }), { kind: 'info' });
+  if (atLimit(count)) {
+    limitReached();
+    return;
+  }
   let suggestion;
   try {
     suggestion = await ctx.api.request('GET', `${BASE}/markers/suggestion`);
   } catch (err) {
-    if (err?.kind !== 'limit_reached') {
-      ctx.handleError(err);
-      return;
-    }
-    suggestion = null;
+    if (err?.kind === 'limit_reached') limitReached();
+    else ctx.handleError(err);
+    return;
   }
   if (!ctx.current()) return;
   const preview = h('span', { class: 'persons-add-marker' });
@@ -202,7 +221,7 @@ async function addPerson(ctx) {
   const redraw = () => {
     const name = nameField.control.value;
     const label = labelField.control.value.trim() || defaultShortLabel(name);
-    preview.replaceChildren(suggestion ? personMarker({ shortLabel: label, marker: suggestion }, { size: 'lg' }) : h('span'));
+    preview.replaceChildren(personMarker({ shortLabel: label, marker: suggestion }, { size: 'lg' }));
   };
   const created = await openSheet({
     title: ctx.t('persons.add.title'),
@@ -224,11 +243,9 @@ async function addPerson(ctx) {
       labelField.control.addEventListener('input', redraw);
       redraw();
       return [nameField, labelField,
-        suggestion
-          ? h('div', { class: 'persons-add-auto' }, preview,
-            h('p', { class: 'persons-add-auto-text' }, h('span', { text: ctx.t('persons.add.markerAuto') }),
-              h('span', { class: 'persons-muted', text: markerText(suggestion) })))
-          : h('p', { class: 'persons-warn', role: 'note', text: ctx.t('persons.add.markersFull') })];
+        h('div', { class: 'persons-add-auto' }, preview,
+          h('p', { class: 'persons-add-auto-text' }, h('span', { text: ctx.t('persons.add.markerAuto') }),
+            h('span', { class: 'persons-muted', text: markerText(suggestion) })))];
     },
     onSubmit: async (form, { dialog }) => {
       try {
@@ -317,6 +334,21 @@ async function detailPage(ctx) {
     if (text) markerError.scrollIntoView({ block: 'nearest' });
   };
   picker.addEventListener('change', () => showMarkerError(null));
+  // another tab (or device) took the chosen marker meanwhile: redraw the picker from the server's current state, so
+  // the marker shows as taken and cannot be picked again; the error under the picker stays
+  const refreshMarkers = async () => {
+    try {
+      const [fresh, all] = await Promise.all([
+        ctx.api.request('GET', `${BASE}/markers`, { signal: ctx.signal }),
+        ctx.api.request('GET', BASE, { signal: ctx.signal }).then((list) => list.map(fromServerPerson)),
+      ]);
+      if (ctx.signal.aborted) return;
+      const chosen = picker.refresh(fresh, all);
+      if (chosen) preview.update({ marker: chosen });
+    } catch (err) {
+      if (!ctx.signal.aborted && !sessionError(err) && err?.name !== 'AbortError') console.warn('persons: marker refresh failed', err);
+    }
+  };
   const form = h('form', { class: 'persons-form', novalidate: true },
     group({ title: ctx.t('persons.detail.details'), class: 'persons-fields', children: h('div', { class: 'persons-card' }, nameField, labelField, active) }),
     group({ title: ctx.t('persons.marker.title'), class: 'persons-markers', footer: ctx.t('persons.marker.foot'), children: h('div', { class: 'persons-card' }, markerError, picker) }));
@@ -337,6 +369,7 @@ async function detailPage(ctx) {
       } catch (err) {
         if (sessionError(err)) return false;
         showServerErrors(ctx, form, err, { onMarker: showMarkerError });
+        if (markerTakenError(err)) await refreshMarkers();
         return false;
       }
     },
@@ -360,6 +393,19 @@ async function detailPage(ctx) {
   bar.reset();
 }
 
+/**
+ * Makes sure no single key deletes the person: the first focus goes to "Abbrechen" (openSheet focuses [autofocus]
+ * first, like confirmDialog), and Enter on a radio of the sheet does not submit it (browsers submit a form
+ * implicitly on Enter in a radio). Only "Löschen" itself (click, Enter/Space on the button) deletes.
+ */
+export function guardDeleteSheet(dialog, form) {
+  const cancel = dialog.querySelector('.ui-sheet-foot [data-cancel]');
+  if (cancel) cancel.autofocus = true;
+  form.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target instanceof HTMLInputElement && e.target.type === 'radio') e.preventDefault();
+  });
+}
+
 async function deletePerson(ctx, person, bar) {
   let usage;
   try {
@@ -375,12 +421,9 @@ async function deletePerson(ctx, person, bar) {
     title: ctx.t('persons.delete.title', { name }),
     class: 'persons-sheet persons-delete',
     submitLabel: ctx.t('persons.delete.submit'),
-    onOpen: (dialog) => {
+    onOpen: (dialog, form) => {
       dialog.querySelector('button[type="submit"]')?.classList.replace('is-primary', 'is-danger');
-      // the harmless choice gets the focus (openSheet focuses [autofocus] first): "Dem Haushalt zuordnen", or
-      // "Abbrechen" when there is nothing to choose, never "Löschen"
-      const first = dialog.querySelector('input[name="items"][value="shared"]') ?? dialog.querySelector('.ui-sheet-foot [data-cancel]');
-      if (first) first.autofocus = true;
+      guardDeleteSheet(dialog, form);
     },
     content: () => {
       const parts = [h('p', { text: ctx.t('persons.delete.intro', { name }) })];

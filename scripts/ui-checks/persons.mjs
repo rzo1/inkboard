@@ -90,11 +90,14 @@ export default {
       const s = await page.evaluate(js(`() => {
         const d = document.querySelector('dialog.ui-sheet.persons-delete[open]');
         return d && { rows: d.querySelectorAll('.persons-usage li').length, choice: d.querySelector('input[name=items]:checked')?.value,
-          focus: document.activeElement?.value, danger: !!d.querySelector('button[type=submit].is-danger') };
+          focus: document.activeElement?.hasAttribute('data-cancel') && !!document.activeElement.closest('.ui-sheet-foot'),
+          danger: !!d.querySelector('button[type=submit].is-danger') };
       }`));
       if (!s) return c.fail('delete sheet not open');
       if (s.rows !== 2) c.fail(`${s.rows} usage rows, expected 2`);
-      if (s.choice !== 'shared' || s.focus !== 'shared') c.fail(`default choice ${s.choice}, focus ${s.focus}`);
+      if (s.choice !== 'shared') c.fail(`default choice ${s.choice}`);
+      // like confirmDialog: Enter on the first focus must not delete anything
+      if (!s.focus) c.fail('focus is not on "Abbrechen"');
       if (!s.danger) c.fail('the delete button is not styled as destructive');
     } },
     { label: 'delete-sheet-none', hash: '#/persons/p3', mockOnly: true, act: "document.querySelector('#persons-delete').click(), true", wait: 700, expect: async (page, c) => {
@@ -210,6 +213,90 @@ export default {
     await page.waitFor("!document.querySelector('.ui-savebar')?.classList.contains('is-visible')");
     persons = await list();
     if (persons.find((p) => p.id === a.id)?.marker !== free) fail(`marker not saved: ${persons.find((p) => p.id === a.id)?.marker} != ${free}`);
+
+    // 5b. a marker taken meanwhile (another tab): the save fails, the picker reloads and shows it as taken
+    {
+      const other = await page.evaluate("document.querySelector('#ui-view input[name=marker]:not(:disabled):not(:checked)')?.value");
+      await page.evaluate(`document.querySelector('#ui-view input[name=marker][value="${other}"] + label').click(), true`);
+      await page.waitFor("document.querySelector('.ui-savebar')?.classList.contains('is-visible')");
+      const [style, tone] = other.split(':');
+      await page.evaluate(`${api('PUT', `/api/admin/persons/${b}`, { marker: { style, tone: Number(tone) } })}.then(() => true)`);
+      await page.evaluate("document.querySelector('.ui-savebar .ui-btn.is-primary').click(), true");
+      await page.waitFor("!!document.querySelector('#ui-view .persons-marker-error:not([hidden])')");
+      await page.waitFor(`!!document.querySelector('#ui-view input[name=marker][value="${other}"]:disabled')`, 5000).catch(() => fail(`marker ${other} taken meanwhile is still pickable after the failed save`));
+      const st = await page.evaluate(`({ checked: document.querySelector('#ui-view input[name=marker]:checked')?.value,
+        error: !document.querySelector('#ui-view .persons-marker-error').hidden })`);
+      if (st.checked !== free) fail(`after the failed save ${st.checked} is chosen, expected the own marker ${free}`);
+      if (!st.error) fail('the marker error disappeared');
+    }
+
+    // 5c. no single key deletes: Enter on the first focus of the delete sheet, then Enter on a radio
+    if (c.mock) {
+      await open('#/persons/p1');
+      for (const step of ['first', 'radio']) {
+        await page.evaluate("document.querySelector('#persons-delete').click(), true");
+        await page.waitFor("!!document.querySelector('dialog.persons-delete[open]')");
+        await sleep(300);
+        if (step === 'radio') await page.evaluate("document.querySelector('dialog.persons-delete[open] input[name=items][value=shared]').focus(), true");
+        for (const type of ['rawKeyDown', 'char', 'keyUp']) {
+          await page.send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' });
+        }
+        await sleep(600);
+        if (!(await list()).some((p) => p.id === 'p1')) {
+          fail(`Enter on the ${step === 'first' ? 'initially focused control' : '"shared" radio'} of the delete sheet deleted the person`);
+          break;
+        }
+        await page.evaluate("document.querySelector('dialog.persons-delete[open] .ui-sheet-foot [data-cancel]')?.click(), true");
+        await page.waitFor("!document.querySelector('dialog.ui-sheet[open]')");
+      }
+    }
+
+    // 5d. long list (mock): at the limit "+" explains it; a drag reaches rows below the screen by auto-scroll
+    if (c.mock) {
+      const have = (await list()).length;
+      const extra = [];
+      for (let i = have; i < 30; i += 1) {
+        extra.push(await page.evaluate(`${api('POST', '/api/admin/persons', { name: `Probe L${tag}-${i}` })}.then((p) => String(p.id))`));
+      }
+      await open('#/persons');
+      const hint = await page.evaluate("document.querySelector('#ui-view .persons-group .persons-limit')?.textContent ?? ''");
+      if (!hint.includes('30')) fail(`no limit hint at 30 persons: "${hint}"`);
+      await page.evaluate("document.querySelector('#persons-add').click(), true");
+      await sleep(500);
+      if (await page.evaluate("!!document.querySelector('dialog.persons-sheet[open]')")) fail('"+" opened the add sheet at the limit');
+      if (!(await page.evaluate("[...document.querySelectorAll('.ui-toast')].some((t) => t.textContent.includes('30'))"))) fail('"+" at the limit shows no hint');
+
+      await page.evaluate("scrollTo(0, 0), document.querySelector('#ui-view .ui-scroll, main')?.scrollTo?.(0, 0), true");
+      await sleep(200);
+      const g2 = await page.evaluate(js(`() => {
+        const rows = [...document.querySelectorAll('#ui-view .persons-item')];
+        const row = rows.find((r) => r.getBoundingClientRect().top > 140) ?? rows[0];
+        const g = row.querySelector('.persons-grip').getBoundingClientRect();
+        return { id: row.dataset.id, x: g.x + g.width / 2, y: g.y + g.height / 2, to: innerHeight - 20,
+          visible: rows.filter((r) => r.getBoundingClientRect().bottom <= innerHeight).length, n: rows.length };
+      }`));
+      if (g2.visible >= g2.n) fail(`the long list fits the screen (${g2.visible}/${g2.n}): auto-scroll not exercised`);
+      const hold = 30;
+      if (c.vp.mobile) {
+        const t = (type, y) => page.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: g2.x, y }] });
+        await t('touchStart', g2.y);
+        for (let i = 1; i <= 8; i += 1) await t('touchMove', g2.y + ((g2.to - g2.y) * i) / 8);
+        for (let i = 0; i < hold; i += 1) { await sleep(80); await t('touchMove', g2.to + (i % 2)); }
+        await t('touchEnd', g2.to);
+      } else {
+        const m = (type, y, extraArgs = {}) => page.send('Input.dispatchMouseEvent', { type, x: g2.x, y, button: 'left', ...extraArgs });
+        await m('mouseMoved', g2.y, { button: 'none' });
+        await m('mousePressed', g2.y, { clickCount: 1 });
+        for (let i = 1; i <= 8; i += 1) await m('mouseMoved', g2.y + ((g2.to - g2.y) * i) / 8, { buttons: 1 });
+        for (let i = 0; i < hold; i += 1) { await sleep(80); await m('mouseMoved', g2.to + (i % 2), { buttons: 1 }); }
+        await m('mouseReleased', g2.to, { clickCount: 1 });
+      }
+      await sleep(500);
+      const pos = (await list()).map((p) => p.id).indexOf(g2.id);
+      if (pos < g2.visible) fail(`drag with auto-scroll: row ended at position ${pos}, not below the ${g2.visible} rows visible at the start`);
+      for (const id of extra) await page.evaluate(`${api('DELETE', `/api/admin/persons/${id}`)}.then(() => true)`);
+      await open(`#/persons/${a.id}`);
+    }
 
     // 6. delete both, the first through the sheet with "Ebenfalls löschen"
     await page.evaluate("document.querySelector('#persons-delete').click(), true");
