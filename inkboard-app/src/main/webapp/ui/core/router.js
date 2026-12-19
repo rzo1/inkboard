@@ -141,6 +141,9 @@ export function createGuards() {
   };
 }
 
+/** Key of the router's entry position in history.state. */
+export const HISTORY_KEY = 'inkboardEntry';
+
 /**
  * Binds the router to the window: listens to hashchange, asks the guards (through `confirmLeave`) and calls
  * `render(route)` for every accepted navigation. Only one render runs at a time; a newer navigation aborts the older
@@ -159,21 +162,57 @@ export function createRouter(o) {
   let current = win.location.hash || '';
   let controller = null;
   let started = false;
+  let asking = false;
   const scroll = new Map();
 
+  // Every entry this router accepted carries its position in history.state, so a declined navigation can return to
+  // the entry it came from (history.go(delta)) instead of overwriting another entry: after Back + "Bleiben" the
+  // previous page must still be reachable with Back.
+  let index = 0;
+  const entryIndex = () => {
+    const st = win.history.state;
+    return st && typeof st === 'object' && Number.isInteger(st[HISTORY_KEY]) ? st[HISTORY_KEY] : null;
+  };
+  const stamp = (i) => {
+    const st = win.history.state;
+    win.history.replaceState({ ...(st && typeof st === 'object' ? st : {}), [HISTORY_KEY]: i }, '');
+  };
+
+  /** Undoes a declined navigation: back to the entry of the current page without touching other entries. */
+  function returnToCurrent() {
+    if ((win.location.hash || '') === current) return;
+    const idx = entryIndex();
+    if (idx === null) win.history.back(); // a new entry (link, typed URL): step back onto ours, it stays as forward entry
+    else if (idx !== index) win.history.go(index - idx); // Back/Forward through known entries: the way back
+    else win.history.replaceState(win.history.state, '', current || '#/'); // unknown state: last resort
+  }
+
   async function go(force = false, back = false) {
-    const hash = win.location.hash || '';
+    let hash = win.location.hash || '';
     if (!force && hash === current) return;
     if (!force && guards.blocked()) {
-      const ok = await o.confirmLeave();
+      // one dialog at a time: a second Back while it is open only moves the location; the answer decides about it
+      if (asking) return;
+      asking = true;
+      let ok;
+      try {
+        ok = await o.confirmLeave();
+      } finally {
+        asking = false;
+      }
+      if (!started) return;
+      hash = win.location.hash || '';
       if (!ok) {
-        // stay: put the previous hash back without another hashchange
-        win.history.replaceState(win.history.state, '', current || '#/');
+        returnToCurrent();
         return;
       }
+      if (hash === current) return;
     }
     if (current) scroll.set(current, win.scrollY);
-    const wasBack = back || history.canGoBackTo(hash);
+    const idx = entryIndex();
+    const wasBack = back || (idx !== null && idx < index) || history.canGoBackTo(hash);
+    index = idx ?? index + 1;
+    stamp(index);
     history.visit(hash);
     current = hash;
     guards.clear();
@@ -204,6 +243,7 @@ export function createRouter(o) {
       win.addEventListener('hashchange', onHash);
       win.addEventListener('beforeunload', onBeforeUnload);
       current = win.location.hash || '';
+      index = entryIndex() ?? index;
       history.visit(current);
       return go(true);
     },
@@ -211,6 +251,7 @@ export function createRouter(o) {
       win.removeEventListener('hashchange', onHash);
       win.removeEventListener('beforeunload', onBeforeUnload);
       controller?.abort();
+      guards.clear();
       started = false;
     },
     /** Navigates (pushes a history entry). The guards are asked through the hashchange. */

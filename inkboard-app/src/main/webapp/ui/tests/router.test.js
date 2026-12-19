@@ -5,22 +5,65 @@ import { currentTab } from '../core/shell.js';
 
 const opts = { sections: SECTIONS, core: CORE_ROUTES, fallback: DEFAULT_ROUTE };
 
-/** A window double for createRouter: location.hash, history.replaceState/back, events. */
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+/**
+ * A window double for createRouter that behaves like a browser's session history: setting location.hash pushes an
+ * entry (dropping forward entries) and fires hashchange; back/forward/go move through the entries and fire
+ * hashchange when the hash differs; replaceState changes the current entry without an event.
+ */
 function fakeWindow(hash = '') {
   const listeners = {};
+  const entries = [{ hash, state: null }];
+  let idx = 0;
+  const fire = () => {
+    for (const fn of listeners.hashchange ?? []) fn();
+  };
   const win = {
     scrollY: 0,
-    location: { hash },
+    location: {
+      get hash() {
+        return entries[idx].hash;
+      },
+      set hash(h) {
+        if (h === entries[idx].hash) return;
+        entries.splice(idx + 1);
+        entries.push({ hash: h, state: null });
+        idx += 1;
+        setTimeout(fire, 0);
+      },
+    },
     history: {
-      state: null,
       replaced: [],
       backs: 0,
-      replaceState(_s, _t, h) {
-        this.replaced.push(h);
-        win.location.hash = h;
+      forwards: 0,
+      get state() {
+        return entries[idx].state;
+      },
+      get entries() {
+        return entries.map((e) => e.hash);
+      },
+      get index() {
+        return idx;
+      },
+      replaceState(st, _t, h) {
+        if (h !== undefined) this.replaced.push(h);
+        entries[idx] = { hash: h ?? entries[idx].hash, state: st };
+      },
+      go(d) {
+        const n = idx + d;
+        if (!d || n < 0 || n >= entries.length) return;
+        const before = entries[idx].hash;
+        idx = n;
+        if (d < 0) this.backs += 1;
+        else this.forwards += 1;
+        if (entries[idx].hash !== before) setTimeout(fire, 0);
       },
       back() {
-        this.backs += 1;
+        this.go(-1);
+      },
+      forward() {
+        this.go(1);
       },
     },
     addEventListener(type, fn) {
@@ -32,10 +75,18 @@ function fakeWindow(hash = '') {
     /** Simulates the user following a link. */
     async go(h) {
       win.location.hash = h;
-      for (const fn of listeners.hashchange ?? []) fn();
-      await new Promise((r) => setTimeout(r, 0));
+      await settle();
+    },
+    /** Simulates the browser's Back button. */
+    async back() {
+      win.history.back();
+      await settle();
     },
   };
+  const settle = async () => {
+    for (let i = 0; i < 6; i++) await tick();
+  };
+  win.settle = settle;
   return win;
 }
 
@@ -138,7 +189,7 @@ export const tests = {
     deepEqual(seen, ['meals', 'devices']);
     r.stop();
   },
-  async 'router: a blocking guard asks; "stay" restores the previous hash without rendering'() {
+  async 'router: a blocking guard asks; "stay" after a link returns to the page without rendering'() {
     const win = fakeWindow('#/devices/t1');
     const seen = [];
     let asked = 0;
@@ -152,7 +203,57 @@ export const tests = {
     equal(asked, 1);
     deepEqual(seen, ['devices/t1']);
     equal(win.location.hash, '#/devices/t1');
-    deepEqual(win.history.replaced, ['#/devices/t1']);
+    deepEqual(win.history.replaced, [], 'no entry is overwritten');
+    r.stop();
+  },
+  async 'router: Back on a dirty page + "stay" keeps the previous entry; the next Back reaches it'() {
+    const win = fakeWindow('#/more');
+    const seen = [];
+    let answer = false;
+    let asked = 0;
+    const r = createRouter({ window: win, resolve: (h) => resolve(h, opts), render: async (route) => seen.push(route.path), confirmLeave: async () => {
+      asked += 1;
+      return answer;
+    } });
+    await r.start();
+    await win.go('#/wifi');
+    r.guards.add(() => true);
+    await win.back();
+    equal(asked, 1);
+    equal(win.location.hash, '#/wifi', 'stays on the page');
+    deepEqual(win.history.entries, ['#/more', '#/wifi'], 'the previous entry is still #/more');
+    equal(win.history.index, 1);
+    deepEqual(seen, ['more', 'wifi']);
+    // the user really wants to go back now
+    answer = true;
+    await win.back();
+    equal(asked, 2);
+    equal(win.location.hash, '#/more');
+    deepEqual(seen, ['more', 'wifi', 'more']);
+    r.stop();
+  },
+  async 'router: a second Back while the dialog is open does not stack a second dialog'() {
+    const win = fakeWindow('#/start');
+    let asked = 0;
+    let answer;
+    const r = createRouter({ window: win, resolve: (h) => resolve(h, opts), render: async () => {}, confirmLeave: () => {
+      asked += 1;
+      return new Promise((res) => {
+        answer = res;
+      });
+    } });
+    await r.start();
+    await win.go('#/more');
+    await win.go('#/wifi');
+    r.guards.add(() => true);
+    await win.back();
+    await win.back();
+    equal(asked, 1, 'one dialog');
+    answer(false);
+    await win.settle();
+    equal(win.location.hash, '#/wifi');
+    deepEqual(win.history.entries, ['#/start', '#/more', '#/wifi']);
+    equal(win.history.index, 2);
     r.stop();
   },
   async 'router: "discard" navigates and clears the guards'() {
