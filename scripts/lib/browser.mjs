@@ -102,9 +102,11 @@ export const PAGE_API = `
 /**
  * Runs {@code check(page, vp)} for every viewport (default {@link VIEWPORTS}) in its own tab and prints PASS/FAIL per
  * viewport. {@code page}
- * offers evaluate, waitFor, shot, navigate, login and errors (push failures there). Exit status 1 on any failure.
+ * offers evaluate, waitFor, shot, navigate, login, send (raw DevTools command in the tab) and errors (push failures
+ * there). Exit status 1 on any failure. Options: {@code exit: false} returns whether anything failed instead of
+ * exiting; {@code consoleErrors: false} leaves console errors to the check (it collects them itself per page).
  */
-export async function runViewports(outDir, check, viewports = VIEWPORTS) {
+export async function runViewports(outDir, check, viewports = VIEWPORTS, { exit = true, consoleErrors = true } = {}) {
   const bin = findChrome();
   if (!bin) {
     console.log('No Chrome found (CHROME=...)');
@@ -118,7 +120,7 @@ export async function runViewports(outDir, check, viewports = VIEWPORTS) {
   try {
     let index = 0;
     for (const vp of viewports) {
-      const errors = await viewport(cdp, vp, outDir, index++, check);
+      const errors = await viewport(cdp, vp, outDir, index++, check, consoleErrors);
       failed ||= errors.length > 0;
       console.log(`${errors.length ? 'FAIL' : 'PASS'} ${vp.name}`);
       errors.forEach((e) => console.log('   - ' + e));
@@ -128,10 +130,11 @@ export async function runViewports(outDir, check, viewports = VIEWPORTS) {
     if (chrome.proc.exitCode === null) chrome.proc.kill('SIGKILL');
     await rm(profile, { recursive: true, force: true });
   }
+  if (!exit) return failed;
   process.exit(failed ? 1 : 0);
 }
 
-async function viewport(cdp, vp, outDir, index, check) {
+async function viewport(cdp, vp, outDir, index, check, consoleErrors = true) {
   const errors = [];
   const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
@@ -170,13 +173,19 @@ async function viewport(cdp, vp, outDir, index, check) {
     }
     throw new Error('timeout waiting for ' + expression);
   };
-  /** Full page up to {@code maxHeight} CSS px; {@code scale} multiplies the device pixel ratio of the file. */
-  const shot = async (label, { maxHeight = 4000, scale = 1 } = {}) => {
+  /**
+   * Full page up to {@code maxHeight} CSS px; {@code scale} multiplies the device pixel ratio of the file; {@code dir}
+   * overrides the output directory; {@code viewportOnly} captures the visible viewport (fixed bars where they are).
+   */
+  const shot = async (label, { maxHeight = 4000, scale = 1, dir = outDir, viewportOnly = false } = {}) => {
     const m = await send('Page.getLayoutMetrics');
     const size = m.cssContentSize ?? m.contentSize;
-    const { data } = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true,
-      clip: { x: 0, y: 0, width: vp.width, height: Math.min(Math.ceil(size.height), maxHeight), scale } });
-    await writeFile(path.join(outDir, `${vp.name}-${label}.png`), Buffer.from(data, 'base64'));
+    const { data } = viewportOnly
+      ? await send('Page.captureScreenshot', { format: 'png' })
+      : await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true,
+        clip: { x: 0, y: 0, width: vp.width, height: Math.min(Math.ceil(size.height), maxHeight), scale } });
+    await mkdir(dir, { recursive: true });
+    await writeFile(path.join(dir, `${vp.name}-${label}.png`), Buffer.from(data, 'base64'));
   };
   const navigate = async (url) => {
     await send('Page.navigate', { url });
@@ -220,8 +229,8 @@ async function viewport(cdp, vp, outDir, index, check) {
     return result;
   };
   try {
-    await check({ evaluate, waitFor, shot, navigate, login, layout, errors, dialogs, first: index === 0 }, vp);
-    if (jsErrors.length) errors.push(...jsErrors.map((e) => 'js: ' + String(e).split('\n')[0]));
+    await check({ evaluate, waitFor, shot, navigate, login, layout, send, errors, dialogs, first: index === 0 }, vp);
+    if (consoleErrors && jsErrors.length) errors.push(...jsErrors.map((e) => 'js: ' + String(e).split('\n')[0]));
   } catch (e) {
     errors.push(String(e.stack ?? e).split('\n').slice(0, 2).join(' | '));
     await shot('error').catch(() => {});

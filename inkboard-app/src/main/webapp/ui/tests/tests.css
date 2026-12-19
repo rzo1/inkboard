@@ -1,0 +1,7 @@
+/* Test page only (ui/tests/index.html). */
+body { font: 15px/1.4 system-ui, sans-serif; margin: 16px; }
+.pass { color: #1f5a2a; }
+.fail { color: #8b1e1e; font-weight: 600; }
+.skip { color: #555; }
+pre { white-space: pre-wrap; background: #f4f4f4; padding: 6px; }
+#summary { font-weight: 700; }

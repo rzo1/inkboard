@@ -1,0 +1,235 @@
+// Hash router of the admin UI: '#/<route>[/<sub/path>][?query]'. The first segment selects a core page (login-free
+// pages of the shell such as 'more' and 'account') or a section of the registry (ui/sections/index.js); the rest is
+// matched against the section's own route patterns ('' , ':id', 'subs/:subId', …).
+//
+// The pure functions are unit tested under node (ui/tests/router.test.js); `createRouter` binds them to the window.
+
+/** Splits a hash into path segments and query: '#/devices/t1?tab=x' -> {path: 'devices/t1', segments, query}. */
+export function parseHash(hash) {
+  const raw = String(hash ?? '').replace(/^#\/?/, '');
+  const q = raw.indexOf('?');
+  const pathPart = q < 0 ? raw : raw.slice(0, q);
+  const queryPart = q < 0 ? '' : raw.slice(q + 1);
+  const segments = pathPart.split('/').filter((s) => s !== '').map(safeDecode);
+  return { path: segments.join('/'), segments, query: new URLSearchParams(queryPart) };
+}
+
+function safeDecode(s) {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+}
+
+/** Builds a hash from segments (each encoded) and an optional query object/URLSearchParams. */
+export function buildHash(segments, query) {
+  const path = segments.filter((s) => s !== null && s !== undefined && s !== '').map((s) => encodeURIComponent(String(s))).join('/');
+  let qs = '';
+  if (query) {
+    const p = query instanceof URLSearchParams ? query : new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined && v !== null && v !== ''));
+    qs = p.toString();
+  }
+  return `#/${path}${qs ? `?${qs}` : ''}`;
+}
+
+/**
+ * Matches route segments against a pattern ('' | 'a/:b' | ':id/edit'). Returns the params object or null.
+ * Static parts must be equal; ':name' captures one (non-empty) segment.
+ */
+export function matchPattern(pattern, segments) {
+  const parts = String(pattern).split('/').filter((s) => s !== '');
+  if (parts.length !== segments.length) return null;
+  const params = {};
+  for (let i = 0; i < parts.length; i++) {
+    if (parts[i].startsWith(':')) params[parts[i].slice(1)] = segments[i];
+    else if (parts[i] !== segments[i]) return null;
+  }
+  return params;
+}
+
+/**
+ * Picks the handler of a routes map ({pattern: handler}) for the sub segments. Static patterns win over params when
+ * both match ('new' before ':id'), then the order of the map.
+ * @returns {{pattern: string, params: object, handler: any} | null}
+ */
+export function matchRoutes(routes, segments) {
+  const entries = Object.entries(routes ?? {});
+  const score = (p) => String(p).split('/').filter(Boolean).filter((x) => !x.startsWith(':')).length;
+  const sorted = entries.map((e, i) => ({ e, i })).sort((a, b) => score(b.e[0]) - score(a.e[0]) || a.i - b.i);
+  for (const { e: [pattern, handler] } of sorted) {
+    const params = matchPattern(pattern, segments);
+    if (params) return { pattern, params, handler };
+  }
+  return null;
+}
+
+/**
+ * Resolves a hash against the core pages and the section registry.
+ * @param {string} hash
+ * @param {{sections: Array<{id: string, route: string}>, core: string[], fallback: string}} o
+ * @returns {{kind: 'core'|'section'|'unknown', id: string, section?: object, sub: string[], path: string, query: URLSearchParams}}
+ */
+export function resolve(hash, { sections, core, fallback }) {
+  const { segments, query, path } = parseHash(hash);
+  if (segments.length === 0) return resolve(`#/${fallback}`, { sections, core, fallback });
+  const [first, ...sub] = segments;
+  if (core.includes(first)) return { kind: 'core', id: first, sub, path, query };
+  const section = sections.find((s) => s.route === first);
+  if (section) return { kind: 'section', id: section.id, section, sub, path, query };
+  return { kind: 'unknown', id: first, sub, path, query };
+}
+
+/** The parent of a hash path: 'devices/t1/pages' -> '#/devices/t1'; a top-level path has none (null). */
+export function parentHash(path) {
+  const segs = String(path).split('/').filter(Boolean);
+  if (segs.length <= 1) return null;
+  return buildHash(segs.slice(0, -1));
+}
+
+/**
+ * In-app history: knows which hashes were visited in this tab, so a back link can use history.back() (keeps the
+ * browser history clean and restores the scroll position) when the target is the previous entry, and a plain
+ * navigation otherwise (deep link, reload).
+ */
+export function createHistoryStack() {
+  const stack = [];
+  return {
+    /** Called on every route change with the new hash; `pop` = the browser went back (popstate/hashchange to the previous). */
+    visit(hash) {
+      if (stack.length >= 2 && stack[stack.length - 2] === hash) stack.pop();
+      else if (stack[stack.length - 1] !== hash) stack.push(hash);
+    },
+    /** True if going "back" to `hash` is the previous entry of this tab. */
+    canGoBackTo(hash) {
+      return stack.length >= 2 && stack[stack.length - 2] === hash;
+    },
+    get entries() {
+      return [...stack];
+    },
+  };
+}
+
+/**
+ * Leave guards: functions that return true when leaving the current page needs a confirmation (unsaved changes).
+ * Pure; the router asks it before every navigation.
+ */
+export function createGuards() {
+  const guards = new Set();
+  return {
+    add(fn) {
+      guards.add(fn);
+      return () => guards.delete(fn);
+    },
+    clear() {
+      guards.clear();
+    },
+    /** True if any guard objects. A throwing guard counts as objecting (better ask than lose data). */
+    blocked() {
+      for (const g of guards) {
+        try {
+          if (g()) return true;
+        } catch {
+          return true;
+        }
+      }
+      return false;
+    },
+    get size() {
+      return guards.size;
+    },
+  };
+}
+
+/**
+ * Binds the router to the window: listens to hashchange, asks the guards (through `confirmLeave`) and calls
+ * `render(route)` for every accepted navigation. Only one render runs at a time; a newer navigation aborts the older
+ * (its AbortSignal fires).
+ *
+ * @param {object} o
+ * @param {(hash: string) => object} o.resolve hash -> route (see {@link resolve})
+ * @param {(route: object, info: {signal: AbortSignal, back: boolean}) => Promise<void>} o.render
+ * @param {() => Promise<boolean>} o.confirmLeave asks the user whether to discard changes
+ * @param {Window} [o.window]
+ */
+export function createRouter(o) {
+  const win = o.window ?? window;
+  const guards = createGuards();
+  const history = createHistoryStack();
+  let current = win.location.hash || '';
+  let controller = null;
+  let started = false;
+  const scroll = new Map();
+
+  async function go(force = false, back = false) {
+    const hash = win.location.hash || '';
+    if (!force && hash === current) return;
+    if (!force && guards.blocked()) {
+      const ok = await o.confirmLeave();
+      if (!ok) {
+        // stay: put the previous hash back without another hashchange
+        win.history.replaceState(win.history.state, '', current || '#/');
+        return;
+      }
+    }
+    if (current) scroll.set(current, win.scrollY);
+    const wasBack = back || history.canGoBackTo(hash);
+    history.visit(hash);
+    current = hash;
+    guards.clear();
+    controller?.abort();
+    controller = new AbortController();
+    await o.render(o.resolve(hash), { signal: controller.signal, back: wasBack, scrollY: wasBack ? scroll.get(hash) ?? 0 : 0 });
+  }
+
+  const onHash = () => {
+    go(false).catch((e) => console.error(e));
+  };
+  const onBeforeUnload = (e) => {
+    if (guards.blocked()) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  };
+
+  return {
+    guards,
+    history,
+    get current() {
+      return current;
+    },
+    start() {
+      if (started) return Promise.resolve();
+      started = true;
+      win.addEventListener('hashchange', onHash);
+      win.addEventListener('beforeunload', onBeforeUnload);
+      current = win.location.hash || '';
+      history.visit(current);
+      return go(true);
+    },
+    stop() {
+      win.removeEventListener('hashchange', onHash);
+      win.removeEventListener('beforeunload', onBeforeUnload);
+      controller?.abort();
+      started = false;
+    },
+    /** Navigates (pushes a history entry). The guards are asked through the hashchange. */
+    navigate(hash) {
+      if (win.location.hash === hash) return go(true);
+      win.location.hash = hash;
+      return Promise.resolve();
+    },
+    /** Goes back to `hash`: history.back() if it is the previous entry of this tab, else a navigation. */
+    back(hash) {
+      if (history.canGoBackTo(hash)) {
+        win.history.back();
+        return Promise.resolve();
+      }
+      return this.navigate(hash);
+    },
+    /** Renders the current hash again (after a language switch, a login, …), without asking the guards. */
+    rerender() {
+      return go(true);
+    },
+  };
+}

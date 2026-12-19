@@ -1,0 +1,199 @@
+// Bottom sheets (phones) / centered dialogs (>= 768 px) on the native <dialog> element (showModal: the rest of the
+// page is inert), with a focus trap, Escape, focus return to the opener, "Abbrechen" next to "Speichern", and
+// confirm dialogs that name the consequence. No Bootstrap JS.
+
+import { h, uid, icon } from '../core/dom.js';
+import { tr } from './base.js';
+import { applyServerErrors, validateForm, wireValidation, errorText, formAlert } from './fields.js';
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+
+/** Visible, focusable elements inside `root` in tab order. */
+export function focusables(root) {
+  return [...root.querySelectorAll(FOCUSABLE)].filter((el) => !el.closest('[hidden], [inert]') && (el.offsetWidth > 0 || el.offsetHeight > 0 || el.getClientRects().length > 0));
+}
+
+/**
+ * Keeps Tab / Shift+Tab inside `root` (wraps around). Returns a function that removes the trap.
+ * showModal() already makes the page inert, but the browser would move focus to its own UI after the last
+ * control; the trap cycles instead, as users of sheets expect.
+ */
+export function trapFocus(root) {
+  const onKey = (e) => {
+    if (e.key !== 'Tab') return;
+    const items = focusables(root);
+    if (!items.length) {
+      e.preventDefault();
+      return;
+    }
+    const first = items[0];
+    const last = items[items.length - 1];
+    const active = root.ownerDocument.activeElement;
+    if (e.shiftKey && (active === first || !root.contains(active))) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && (active === last || !root.contains(active))) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
+  root.addEventListener('keydown', onKey);
+  return () => root.removeEventListener('keydown', onKey);
+}
+
+/**
+ * Opens a sheet with a form.
+ *
+ * @param {object} o
+ * @param {string} o.title
+ * @param {Node|Node[]|((form: HTMLFormElement) => Node|Node[])} o.content fields etc.
+ * @param {(form: HTMLFormElement, ctl: {close: Function, dialog: HTMLDialogElement}) => any} [o.onSubmit]
+ *        runs after the inline validation passed; return false to keep the sheet open; a thrown ApiError is shown
+ *        inline (field errors) and keeps it open. Its return value resolves the promise.
+ * @param {string} [o.submitLabel] default "Speichern"
+ * @param {string} [o.cancelLabel] default "Abbrechen"
+ * @param {Array<{label: string, kind?: string, icon?: string, run: Function}>} [o.extraActions] e.g. "Eintrag löschen"
+ * @param {boolean} [o.dismissible] Escape/backdrop/Abbrechen close it (default true)
+ * @param {string} [o.size] 'wide' for a larger dialog on desktop
+ * @param {(dialog: HTMLDialogElement, form: HTMLFormElement) => void} [o.onOpen]
+ * @returns {Promise<any>} the submit result, or null when cancelled
+ */
+export function openSheet(o) {
+  const doc = document;
+  const opener = doc.activeElement;
+  const titleId = uid('sheet-title');
+  const form = h('form', { class: 'ui-sheet-form', method: 'dialog', novalidate: true });
+  wireValidation(form);
+  const content = typeof o.content === 'function' ? o.content(form) : o.content;
+  const dismissible = o.dismissible !== false;
+  const submitBtn = o.onSubmit ? h('button', { type: 'submit', class: 'ui-btn is-primary', text: o.submitLabel ?? tr('common.save') }) : null;
+  const cancelBtn = dismissible ? h('button', { type: 'button', class: 'ui-btn is-secondary', 'data-cancel': '', text: o.onSubmit ? (o.cancelLabel ?? tr('common.cancel')) : tr('common.close') }) : null;
+  const extras = (o.extraActions ?? []).map((a) => h('button', {
+    type: 'button', class: ['ui-btn', `is-${a.kind ?? 'plain'}`, 'is-extra'],
+    on: { click: async () => {
+      const r = await a.run({ close, form, dialog });
+      if (r !== false && a.closes !== false) close(r ?? null);
+    } },
+  }, a.icon ? icon(a.icon) : null, h('span', { text: a.label })));
+  const body = h('div', { class: 'ui-sheet-body' }, content);
+  form.append(body, h('div', { class: 'ui-sheet-foot' }, extras, h('span', { class: 'ui-sheet-spacer' }), cancelBtn, submitBtn));
+  const dialog = h('dialog', { class: ['ui-sheet', o.size === 'wide' && 'is-wide', o.class], 'aria-labelledby': titleId },
+    h('div', { class: 'ui-sheet-grip', 'aria-hidden': 'true' }),
+    h('div', { class: 'ui-sheet-head' },
+      h('h2', { id: titleId, text: o.title }),
+      dismissible ? h('button', { type: 'button', class: 'ui-btn is-plain is-icon ui-sheet-close', 'data-cancel': '', 'aria-label': tr('common.close'), title: tr('common.close') }, icon('x-lg')) : null),
+    form);
+  doc.body.append(dialog);
+  const untrap = trapFocus(dialog);
+  let result = null;
+  let busy = false;
+
+  function close(value = null) {
+    result = value;
+    if (dialog.open) dialog.close();
+  }
+
+  return new Promise((resolve) => {
+    dialog.addEventListener('close', () => {
+      untrap();
+      dialog.remove();
+      if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus({ preventScroll: true });
+      resolve(result);
+    });
+    // Escape: the native "cancel" event. Closed here (not by the browser's default), so the result is always null
+    // and a cancel while saving or of a non-dismissible sheet is ignored.
+    dialog.addEventListener('cancel', (e) => {
+      e.preventDefault();
+      if (!busy && dismissible) close(null);
+    });
+    dialog.addEventListener('click', (e) => {
+      if (e.target === dialog && dismissible && !busy) close(null);
+      if (e.target.closest?.('[data-cancel]') && !busy) close(null);
+    });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!o.onSubmit || busy) return;
+      if (!validateForm(form)) return;
+      busy = true;
+      submitBtn?.setAttribute('aria-busy', 'true');
+      if (submitBtn) submitBtn.disabled = true;
+      try {
+        const r = await o.onSubmit(form, { close, dialog });
+        if (r !== false) close(r === undefined ? true : r);
+      } catch (err) {
+        if (err && err.kind) applyServerErrors(form, err);
+        else {
+          console.error(err);
+          formAlert(form, errorText(err));
+        }
+      } finally {
+        busy = false;
+        submitBtn?.removeAttribute('aria-busy');
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    });
+    dialog.showModal();
+    o.onOpen?.(dialog, form);
+    const first = dialog.querySelector('[autofocus]') ?? focusables(body)[0] ?? submitBtn ?? cancelBtn;
+    first?.focus();
+  });
+}
+
+/**
+ * A confirm dialog (role=alertdialog) that names the object and the consequence.
+ * @param {{title: string, message: string, confirmLabel: string, cancelLabel?: string, danger?: boolean}} o
+ * @returns {Promise<boolean>}
+ */
+export function confirmDialog(o) {
+  const opener = document.activeElement;
+  const titleId = uid('confirm-title');
+  const msgId = uid('confirm-msg');
+  const cancel = h('button', { type: 'button', class: 'ui-btn is-secondary', text: o.cancelLabel ?? tr('common.cancel') });
+  const ok = h('button', { type: 'button', class: ['ui-btn', o.danger === false ? 'is-primary' : 'is-danger'], text: o.confirmLabel });
+  const dialog = h('dialog', { class: 'ui-sheet is-alert', role: 'alertdialog', 'aria-labelledby': titleId, 'aria-describedby': msgId },
+    h('div', { class: 'ui-alert-body' },
+      h('h2', { id: titleId, text: o.title }),
+      h('p', { id: msgId, text: o.message })),
+    h('div', { class: 'ui-sheet-foot is-alert' }, cancel, ok));
+  document.body.append(dialog);
+  const untrap = trapFocus(dialog);
+  let value = false;
+  return new Promise((resolve) => {
+    dialog.addEventListener('close', () => {
+      untrap();
+      dialog.remove();
+      if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus({ preventScroll: true });
+      resolve(value);
+    });
+    cancel.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('cancel', (e) => {
+      e.preventDefault();
+      dialog.close();
+    });
+    ok.addEventListener('click', () => {
+      value = true;
+      dialog.close();
+    });
+    dialog.showModal();
+    // the harmless choice has the focus: Enter does not destroy anything by accident
+    cancel.focus();
+  });
+}
+
+/**
+ * An action sheet: a list of actions (e.g. the "⋯" menu of a page). Resolves with the chosen action's run() result
+ * or null.
+ * @param {{title: string, actions: Array<{label: string, icon?: string, danger?: boolean, run: Function}>}} o
+ */
+export async function actionSheet(o) {
+  let chosen = null;
+  await openSheet({
+    title: o.title,
+    content: (form) => h('ul', { class: 'ui-list ui-actions' }, o.actions.map((a) => h('li', {},
+      h('button', { type: 'button', class: ['ui-row', a.danger && 'is-danger-text'], on: { click: () => {
+        chosen = a;
+        form.closest('dialog').close();
+      } } }, a.icon ? h('span', { class: 'ui-lead is-plain', 'aria-hidden': 'true' }, icon(a.icon)) : null, h('span', { class: 'ui-row-main ui-row-title', text: a.label }))))),
+  });
+  return chosen ? chosen.run() : null;
+}

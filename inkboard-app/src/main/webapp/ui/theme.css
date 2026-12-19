@@ -1,0 +1,249 @@
+/*
+ * Inkboard admin UI, part 1: design tokens ("Calm paper": warm paper, ink text, one muted teal accent, amber for
+ * devices with problems) in light and dark, Bootstrap 5.3's CSS variables mapped onto them (no Sass build), and
+ * overrides for the rules in the compiled bootstrap.min.css that hard-code Bootstrap's blue (#0d6efd, #86b7fe,
+ * rgba(13,110,253,.25)). The browser check (scripts/ui-checks/shell.mjs, "theme probe") fails if any blue is left.
+ *
+ * Contrast (WCAG 2.2 AA, checked headless): ink on paper 15.9:1, muted on paper 6.6:1, accent on paper 7.0:1,
+ * accent on surface 7.5:1, field border on surface 3.5:1; dark: ink 14.6:1, muted 7.6:1, accent 8.6:1.
+ * Font: the system font (no download, no slashed zero in times and dates), 17 px base.
+ */
+
+:root,
+[data-bs-theme="light"] {
+  --ui-paper: #f6f3ec;          /* page background */
+  --ui-surface: #fffdf8;        /* lists, cards, sheets */
+  --ui-surface-2: #efebe2;      /* sunken: chips, segmented track, inputs */
+  --ui-surface-3: #e5e0d4;      /* hover on surface-2 */
+  --ui-ink: #1c1b19;            /* text, near-black like e-ink */
+  --ui-muted: #57534b;          /* secondary text */
+  --ui-line: #e2dccf;           /* hairlines */
+  --ui-field: #857e71;          /* input borders (>= 3:1 against surface) */
+  --ui-accent: #1f5f5b;         /* the one accent: deep teal */
+  --ui-accent-hover: #174a47;
+  --ui-accent-soft: #dcebe7;    /* selected chips, current nav item */
+  --ui-on-accent: #ffffff;
+  --ui-danger: #a3352b;
+  --ui-danger-soft: #f6e3df;
+  --ui-on-danger: #ffffff;
+  --ui-warn: #7d5200;
+  --ui-warn-soft: #f5e8c8;
+  --ui-warn-line: #c99a3c;
+  --ui-ok: #2b6a3d;
+  --ui-ok-soft: #dfeedf;
+  --ui-focus: #1f5f5b;
+  --ui-bar: rgba(246, 243, 236, 0.9);
+  --ui-scrim: rgba(28, 27, 25, 0.38);
+  --ui-shadow: 0 1px 2px rgba(60, 50, 30, 0.06), 0 6px 20px rgba(60, 50, 30, 0.07);
+  --ui-shadow-lift: 0 2px 4px rgba(60, 50, 30, 0.08), 0 16px 40px rgba(60, 50, 30, 0.14);
+  --ui-toast-bg: #1c1b19;
+  --ui-toast-ink: #f6f3ec;
+  --ui-toast-action: #9ad3cb;
+  /* icon tiles in "Mehr" (white icon on the tile: >= 4.5:1) */
+  --ui-tile-gray: #6b665c;
+  --ui-tile-orange: #9a4a12;
+  --ui-tile-blue: #2f5b8f;
+  --ui-tile-green: #2b6a3d;
+  --ui-tile-red: #a3352b;
+  --ui-tile-purple: #6a4a8c;
+  --ui-tile-amber: #7d5200;
+
+  --ui-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", system-ui, sans-serif;
+  --ui-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --ui-radius: 1rem;            /* lists, cards */
+  --ui-radius-lg: 1.25rem;      /* sheets */
+  --ui-radius-sm: 0.625rem;     /* inputs, buttons */
+  --ui-tap: 44px;               /* WCAG 2.2 target size, Apple HIG */
+  --ui-row: 52px;
+  --ui-bar-h: 52px;
+  --ui-tabbar-h: 58px;
+  --ui-sidebar-w: 240px;
+  --ui-rail-w: 76px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  color-scheme: light;
+}
+
+[data-bs-theme="dark"] {
+  --ui-paper: #171614;
+  --ui-surface: #211f1c;
+  --ui-surface-2: #2b2925;
+  --ui-surface-3: #35322d;
+  --ui-ink: #ede8de;
+  --ui-muted: #b3ac9f;
+  --ui-line: #38352f;
+  --ui-field: #8d8679;
+  --ui-accent: #7cc4ba;
+  --ui-accent-hover: #9ad3cb;
+  --ui-accent-soft: #23403c;
+  --ui-on-accent: #0d1f1d;
+  --ui-danger: #f29386;
+  --ui-danger-soft: #3d2420;
+  --ui-on-danger: #2a0603;
+  --ui-warn: #e8bd63;
+  --ui-warn-soft: #3a2f17;
+  --ui-warn-line: #8a6a2a;
+  --ui-ok: #93cf9f;
+  --ui-ok-soft: #1f3324;
+  --ui-focus: #9ad3cb;
+  --ui-bar: rgba(23, 22, 20, 0.9);
+  --ui-scrim: rgba(0, 0, 0, 0.55);
+  --ui-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 20px rgba(0, 0, 0, 0.25);
+  --ui-shadow-lift: 0 2px 4px rgba(0, 0, 0, 0.5), 0 16px 40px rgba(0, 0, 0, 0.45);
+  --ui-toast-bg: #ede8de;
+  --ui-toast-ink: #171614;
+  --ui-toast-action: #1f5f5b;
+  --ui-tile-gray: #5d5850;
+  --ui-tile-orange: #8a4210;
+  --ui-tile-blue: #2c5584;
+  --ui-tile-green: #285f38;
+  --ui-tile-red: #93302a;
+  --ui-tile-purple: #5f4380;
+  --ui-tile-amber: #6e4a00;
+  color-scheme: dark;
+}
+
+@media (pointer: coarse) {
+  :root { --ui-tap: 48px; }
+}
+
+/* ------------------------------------------------------------------ Bootstrap variables -> tokens */
+:root,
+[data-bs-theme="light"],
+[data-bs-theme="dark"] {
+  --bs-font-sans-serif: var(--ui-font);
+  --bs-font-monospace: var(--ui-mono);
+  --bs-body-font-family: var(--ui-font);
+  --bs-body-font-size: 1.0625rem;          /* 17 px */
+  --bs-body-line-height: 1.45;
+  --bs-body-bg: var(--ui-paper);
+  --bs-body-color: var(--ui-ink);
+  --bs-emphasis-color: var(--ui-ink);
+  --bs-heading-color: var(--ui-ink);
+  --bs-secondary-color: var(--ui-muted);
+  --bs-tertiary-color: var(--ui-muted);
+  --bs-secondary-bg: var(--ui-surface-2);
+  --bs-tertiary-bg: var(--ui-surface-2);
+  --bs-border-color: var(--ui-line);
+  --bs-border-color-translucent: var(--ui-line);
+  --bs-border-radius: var(--ui-radius-sm);
+  --bs-border-radius-lg: var(--ui-radius);
+  --bs-border-radius-xl: var(--ui-radius-lg);
+  --bs-primary: var(--ui-accent);
+  --bs-primary-text-emphasis: var(--ui-accent);
+  --bs-primary-bg-subtle: var(--ui-accent-soft);
+  --bs-primary-border-subtle: var(--ui-accent);
+  --bs-danger: var(--ui-danger);
+  --bs-danger-text-emphasis: var(--ui-danger);
+  --bs-danger-bg-subtle: var(--ui-danger-soft);
+  --bs-warning-text-emphasis: var(--ui-warn);
+  --bs-warning-bg-subtle: var(--ui-warn-soft);
+  --bs-success-text-emphasis: var(--ui-ok);
+  --bs-success-bg-subtle: var(--ui-ok-soft);
+  --bs-link-color: var(--ui-accent);
+  --bs-link-hover-color: var(--ui-accent-hover);
+  --bs-focus-ring-color: color-mix(in srgb, var(--ui-focus) 45%, transparent);
+  --bs-form-valid-color: var(--ui-ok);
+  --bs-form-valid-border-color: var(--ui-ok);
+  --bs-form-invalid-color: var(--ui-danger);
+  --bs-form-invalid-border-color: var(--ui-danger);
+  --bs-box-shadow: var(--ui-shadow);
+  --bs-box-shadow-lg: var(--ui-shadow-lift);
+}
+:root, [data-bs-theme="light"] {
+  --bs-body-bg-rgb: 246, 243, 236;
+  --bs-primary-rgb: 31, 95, 91;
+  --bs-link-color-rgb: 31, 95, 91;
+  --bs-link-hover-color-rgb: 23, 74, 71;
+  --bs-danger-rgb: 163, 53, 43;
+}
+[data-bs-theme="dark"] {
+  --bs-body-bg-rgb: 23, 22, 20;
+  --bs-primary-rgb: 124, 196, 186;
+  --bs-link-color-rgb: 124, 196, 186;
+  --bs-link-hover-color-rgb: 154, 211, 203;
+  --bs-danger-rgb: 242, 147, 134;
+}
+
+/* ------------------------------------------------------------------ base */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  background: var(--ui-paper);
+  color: var(--ui-ink);
+  font-family: var(--ui-font);
+  font-variant-numeric: tabular-nums;
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: hidden;
+}
+h1, h2, h3, h4 { color: var(--ui-ink); letter-spacing: -0.01em; }
+a { color: var(--ui-accent); text-underline-offset: 0.15em; }
+a:hover { color: var(--ui-accent-hover); }
+[hidden] { display: none !important; }
+
+/* one visible focus ring everywhere (2 px + offset), never removed */
+:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
+:focus:not(:focus-visible) { outline: none; }
+
+/* ------------------------------------------------------------------ Bootstrap's hard-coded blue, re-themed */
+.form-control:focus, .form-select:focus, .form-check-input:focus {
+  border-color: var(--ui-focus);
+  box-shadow: none;
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 1px;
+}
+.form-check-input:checked,
+.form-check-input[type="checkbox"]:indeterminate {
+  background-color: var(--ui-accent);
+  border-color: var(--ui-accent);
+}
+.form-switch .form-check-input:focus {
+  --bs-form-switch-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23857e71'/%3e%3c/svg%3e");
+}
+.form-switch .form-check-input:checked:focus {
+  --bs-form-switch-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23fff'/%3e%3c/svg%3e");
+}
+.form-range:focus::-webkit-slider-thumb { box-shadow: 0 0 0 1px var(--ui-paper), 0 0 0 0.25rem color-mix(in srgb, var(--ui-focus) 40%, transparent); }
+.form-range:focus::-moz-range-thumb { box-shadow: 0 0 0 1px var(--ui-paper), 0 0 0 0.25rem color-mix(in srgb, var(--ui-focus) 40%, transparent); }
+.form-range::-webkit-slider-thumb { background-color: var(--ui-accent); }
+.form-range::-webkit-slider-thumb:active { background-color: var(--ui-accent-soft); }
+.form-range::-moz-range-thumb { background-color: var(--ui-accent); }
+.form-range::-moz-range-thumb:active { background-color: var(--ui-accent-soft); }
+.btn-primary {
+  --bs-btn-color: var(--ui-on-accent); --bs-btn-bg: var(--ui-accent); --bs-btn-border-color: var(--ui-accent);
+  --bs-btn-hover-color: var(--ui-on-accent); --bs-btn-hover-bg: var(--ui-accent-hover); --bs-btn-hover-border-color: var(--ui-accent-hover);
+  --bs-btn-active-color: var(--ui-on-accent); --bs-btn-active-bg: var(--ui-accent-hover); --bs-btn-active-border-color: var(--ui-accent-hover);
+  --bs-btn-disabled-color: var(--ui-on-accent); --bs-btn-disabled-bg: var(--ui-accent); --bs-btn-disabled-border-color: var(--ui-accent);
+  --bs-btn-focus-shadow-rgb: 31, 95, 91;
+}
+.btn-outline-primary {
+  --bs-btn-color: var(--ui-accent); --bs-btn-border-color: var(--ui-accent);
+  --bs-btn-hover-color: var(--ui-on-accent); --bs-btn-hover-bg: var(--ui-accent); --bs-btn-hover-border-color: var(--ui-accent);
+  --bs-btn-active-color: var(--ui-on-accent); --bs-btn-active-bg: var(--ui-accent); --bs-btn-active-border-color: var(--ui-accent);
+  --bs-btn-disabled-color: var(--ui-accent); --bs-btn-disabled-border-color: var(--ui-accent);
+  --bs-btn-focus-shadow-rgb: 31, 95, 91;
+}
+.btn:focus-visible { box-shadow: none; outline: 2px solid var(--ui-focus); outline-offset: 2px; }
+.dropdown-menu { --bs-dropdown-link-active-bg: var(--ui-accent); --bs-dropdown-link-active-color: var(--ui-on-accent); --bs-dropdown-bg: var(--ui-surface); --bs-dropdown-color: var(--ui-ink); }
+.nav-link:focus-visible { box-shadow: none; outline: 2px solid var(--ui-focus); outline-offset: 2px; }
+.nav-pills { --bs-nav-pills-link-active-bg: var(--ui-accent); --bs-nav-pills-link-active-color: var(--ui-on-accent); }
+.accordion {
+  --bs-accordion-btn-focus-box-shadow: 0 0 0 2px var(--ui-focus);
+  --bs-accordion-active-color: var(--ui-accent);
+  --bs-accordion-active-bg: var(--ui-accent-soft);
+}
+.pagination {
+  --bs-pagination-active-bg: var(--ui-accent); --bs-pagination-active-border-color: var(--ui-accent); --bs-pagination-active-color: var(--ui-on-accent);
+  --bs-pagination-focus-box-shadow: 0 0 0 2px var(--ui-focus);
+}
+.progress, .progress-stacked { --bs-progress-bar-bg: var(--ui-accent); }
+.list-group { --bs-list-group-active-bg: var(--ui-accent); --bs-list-group-active-border-color: var(--ui-accent); --bs-list-group-active-color: var(--ui-on-accent); }
+.btn-close { --bs-btn-close-focus-shadow: 0 0 0 2px var(--ui-focus); }
+.table-primary { --bs-table-bg: var(--ui-accent-soft); --bs-table-color: var(--ui-ink); }
+.form-control, .form-select { font-size: max(1rem, 16px); min-height: var(--ui-tap); background-color: var(--ui-surface); color: var(--ui-ink); border-color: var(--ui-field); }
+.visually-hidden-focusable:not(:focus):not(:focus-within) { position: absolute !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

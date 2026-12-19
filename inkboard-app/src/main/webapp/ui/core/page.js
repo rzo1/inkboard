@@ -1,0 +1,180 @@
+// The page context handed to every route handler (sections and core pages). See ui/README.md "Page context".
+
+import { h, icon } from './dom.js';
+import * as fmt from './format.js';
+import { buildHash, parentHash } from './router.js';
+import { sectionById } from '../sections/index.js';
+import { errorText } from '../components/fields.js';
+import { toast } from '../components/toast.js';
+
+/**
+ * @param {object} o
+ * @param {object} o.app app services: {i18n, api, mock, router, shell, data, session, now, timeZone}
+ * @param {object} o.route resolved route ({kind, id, section, sub, path, query})
+ * @param {object} [o.params] params of the matched pattern
+ * @param {AbortSignal} o.signal aborted when the user navigates away
+ */
+export function createPageContext({ app, route, params = {}, signal }) {
+  const { i18n, router, shell } = app;
+  const cleanups = [];
+  const section = route.section ?? null;
+  const view = shell.view;
+
+  const t = (key, p) => i18n.t(key, p);
+  const fmtOpts = () => ({ lang: i18n.lang, timeZone: app.timeZone });
+
+  /** The default back link: parent path for sub pages; "Mehr" for top-level pages outside the tab bar on phones. */
+  function defaultBack() {
+    const parent = parentHash(route.path);
+    if (parent) {
+      const parentSection = section && route.sub.length === 1 ? section : null;
+      return { href: parent, label: parentSection ? t(parentSection.titleKey) : t('common.back') };
+    }
+    const isTab = section ? section.tab : route.id === 'more';
+    if (!isTab && shell.isPhone()) return { href: '#/more', label: t('nav.tab.more') };
+    return null;
+  }
+
+  function backLink(b) {
+    if (!b) return null;
+    return { ...b, onClick: (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      router.back(b.href);
+    } };
+  }
+
+  function actionNode(a) {
+    if (a instanceof Node) return a;
+    const cls = ['ui-btn', a.kind ? `is-${a.kind}` : 'is-plain', a.icon && !a.text ? 'is-icon' : null, 'ui-bar-action'];
+    const content = [a.icon ? icon(a.icon) : null, a.text ? h('span', { text: a.text }) : null];
+    const attrs = { class: cls, 'aria-label': a.text ? undefined : a.label, title: a.label, ...(a.attrs ?? {}) };
+    return a.href ? h('a', { ...attrs, href: a.href }, content) : h('button', { ...attrs, type: 'button', on: { click: a.onClick } }, content);
+  }
+
+  let pageOpts = null;
+  function applyBar() {
+    if (!pageOpts) return;
+    const back = pageOpts.back === undefined ? defaultBack() : pageOpts.back;
+    shell.setBar({ title: pageOpts.title, back: backLink(back), actions: (pageOpts.actions ?? []).map(actionNode), large: pageOpts.large !== false });
+  }
+
+  const ctx = {
+    /** Section id (or core page id). */
+    id: route.id,
+    /** The registry entry of the section (null for core pages). */
+    section,
+    /** Params of the matched route pattern, e.g. {id: 't1'} for ':id'. */
+    params,
+    /** Sub path segments after the section route. */
+    sub: route.sub,
+    /** Full path without '#/', e.g. 'devices/t1'. */
+    path: route.path,
+    /** Query of the hash ('#/meals?week=2026-W51'). */
+    query: route.query,
+    /** The content element (the page renders into it; page() fills it). */
+    view,
+    /** Aborted when the user leaves the page: pass it to fetches, check it after awaits. */
+    signal,
+    i18n,
+    t,
+    tn: (key, n, p) => i18n.tn(key, n, p),
+    get lang() {
+      return i18n.lang;
+    },
+    api: app.api,
+    /** The mock backend in ?mock=1, else null. */
+    mock: app.mock,
+    /** Current time (fixed in mock mode). */
+    now: () => app.now(),
+    /** IANA time zone used for display (the household's; the browser's in real mode). */
+    timeZone: app.timeZone,
+    session: app.session,
+    /** Cached shared data: persons(), targets(); invalidate('persons'). */
+    data: app.data,
+    /** Formatting in the UI language (Intl, never ISO). */
+    fmt: {
+      date: (v, style = 'short') => fmt.formatDate(v, { ...fmtOpts(), style }),
+      time: (v) => fmt.formatTime(v, fmtOpts()),
+      dateTime: (v) => fmt.formatDateTime(v, fmtOpts()),
+      relative: (v) => fmt.formatRelative(v, app.now(), fmtOpts()),
+      weekday: (code, width = 'short') => fmt.formatWeekday(code, { lang: i18n.lang, width }),
+      weekdays: (codes) => fmt.formatWeekdays(codes, { lang: i18n.lang, everyDay: t('common.weekdays.daily') }),
+      number: (v, options) => fmt.formatNumber(v, { lang: i18n.lang, options }),
+      percent: (v) => fmt.formatPercent(v, { lang: i18n.lang }),
+      today: () => fmt.isoDay(app.now(), app.timeZone),
+    },
+
+    /**
+     * Starts the page: sets the app bar and renders the large title. Returns the body element to fill.
+     * @param {object} p
+     * @param {string} p.title page title (h1; the app bar shows it once the large title scrolled away)
+     * @param {string} [p.subtitle] muted line under the title
+     * @param {string} [p.eyebrow] muted line above the title (e.g. a greeting)
+     * @param {{href: string, label: string}|null} [p.back] undefined = default (parent / "Mehr" on phones), null = none
+     * @param {Array<object|Node>} [p.actions] app bar actions: {icon, label, href|onClick, text?, kind?} or nodes
+     * @param {boolean} [p.large] false: no large title, the app bar shows the title (forms, sheets-as-pages)
+     */
+    page(p) {
+      pageOpts = p;
+      applyBar();
+      const h1 = h('h1', { class: ['ui-large-title', p.large === false && 'visually-hidden'], tabindex: '-1', text: p.title });
+      const body = h('div', { class: 'ui-page-body' });
+      view.replaceChildren(
+        h('header', { class: ['ui-page-head', p.large === false && 'is-compact'] },
+          p.eyebrow ? h('p', { class: 'ui-eyebrow', text: p.eyebrow }) : null,
+          h1,
+          p.subtitle ? h('p', { class: 'ui-subtitle', text: p.subtitle }) : null),
+        body);
+      return body;
+    },
+    /** Changes the title after page() (e.g. once the data is loaded). */
+    setTitle(title) {
+      if (pageOpts) pageOpts.title = title;
+      applyBar();
+      const h1 = view.querySelector('.ui-large-title');
+      if (h1) h1.textContent = title;
+    },
+
+    /** Href of a section (by id) plus sub segments: href('devices', 't1') -> '#/devices/t1'. */
+    href(id, ...sub) {
+      const s = sectionById(id);
+      return buildHash([s ? s.route : id, ...sub]);
+    },
+    /** Navigates (asks the leave guards). */
+    go: (hash) => router.navigate(hash),
+    /** Goes back to `hash` (history.back() when it is the previous page). */
+    back: (hash) => router.back(hash),
+    /** Renders the current route again. */
+    rerender: () => router.rerender(),
+    /** Registers a leave guard: () => true when leaving needs a confirmation. saveBar() does this itself. */
+    guard: (fn) => router.guards.add(fn),
+    /** Runs when the page goes (navigation, re-render). */
+    onCleanup: (fn) => cleanups.push(fn),
+    /** Shows an error as a toast (ignores 401/403-password, which the shell handles). */
+    handleError(err) {
+      if (err?.name === 'AbortError' || signal.aborted) return;
+      if (err?.kind === 'unauthorized' || err?.kind === 'password_change_required') return;
+      if (!err?.kind) console.error(err);
+      toast(errorText(err), { kind: 'error' });
+    },
+  };
+
+  const offLayout = shell.onLayoutChange(applyBar);
+  cleanups.push(offLayout);
+
+  return {
+    ctx,
+    /** Runs the cleanups (in reverse order). */
+    dispose() {
+      while (cleanups.length) {
+        const fn = cleanups.pop();
+        try {
+          fn();
+        } catch (e) {
+          console.error(e);
+        }
+      }
+    },
+  };
+}

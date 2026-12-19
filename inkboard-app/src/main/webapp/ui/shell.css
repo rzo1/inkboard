@@ -1,0 +1,160 @@
+/*
+ * Inkboard admin UI, part 2: the app shell. Bootstrap-free (prefix `ui-`), so a page without Bootstrap (the layout
+ * editor) can load theme tokens + this file. Layout by width:
+ *   < 768 px     top app bar + bottom tab bar (Start · Essen · Aufgaben · Geräte · Mehr)
+ *   768–1023 px  icon rail (76 px) on the left
+ *   >= 1024 px   sidebar (240 px), collapsible to the rail
+ * Safe areas: the app bar pads env(safe-area-inset-top), the tab bar env(safe-area-inset-bottom), both the sides.
+ */
+
+.ui-icon { width: 1.25em; height: 1.25em; fill: currentColor; flex: none; vertical-align: -0.25em; }
+
+/* skip link: a button (an href="#main" would change the route) */
+.ui-skip {
+  position: fixed; left: calc(8px + var(--safe-left)); top: calc(8px + var(--safe-top)); z-index: 2000;
+  min-height: var(--ui-tap); padding: 0 16px; border-radius: var(--ui-radius-sm);
+  border: 0; background: var(--ui-accent); color: var(--ui-on-accent); font: inherit; font-weight: 600;
+}
+.ui-skip:not(:focus) { transform: translateY(calc(-100% - 16px - var(--safe-top))); }
+.ui-skip:focus { transform: none; }
+
+/* boot screen */
+.ui-boot { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 12px; color: var(--ui-muted); }
+.ui-boot img { border-radius: 14px; }
+.ui-boot-text { font-weight: 700; font-size: 1.25rem; color: var(--ui-ink); }
+
+/* ------------------------------------------------------------------ app bar */
+.ui-appbar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 1010;
+  padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
+  background: var(--ui-bar);
+  -webkit-backdrop-filter: saturate(160%) blur(18px); backdrop-filter: saturate(160%) blur(18px);
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.2s;
+}
+.ui-appbar.is-scrolled, .ui-appbar.no-large { border-bottom-color: var(--ui-line); }
+.ui-appbar-row {
+  display: grid; grid-template-columns: minmax(var(--ui-tap), 1fr) minmax(0, auto) minmax(var(--ui-tap), 1fr); align-items: center;
+  height: var(--ui-bar-h); padding: 0 6px; gap: 4px;
+}
+.ui-appbar-title {
+  font-size: 1.0625rem; font-weight: 650; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  opacity: 0; transition: opacity 0.18s;
+}
+.ui-appbar.is-scrolled .ui-appbar-title, .ui-appbar.no-large .ui-appbar-title { opacity: 1; }
+.ui-appbar-start, .ui-appbar-end { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.ui-appbar-end { justify-content: flex-end; }
+/* top-level pages without back link and actions: no empty bar above the large title (the iPhone fix); the bar
+   is only the safe-area strip until the large title scrolls away, then the row slides in */
+.ui-appbar.is-minimal:not(.is-scrolled) { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; pointer-events: none; }
+.ui-appbar.is-minimal:not(.is-scrolled) .ui-appbar-row { visibility: hidden; height: 0; overflow: hidden; }
+.ui-appbar.is-minimal.is-scrolled { pointer-events: auto; }
+.ui-appbar.is-minimal::before {
+  /* the status bar strip stays paper-coloured, so content never shows under the clock */
+  content: ""; position: absolute; inset: 0 0 auto 0; height: var(--safe-top); background: var(--ui-paper);
+}
+.ui-back {
+  display: inline-flex; align-items: center; gap: 2px; min-height: var(--ui-tap); min-width: var(--ui-tap); padding: 0 10px 0 2px;
+  border-radius: var(--ui-radius-sm); color: var(--ui-accent); text-decoration: none; font-weight: 500; max-width: 42vw;
+}
+.ui-back:hover { background: var(--ui-surface-2); color: var(--ui-accent-hover); }
+.ui-back .ui-icon { width: 22px; height: 22px; }
+.ui-back-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ------------------------------------------------------------------ main */
+.ui-main {
+  outline: none;
+  padding: calc(var(--safe-top) + var(--ui-bar-h) + 4px) calc(16px + var(--safe-right)) calc(var(--ui-tabbar-h) + var(--safe-bottom) + 32px) calc(16px + var(--safe-left));
+  min-height: 100dvh;
+}
+body.ui-bar-minimal .ui-main { padding-top: calc(var(--safe-top) + 12px); }
+body.ui-has-savebar .ui-main { padding-bottom: calc(var(--ui-tabbar-h) + var(--safe-bottom) + 112px); }
+body.ui-focus-screen .ui-main { padding-bottom: calc(var(--safe-bottom) + 32px); }
+.ui-content { max-width: 72rem; margin: 0 auto; }
+.ui-page-head { margin: 8px 0 16px; }
+.ui-page-head.is-compact { margin: 0; }
+.ui-large-title { font-size: 2rem; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; margin: 0; overflow-wrap: anywhere; outline: none; }
+.ui-eyebrow { color: var(--ui-muted); margin: 0 0 2px; font-weight: 500; }
+.ui-subtitle { color: var(--ui-muted); margin: 4px 0 0; }
+
+/* ------------------------------------------------------------------ bottom tab bar (phones) */
+.ui-tabbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 1020;
+  display: grid; grid-template-columns: repeat(5, 1fr);
+  padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
+  background: var(--ui-bar);
+  -webkit-backdrop-filter: saturate(160%) blur(18px); backdrop-filter: saturate(160%) blur(18px);
+  border-top: 1px solid var(--ui-line);
+}
+.ui-tab {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-height: var(--ui-tabbar-h); min-width: var(--ui-tap); color: var(--ui-muted); font-size: 0.75rem; font-weight: 600; text-decoration: none;
+}
+.ui-tab:hover { color: var(--ui-ink); }
+.ui-tab .ui-icon { width: 26px; height: 26px; }
+.ui-tab[aria-current="page"] { color: var(--ui-accent); }
+.ui-tab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.ui-focus-screen .ui-tabbar { display: none; }
+
+/* ------------------------------------------------------------------ sidebar / rail */
+.ui-sidebar { display: none; }
+.ui-brand { display: flex; align-items: center; gap: 10px; min-height: var(--ui-tap); padding: 4px 8px 12px; color: var(--ui-ink); text-decoration: none; font-weight: 700; font-size: 1.125rem; }
+.ui-brand:hover { color: var(--ui-ink); }
+.ui-brand img { width: 32px; height: 32px; border-radius: 8px; flex: none; }
+.ui-side-scroll { flex: 1; overflow-y: auto; display: grid; align-content: start; gap: 6px; }
+.ui-side-group { display: grid; gap: 2px; }
+.ui-side-heading { margin: 10px 10px 2px; font-size: 0.8125rem; font-weight: 600; color: var(--ui-muted); }
+.ui-side-link {
+  display: flex; align-items: center; gap: 12px; min-height: var(--ui-tap); padding: 0 10px; border-radius: var(--ui-radius-sm);
+  color: var(--ui-ink); text-decoration: none; font-weight: 500; border: 0; background: transparent; font: inherit; width: 100%; text-align: left; cursor: pointer;
+}
+.ui-side-link:hover { background: var(--ui-surface-2); color: var(--ui-ink); }
+.ui-side-link[aria-current="page"] { background: var(--ui-accent-soft); color: var(--ui-accent); font-weight: 650; }
+.ui-side-link .ui-icon { width: 22px; height: 22px; }
+.ui-side-toggle { margin-top: 8px; color: var(--ui-muted); }
+/* labels in the rail are visually hidden but stay the links' accessible names */
+.ui-rail-label-hidden, .ui-sidebar.is-rail .ui-side-label {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+@media (min-width: 768px) {
+  .ui-tabbar { display: none; }
+  .ui-sidebar {
+    display: flex; flex-direction: column; gap: 4px;
+    position: fixed; top: 0; bottom: 0; left: 0; z-index: 1030; width: calc(var(--ui-rail-w) + var(--safe-left));
+    padding: calc(10px + var(--safe-top)) 10px calc(10px + var(--safe-bottom)) calc(10px + var(--safe-left));
+    background: var(--ui-surface); border-right: 1px solid var(--ui-line);
+  }
+  .ui-appbar { left: calc(var(--ui-rail-w) + var(--safe-left)); padding-left: 0; }
+  .ui-main { margin-left: calc(var(--ui-rail-w) + var(--safe-left)); padding-left: 32px; padding-right: calc(32px + var(--safe-right)); padding-bottom: 120px; }
+  body.ui-has-savebar .ui-main { padding-bottom: 140px; }
+}
+/* rail: tablets always, desktop when collapsed */
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  .ui-side-label, .ui-brand-name, .ui-side-heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .ui-side-link { justify-content: center; padding: 0; }
+  .ui-brand { justify-content: center; padding: 4px 0 12px; }
+  .ui-side-toggle { display: none; }
+  .ui-side-group + .ui-side-group { border-top: 1px solid var(--ui-line); padding-top: 6px; }
+}
+@media (min-width: 1024px) {
+  body:not(.ui-rail) .ui-sidebar { width: calc(var(--ui-sidebar-w) + var(--safe-left)); }
+  body:not(.ui-rail) .ui-appbar { left: calc(var(--ui-sidebar-w) + var(--safe-left)); }
+  body:not(.ui-rail) .ui-main { margin-left: calc(var(--ui-sidebar-w) + var(--safe-left)); }
+  body.ui-rail .ui-side-label, body.ui-rail .ui-brand-name, body.ui-rail .ui-side-heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  body.ui-rail .ui-side-link, body.ui-rail .ui-brand { justify-content: center; padding-left: 0; padding-right: 0; }
+  body.ui-rail .ui-side-group + .ui-side-group { border-top: 1px solid var(--ui-line); padding-top: 6px; }
+  .ui-large-title { font-size: 2.125rem; }
+}
+
+/* ------------------------------------------------------------------ auth screens */
+.ui-auth { min-height: 100dvh; display: grid; place-items: center; padding: calc(24px + var(--safe-top)) calc(16px + var(--safe-right)) calc(24px + var(--safe-bottom)) calc(16px + var(--safe-left)); }
+.ui-auth-card { width: min(26rem, 100%); display: grid; gap: 20px; }
+.ui-auth-brand { display: grid; justify-items: center; gap: 6px; text-align: center; }
+.ui-auth-brand img { border-radius: 14px; box-shadow: var(--ui-shadow); }
+.ui-auth-name { font-weight: 700; font-size: 1.5rem; }
+.ui-auth-tagline { color: var(--ui-muted); }
+.ui-auth-form { display: grid; gap: 14px; padding: 20px; border-radius: var(--ui-radius); background: var(--ui-surface); box-shadow: var(--ui-shadow); }
+.ui-auth-title { font-size: 1.375rem; font-weight: 700; margin: 0; }
+.ui-auth-note { margin: 0; color: var(--ui-muted); }
+.ui-auth-lang { justify-self: center; width: min(18rem, 100%); }

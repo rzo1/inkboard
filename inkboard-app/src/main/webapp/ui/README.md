@@ -1,0 +1,337 @@
+# Admin UI (`/ui/`)
+
+The new admin interface of Inkboard. Vanilla ES modules, no build step, no npm. It runs over plain HTTP on the LAN
+(no secure-context APIs on required paths) and is designed for Pixel 6a (Chrome), iPhone 17 Pro Max (Safari and
+home-screen web clip, safe areas) and desktop. The old admin app stays at `/` until every section is migrated; the
+layout editor stays at `/editor/`.
+
+Layout by width: phones (< 768 px) have a top app bar and a bottom tab bar (Start, Essen, Aufgaben, Geräte, Mehr);
+tablets (768–1023 px) an icon rail; desktops (>= 1024 px) a 240 px sidebar that can be collapsed to the rail.
+Visual style "Calm paper": warm paper background, ink text, muted teal accent, amber cards for devices with
+problems, system font, 17 px base size, light and dark mode.
+
+## Files
+
+```
+ui/
+├── index.html              shell document (no inline script or style: the CSP has no 'unsafe-inline')
+├── theme-init.js           sets light/dark before the first paint (localStorage 'inkboard.theme')
+├── theme.css               tokens (--ui-*), Bootstrap variable mapping, overrides of Bootstrap's blue
+├── shell.css               app bar, tab bar, rail, sidebar, auth screens
+├── components.css          all components (prefix ui-)
+├── app.js                  boot: i18n, API client or mock, session, shell, router
+├── core/                   dom.js (h(), icon()), i18n.js, format.js, router.js, shell.js, page.js, auth.js,
+│                           pages.js ("Mehr", "Konto", not found), theme.js, mock.js
+├── components/             component library (import from components/index.js)
+├── sections/index.js       the section registry (static)
+├── sections/<id>.js        one module per section            ┐
+├── sections/<id>.css       its styles, loaded on demand       │
+├── messages/<id>.de.json   its strings (German, default)      │ owned by the section
+├── messages/<id>.en.json   its strings (English)              │ builder; nobody else
+├── mock/<id>.js            its mock endpoints (?mock=1)       │ edits these files
+├── tests/<id>.test.js      its unit tests                     ┘
+├── messages/common.*.json  shared strings (nav, buttons, validation, status, auth, account, errors)
+└── tests/                  core tests, browser runner (tests/index.html)
+scripts/ui-checks/<id>.mjs  its headless browser check (owned by the section builder as well)
+```
+
+`ui/tests/`, `ui/mock/` and `ui/core/mock.js` are not shipped in the WAR (`inkboard.war.excludes` in
+`inkboard-app/pom.xml`). In the shipped app `?mock=1` only shows a message.
+
+## The parallel-work contract
+
+Every section of the information architecture exists from the start, so section builders work in parallel
+without touching shared files:
+
+| id | route | tab | group |
+|---|---|---|---|
+| start | `#/start` | yes | – |
+| meals | `#/meals` | yes | Inhalte |
+| todos | `#/todos` | yes | Inhalte |
+| photos | `#/photos` | | Inhalte |
+| messages | `#/messages` | | Inhalte |
+| calendar | `#/calendar` | | Inhalte |
+| devices | `#/devices` | yes | Anzeige |
+| editor | `#/editor` | | Anzeige |
+| persons | `#/persons` | | Haushalt |
+| waste | `#/waste` | | Haushalt |
+| transit | `#/transit` | | Haushalt |
+| weather | `#/weather` | | Haushalt |
+| wifi | `#/wifi` | | Haushalt |
+| settings | `#/settings` | | – |
+
+Core pages (not sections): `#/more` ("Mehr", every area as a grouped list) and `#/account` ("Konto": language,
+appearance, password change, sign out; linked from Einstellungen and the start page).
+
+Rules:
+
+1. A section owns exactly its six files (module, CSS, two message files, mock, test) plus
+   `scripts/ui-checks/<id>.mjs`. Shared files (`core/`, `components/`, `common.*.json`, `sections/index.js`,
+   `theme.css`, `shell.css`, `components.css`) change only in the foundation. If a section needs a shared
+   component, it builds it inside its own module first; it can be promoted later.
+2. Every key in `messages/<id>.*.json` starts with `<id>.` and both languages have the same keys
+   (`tests/contract.test.js` checks this). Shared strings come from `common.*.json`: `common.save`,
+   `common.cancel`, `common.validation.*` and so on.
+3. CSS in `sections/<id>.css` is scoped: classes start with `<id>-`, or rules are scoped by
+   `[data-section="<id>"]` (the content element carries the section id). The file loads when the section opens
+   and stays loaded.
+4. Nothing writes HTML strings into the DOM (`innerHTML`, `insertAdjacentHTML`, `outerHTML`; the contract test
+   rejects them). Build DOM with `h()`; user strings go in as `text`. Inline `style` attributes are blocked by the
+   CSP; `h()` sets `style` through the CSSOM (allowed), e.g. `h('div', { style: { '--tone': c } })`.
+5. Mock data is synthetic (no real names, addresses, credentials or photos). Screenshots are taken in mock mode.
+6. Dates and times are shown with `ctx.fmt` (Intl, in the UI language), never as ISO strings. ISO values are for
+   API parameters only.
+
+## Section module
+
+```js
+// ui/sections/todos.js
+import { group, list, emptyState, loadInto, openSheet, field, toast } from '../components/index.js';
+
+export const routes = {
+  // '#/todos'
+  '': async (ctx) => {
+    const body = ctx.page({
+      title: ctx.t('nav.todos'),
+      actions: [{ icon: 'plus-lg', label: ctx.t('todos.add'), onClick: () => addTodo(ctx) }],
+    });
+    await loadInto(body, () => ctx.api.request('GET', '/api/admin/todos'), (items) =>
+      items.length
+        ? group({ children: list(items.map((it) => ({ title: it.title, href: ctx.href('todos', it.id) }))) })
+        : emptyState({ icon: 'check2-square', title: ctx.t('todos.empty.title'), text: ctx.t('todos.empty.text') }),
+    { signal: ctx.signal });
+  },
+  // '#/todos/<id>': a detail page; its default back link goes to '#/todos'
+  ':id': async (ctx) => {
+    const body = ctx.page({ title: ctx.t('todos.detail') });
+    // ctx.params.id
+  },
+  // static parts win over params: '#/todos/archive' does not match ':id'
+  archive: (ctx) => { /* … */ },
+};
+```
+
+A handler may return a cleanup function. The router calls it, and everything registered with `ctx.onCleanup`,
+when the user leaves the page or the page is rendered again. The previous render's `ctx.signal` is aborted when
+the user navigates away: pass it to long operations and check it after `await`.
+
+### Page context (`ctx`)
+
+| member | meaning |
+|---|---|
+| `page({title, subtitle?, eyebrow?, back?, actions?, large?})` | sets the app bar and renders the large title; returns the body element to fill. `back` undefined = default (parent path for sub pages; "Mehr" on phones for sections outside the tab bar), `null` = none, `{href, label}` = explicit. `actions`: `{icon, label, href or onClick, text?, kind?}` or nodes. `large: false` = no large title |
+| `setTitle(text)` | changes the title once data has loaded |
+| `t(key, params)`, `tn(key, n, params)`, `lang` | strings; `tn` uses `<key>.one` / `<key>.other` |
+| `fmt.date(v, style)`, `fmt.time`, `fmt.dateTime`, `fmt.relative`, `fmt.weekday(code)`, `fmt.weekdays(codes)`, `fmt.number`, `fmt.percent`, `fmt.today()` | Intl formatting in the UI language and the household's time zone. Date styles: `short` (19.12.2026), `medium`, `long`, `dayShort` (Sa, 19.12.), `dayLong` (Samstag, 19. Dezember), `weekday`, `month` |
+| `api` | `lib/api.js` client: `request(method, path, {body, query})`, `listPersons()`, `listTargets()`, … (CSRF header, error kinds) |
+| `data.persons()`, `data.targets()`, `data.invalidate(key)` | cached shared lists |
+| `params`, `sub`, `path`, `query` | route parameters, sub segments, full path, query of the hash (`#/meals?week=…`) |
+| `href(id, ...sub)`, `go(hash)`, `back(hash)`, `rerender()` | navigation |
+| `guard(fn)` | leave guard: `fn()` returns true when leaving needs a confirmation (`saveBar` registers one itself) |
+| `onCleanup(fn)` | runs when the page goes |
+| `handleError(err)` | error toast (ignores the session errors that the shell handles) |
+| `now()`, `timeZone`, `mock`, `session`, `section`, `view`, `signal` | clock (fixed in mock mode), zone, mock backend or null, session, registry entry, content element, abort signal |
+
+### Adding a route or a detail page
+
+1. Add a pattern to `routes` in `sections/<id>.js`: `''` is the list, `':id'` a detail page, `'subs/:subId'` a
+   deeper page. Static segments win over parameters, and the patterns must match the whole sub path.
+2. Link to it with `href: ctx.href('<id>', item.id)` (a real link, so it can be opened in a new tab and works
+   with the browser's back button). The default back link of `#/<id>/<x>` is `#/<id>`, labelled with the section
+   title. Back links use `history.back()` when the target is the previous page, so scroll positions are kept.
+3. Add the page to `scripts/ui-checks/<id>.mjs` and its strings to both message files.
+
+Sheets are for short edits (a few fields); longer forms are pages with a save bar.
+
+## Components (`components/index.js`)
+
+All components return DOM elements, use the shared strings, and meet WCAG 2.2 AA (44 px targets, labels, visible
+focus, reduced motion).
+
+```js
+import { h, icon, button, group, list, row, card, field, checkbox, help, openSheet, confirmDialog, actionSheet,
+  toast, saveBar, segmented, filterChips, chip, weekdayPicker, timeField, personMarker, statusChip, warningChip,
+  battery, emptyState, skeleton, errorState, loadInto, dangerZone, validateForm, applyServerErrors } from '../components/index.js';
+```
+
+**DOM.** `h(tag, props, ...children)`: props `class` (string or array, falsy entries dropped), `text`, `dataset`,
+`style` (object, CSSOM), `aria` (`{label: 'x'}` sets `aria-label`), `on` (`{click: fn}`), any attribute; children
+may be nodes, strings (as text), arrays, null. There is no `html` prop. `icon(name, {label?})` is an SVG from the
+sprite (decorative unless labelled). `uid(prefix)` gives a unique id.
+
+**Buttons.** `button({label, kind: 'primary'|'secondary'|'plain'|'danger'|'danger-plain', icon?, iconOnly?, href?,
+onClick?, type?, block?, small?})`. `busy(btn, async () => …)` disables the button and marks it `aria-busy` while
+it runs.
+
+**Grouped lists.** `group({title?, action?: {label, href|onClick}, footer?, children})` is an inset group with a
+section header. `list(rows, {lead?: true})` and `row({title, sub?, value?, href?|onClick?, icon?: {name, tone},
+lead?, trailing?, badge?, switch?: {checked, name, onChange}, danger?, chevron?})`. A row is a link (`href`, with a
+chevron), a button (`onClick`) or plain. Tones: `accent gray orange blue green red purple amber plain`.
+`card({title, icon?, action?, warn?, children})`: `warn: true` is the amber card (for example, devices with
+problems).
+
+**Forms.** `field({name, label, type?, as?: 'input'|'textarea'|'select', options?, value?, hint?, required?,
+attrs?, validate?: (value) => messageOrNull})` returns the wrapper; `wrapper.control` is the input. Errors are
+shown inline under the field (`aria-invalid`, `aria-describedby`) after blur or submit, never by colour alone.
+`validateForm(form)` validates everything and focuses the first error. `applyServerErrors(form, apiError,
+{messages?: {code: text}})` maps the server's `fields` to the inputs (or shows a form alert). `checkbox({name,
+label, checked})` and `help(text)` (a disclosure "Hilfe") are also available.
+
+**Sheet and dialogs.** `await openSheet({title, content, onSubmit, submitLabel?, cancelLabel?, extraActions?,
+dismissible?, size?})` is a bottom sheet on phones and a centred dialog from 768 px. It uses the native `<dialog>`
+(the page behind it is inert), traps focus, closes on Escape or the backdrop, returns focus to the opener, and puts
+"Abbrechen" next to "Speichern". `onSubmit(form)` runs after inline validation; return `false` to stay open. A
+thrown API error is shown in the sheet. The promise resolves with the result, or `null` when the sheet was
+cancelled. `await confirmDialog({title, message, confirmLabel, danger?})` returns true or false; the message
+names the object and the consequence ("Die 12 Aufgaben von Ben werden dem Haushalt zugeordnet."), and focus starts
+on "Abbrechen". `actionSheet({title, actions: [{label, icon?, danger?, run}]})` shows a list of actions, for
+example behind a "⋯" button.
+
+**Feedback.** `toast(message, {kind?: 'success'|'error'|'info', undo?: true, onUndo?, action?: {label, run}})`
+shows a short message in a polite live region. A toast with an action stays for 8 s, and pointer or focus keeps it
+open. Prefer undo over a confirmation for reversible deletes. Form errors stay inline.
+
+**Save bar.** `saveBar({form, onSave: async () => …, onDiscard?, ctx})` adds a sticky bar ("2 ungespeicherte
+Änderungen · Verwerfen · Speichern") that appears when the form differs from its saved state. Changing a value
+back counts as clean. The bar registers a leave guard (the router asks "Änderungen verwerfen?" and the browser
+warns on unload) and removes itself on cleanup. Call `bar.reset()` after loading data into the form, and
+`bar.markChanged(key)` for changes outside form controls. The pure logic is `createDirtyTracker(read)` and
+`readForm(form)`.
+
+**Choices.** `segmented({name, label, options: [{value, label}], value, onChange})` uses native radios inside a
+fieldset. `filterChips({label, options, value, multiple?, scroll?, onChange})` uses `aria-pressed` buttons and
+offers `getValue()` and `setValue()`. `chip({text, icon?, tone?: 'accent'|'warn'|'danger'|'ok'|'muted'})` is a
+static chip. `weekdayPicker({name, label, value: ['MON', …], onChange, presets?})` shows seven day toggles plus
+"Mo–Fr / Sa–So / Alle" and keeps the value in a hidden input as `MON,TUE`.
+
+**Time field.** `timeField({name, label, value?, allow24?, required?, hint?})` is a text field with
+`inputmode=numeric`, not `<input type=time>`, which cannot show 24:00. It accepts `7`, `730`, `7:30`, `07.30` and
+normalises the input to `07:30` on blur. With `allow24` (for the end of a time window) it also accepts `24` and
+`24:00`. `parseTime(text, {allow24, required})` returns `{ok, value, minutes}` or `{ok: false, error}`.
+`formatMinutes` and `toMinutes` convert between the two forms.
+
+**Display.**
+- `personMarker(person|null, {size?: 'sm'|'md'|'lg', label?})` draws the Kindle's marker (tone 0–15 and style
+  solid, outline, striped, dotted, square, diamond, square-ring, half). `null` means the household. The marker is
+  decorative unless `label` is set.
+- `statusChip('ONLINE'|'LATE'|'OFFLINE'|'NEVER_SEEN')` and `warningChip('batteryLow'|'scriptOutdated'|'resolutionMismatch')`
+  pair an icon with text, so the state is never shown by colour alone.
+- `battery({level, charging?, low?})` shows the battery level.
+- `emptyState({icon, title, text, action?: {label, href|onClick, icon?}})` describes an empty list.
+- `skeleton({rows})` is a loading placeholder, and `errorState({error, onRetry})` an error with a retry button.
+- `loadInto(container, load, render, {signal})` combines them: it shows the skeleton, then the rendered result, or
+  the error with a retry button.
+- `dangerZone({title?, actions: [{label, description, confirm: {title, message, confirmLabel}, run}]})` lists
+  destructive actions; each one asks for confirmation first.
+
+**Formatting** without `ctx`: `formatDate(v, {lang, timeZone, style})`, `formatTime`, `formatRelative(v, now,
+{lang})`, `formatWeekdays(['MON', …], {lang})` (gives "Mo–Fr" or "Mo, Mi, Fr–So"), `isoDay(v, timeZone)` and
+`addDays(isoDay, n)`.
+
+## Strings
+
+`core/i18n.js` loads `messages/common.<lang>.json` at start and `messages/<id>.<lang>.json` when a section opens.
+German is always loaded as the fallback; a key missing in English shows the German text and is reported
+(`window.__inkboardUi.missingKeys`; the browser check fails on any missing key). Placeholders use `{name}`. Plurals
+use `<key>.one` and `<key>.other` with `ctx.tn(key, n)`. The language is stored per device
+(`localStorage 'inkboard.language'`, the same key as the old app), and `?lang=en` overrides it for one visit.
+
+## Mock mode
+
+`/ui/?mock=1` runs without a server on an in-memory backend: the layout editor's mock (`editor/mock-api.js`:
+session, targets Küche/Flur, persons Anna/Ben/Clara/Opa Karl, pages, layouts, playlists, previews) plus every
+section's `mock/<id>.js`:
+
+```js
+// ui/mock/todos.js
+export default function install(mock) {
+  const items = (mock.state.todos = mock.fresh ? [] : [{ id: 'td1', title: 'Fahrrad aufpumpen', personId: 'p2' }]);
+  mock.route('GET', '/api/admin/todos', () => items);
+  mock.route('POST', '/api/admin/todos', ({ body }) => {
+    const created = { id: `td${items.length + 1}`, ...body };
+    items.push(created);
+    return mock.json(201, created);
+  });
+  mock.route('DELETE', '/api/admin/todos/:id', ({ params }) => {
+    items.splice(items.findIndex((i) => i.id === params.id), 1);
+    return null; // 204
+  });
+}
+```
+
+The mock checks authentication, CSRF and the forced password change before a handler runs.
+`mock.error(status, code, extra)` answers like the server, for example
+`mock.error(400, 'validation_failed', {fields: {title: 'required'}})`.
+
+URL flags:
+- `auth=0`: signed out (password `admin`).
+- `pwchange=1`: forced password change (current password `bootstrap`).
+- `fresh=1`: an empty installation.
+- `now=<ISO>`: the clock (default Sat 19.12.2026 07:42, Europe/Berlin).
+- `latency=<ms>`: delays every answer.
+- `fail=<status>`: every section endpoint answers with that status.
+- `lang=en`: the language.
+- `theme=dark`: the colour scheme.
+
+## Tests and checks
+
+- `scripts/test-frontend.sh` runs every `ui/tests/*.test.js` (and the editor's suites) under `node --test`. Tests
+  that need a DOM are skipped there.
+- `ui/tests/index.html` runs the core suites and every section's `<id>.test.js` in a browser, including the DOM
+  tests. It works from any static server.
+- `scripts/browser-check-ui.sh` opens every page of every `scripts/ui-checks/*.mjs` in headless Chrome. It runs
+  at Pixel 6a, iPhone 17 Pro Max (with safe areas) and desktop, in light and dark mode, over plain HTTP on a
+  non-localhost name. It fails on any of the following:
+  - console errors or uncaught exceptions
+  - CSP violations (with the server's CSP)
+  - missing i18n keys
+  - horizontal overflow
+  - content inside the safe areas
+  - Bootstrap's default blue
+  - text contrast below 4.5:1 (3:1 for large text)
+  - controls without an accessible name
+  - targets smaller than 44 px
+  - duplicate ids or images without `alt`
+
+  It also runs `ui/tests/index.html`. Screenshots go to `target/ui-shots/<id>/<viewport>-<scheme>-<label>.png`.
+  The options are `--only <id>[,<id>]`, `--no-shots`, and `--base http://host:8080 --password …` to check a
+  running server instead of the mock.
+
+A check module:
+
+```js
+// scripts/ui-checks/todos.mjs
+export default {
+  id: 'todos',
+  pages: [
+    { label: 'list', hash: '#/todos' },
+    { label: 'empty', hash: '#/todos', query: 'fresh=1' },
+    { label: 'add-sheet', hash: '#/todos', act: "document.querySelector('#todos-add').click(), true" },
+    { label: 'detail', hash: '#/todos/td1', expect: async (page, c) => {
+      const title = await page.evaluate("document.querySelector('#ui-view h1').textContent");
+      if (title !== 'Fahrrad aufpumpen') c.fail(`title ${title}`);
+    } },
+  ],
+  // optional flows across several steps: page.evaluate / waitFor / send (DevTools), c.url(hash, query), c.fail(msg)
+  async check(page, c) {},
+};
+```
+
+The page options are:
+- `query`: extra URL flags.
+- `act`: an in-page expression that runs after the page is ready.
+- `wait`: milliseconds to wait after `act`.
+- `expect(page, c)`: own assertions.
+- `schemes`: for example `['light']`.
+- `viewports`: names of the viewports to run.
+- `full`: a full-page screenshot.
+- `mockOnly`: skipped against a real server.
+- `allowConsole`: regular expressions of expected console messages.
+
+## Theme
+
+`theme.css` defines the tokens (`--ui-paper`, `--ui-surface`, `--ui-ink`, `--ui-muted`, `--ui-accent`,
+`--ui-warn*`, `--ui-danger*`, `--ui-ok*`, tile colours, sizes) for light and dark mode. It maps Bootstrap's
+variables onto them, so Bootstrap CSS can be used where it helps (for example utilities). Bootstrap JS is not
+used. The components use their own `ui-` classes, so they do not clash with the layout editor's `.btn` and
+`.badge`. The appearance (system, light or dark) is chosen on the Konto page and stored per device.

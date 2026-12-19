@@ -2,7 +2,7 @@
 # Runs the frontend logic tests with Node's built-in test runner (no npm, no packages).
 # Needs Node >= 20. The webapp files are plain ES modules with a .js extension and there is no
 # package.json, so Node < 22 needs --experimental-default-type=module (22.12+ detects ES modules itself).
-# Without Node: open http://<server>/editor/tests.html in a browser (see inkboard-app/src/main/webapp/editor/README.md).
+# Without Node: open editor/tests.html or ui/tests/index.html from a static server (see the READMEs next to them).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
