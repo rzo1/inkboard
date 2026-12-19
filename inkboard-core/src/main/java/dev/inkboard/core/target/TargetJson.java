@@ -66,6 +66,8 @@ final class TargetJson {
         addNullable(telemetry, "wifi", target.getLastWifi());
         addNullable(telemetry, "firmware", target.getLastFirmware());
         addNullable(telemetry, "model", target.getLastModel());
+        // the name of the reported model code ("Kindle Paperwhite 3"), as on the status page
+        addNullable(telemetry, "modelName", dev.inkboard.core.status.KindleModels.name(target.getLastModel()));
         addNullable(telemetry, "uptimeSeconds", target.getLastUptimeSeconds());
         addNullable(telemetry, "script", target.getLastScript());
         addNullable(telemetry, "temperature", target.getLastTemperature());

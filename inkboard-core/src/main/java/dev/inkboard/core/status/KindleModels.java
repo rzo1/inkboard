@@ -7,7 +7,7 @@ import java.util.Map;
  * itself is never sent). Codes from KOReader {@code frontend/device/kindle/device.lua} (see kindle/README.md
  * "Telemetry sources"); only the devices Inkboard targets are named, any other code is shown as is.
  */
-final class KindleModels {
+public final class KindleModels {
 
     private static final Map<String, String> NAMES = Map.ofEntries(
             Map.entry("0G1", "Kindle Paperwhite 3"), Map.entry("0G2", "Kindle Paperwhite 3"),
@@ -22,7 +22,7 @@ final class KindleModels {
     }
 
     /** The model name, or {@code null} for an unknown or missing code. */
-    static String name(String code) {
+    public static String name(String code) {
         return code == null ? null : NAMES.get(code.toUpperCase(java.util.Locale.ROOT));
     }
 }

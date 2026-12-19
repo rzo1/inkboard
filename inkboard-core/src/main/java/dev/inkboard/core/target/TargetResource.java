@@ -508,8 +508,17 @@ public class TargetResource {
     }
 
     private jakarta.json.JsonObjectBuilder json(TargetEntity target) {
-        return TargetJson.target(target, kindle.token(target).orElse(null), targets.pages(target.getId()).size(),
-                targets.status(target)).add("refreshPlan", refreshPlan(target));
+        java.time.Instant expected = targets.expectedContact(target);
+        jakarta.json.JsonObjectBuilder json = TargetJson.target(target, kindle.token(target).orElse(null),
+                targets.pages(target.getId()).size(), targets.status(target)).add("refreshPlan", refreshPlan(target));
+        // the same values as GET /api/admin/status, so the device detail of the web app needs no status call:
+        // when the next request is expected (null if never seen) and the script version this server expects
+        if (expected == null) {
+            json.addNull("expectedNext");
+        } else {
+            json.add("expectedNext", expected.toString());
+        }
+        return json.add("scriptExpected", TelemetryPolicy.INKBOARD_SCRIPT_VERSION);
     }
 
     /**

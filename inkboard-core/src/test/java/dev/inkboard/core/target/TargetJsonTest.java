@@ -37,4 +37,24 @@ class TargetJsonTest {
         assertThat(json.get("imagePath")).isEqualTo(JsonValue.NULL);
         assertThat(json.getBoolean("tokenUnreadable")).isTrue();
     }
+
+    @Test
+    void theTelemetryNamesTheReportedModelLikeTheStatusPage() {
+        TargetEntity known = target();
+        known.setLastModel("0g1");
+        TargetEntity unknown = target();
+        unknown.setLastModel("XYZ");
+
+        JsonObject named = TargetJson.target(known, "tok", 0, TargetStatus.of(null, 300, null, null, null, NOW))
+                .build().getJsonObject("telemetry");
+        JsonObject unnamed = TargetJson.target(unknown, "tok", 0, TargetStatus.of(null, 300, null, null, null, NOW))
+                .build().getJsonObject("telemetry");
+        JsonObject none = TargetJson.target(target(), "tok", 0, TargetStatus.of(null, 300, null, null, null, NOW))
+                .build().getJsonObject("telemetry");
+
+        assertThat(named.getString("model")).isEqualTo("0g1");
+        assertThat(named.getString("modelName")).isEqualTo("Kindle Paperwhite 3");
+        assertThat(unnamed.get("modelName")).isEqualTo(JsonValue.NULL);
+        assertThat(none.get("modelName")).isEqualTo(JsonValue.NULL);
+    }
 }
