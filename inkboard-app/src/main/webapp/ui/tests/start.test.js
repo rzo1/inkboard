@@ -5,7 +5,7 @@ import { ok, equal, deepEqual, skip } from './assert.js';
 import { routes, greetingKey, AREAS } from '../sections/start.js';
 import {
   hourIn, dayDiff, warningKinds, deviceView, sortDevices, slotName, todayMeals, copyConflicts, copyUndoOps,
-  dueTodos, dueKind, quickTodo, nextPickup, wasteIcon, firstSteps,
+  undoStep, sameMeal, inputMaxLength, codePointLength, LIMITS, dueTodos, dueKind, quickTodo, nextPickup, wasteIcon, firstSteps,
 } from '../sections/start/model.js';
 import { isoWeekOf, fallbackData } from '../mock/start.js';
 import { createUiMock } from '../core/mock.js';
@@ -89,9 +89,9 @@ export const tests = {
       skippedConflicts: [{ date: '2026-12-16', slotId: 'dinner' }],
     });
     deepEqual(ops, [
-      { method: 'DELETE', date: '2026-12-14', slotId: 'lunch' },
-      { method: 'PUT', date: '2026-12-15', slotId: 'dinner', body: { text: 'Alt', notes: 'n' } },
-    ], 'copied entries are deleted, overwritten ones restored, skipped ones untouched');
+      { method: 'DELETE', date: '2026-12-14', slotId: 'lunch', expect: { text: 'A', notes: null } },
+      { method: 'PUT', date: '2026-12-15', slotId: 'dinner', expect: { text: 'B', notes: null }, body: { text: 'Alt', notes: 'n' } },
+    ], 'copied entries are deleted, overwritten ones restored, skipped ones untouched; each knows what the copy wrote');
     deepEqual(copyUndoOps(null), []);
   },
   'to-dos due today: overdue first, then timed, high priority, list order; done and later ones left out'() {
@@ -215,6 +215,200 @@ export const tests = {
       equal(steps.querySelector('[aria-current=step]').getAttribute('href'), '#/devices');
       ok(!renderSteps(ctx, steps, { persons: 1, devices: 1, pages: 1, seen: 1 }));
       ok(steps.hidden);
+    })();
+  },
+  'undo of a copy only touches slots that still hold what the copy wrote'() {
+    const del = { method: 'DELETE', expect: { text: 'A', notes: null } };
+    const put = { method: 'PUT', expect: { text: 'B', notes: null }, body: { text: 'Alt', notes: null } };
+    equal(undoStep(del, { text: 'A', notes: '' }), 'apply', 'an empty note equals none');
+    equal(undoStep(del, { text: 'A (edited)', notes: null }), 'skip', 'edited after the copy: stays');
+    equal(undoStep(del, null), 'done', 'already gone');
+    equal(undoStep(put, { text: 'B', notes: null }), 'apply');
+    equal(undoStep(put, { text: 'C', notes: null }), 'skip');
+    equal(undoStep(put, null), 'skip', 'emptied after the copy: not refilled');
+    ok(!sameMeal(null, { text: 'A' }));
+  },
+  'text limits count code points like the server; maxlength leaves room for surrogate pairs'() {
+    equal(codePointLength('Pizza 🍕'), 7);
+    equal('Pizza 🍕'.length, 8);
+    equal(inputMaxLength(LIMITS.mealText), '400');
+    equal(LIMITS.mealText, 200);
+    equal(LIMITS.todoTitle, 200);
+  },
+  async 'mock: create-only PUT (If-None-Match: *) is a 409 with the meal saved meanwhile; GET entry; 404 when empty'() {
+    const mock = await createUiMock();
+    const csrf = mock.session.csrfToken;
+    const call = async (method, path, body, headers = {}) => {
+      const r = await mock.fetch(path, { method, headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
+      return { status: r.status, json: r.status === 204 ? null : await r.json() };
+    };
+    const path = '/api/admin/mealplan/entries/2027-03-01/dinner';
+    equal((await call('GET', path)).status, 404);
+    equal((await call('PUT', path, { text: 'Erste' }, { 'If-None-Match': '*' })).status, 200);
+    const second = await call('PUT', path, { text: 'Zweite' }, { 'If-None-Match': '*' });
+    equal(second.status, 409);
+    equal(second.json.current.text, 'Erste');
+    equal((await call('GET', path)).json.text, 'Erste', 'not replaced');
+    equal((await call('PUT', path, { text: 'Zweite' })).status, 200, 'a plain PUT replaces');
+    equal((await call('PUT', path, { text: 'x'.repeat(201) })).status, 400);
+    equal((await call('PUT', path, { text: '🍕'.repeat(200) })).status, 200, '200 emoji are 200 code points');
+  },
+  'DOM: meal sheet conflict: shows the meal saved meanwhile, Überschreiben replaces it, Behalten keeps it'() {
+    if (typeof document === 'undefined') skip('needs a DOM');
+    return (async () => {
+      const { openMealSheet } = await import('../sections/start/meals.js');
+      const { ApiError } = await import('../../lib/api.js');
+      for (const choice of ['overwrite', 'keep']) {
+        const calls = [];
+        let saved = 0;
+        const ctx = {
+          lang: 'de', t: (k, p) => (p ? `${k}:${JSON.stringify(p)}` : k), tn: (k, n) => `${k}:${n}`,
+          fmt: { date: () => 'Sa., 19.12.' }, handleError: (e) => { throw e; },
+          api: { request: async (method, path, opts = {}) => {
+            calls.push({ method, path, opts });
+            if (path.includes('/suggestions')) return [];
+            if (opts.headers?.['If-None-Match'] === '*') {
+              throw new ApiError({ kind: 'conflict', status: 409, code: 'conflict', current: { date: '2026-12-19', slotId: 'dinner', text: 'Pfannkuchen', notes: null } });
+            }
+            return { date: '2026-12-19', slotId: 'dinner', text: opts.body.text, notes: null };
+          } },
+        };
+        const done = openMealSheet(ctx, { date: '2026-12-19', slot: { id: 'dinner', name: 'Abendessen' }, entry: null, onSaved: () => { saved += 1; } });
+        const dialog = document.querySelector('dialog.start-meal-sheet');
+        dialog.querySelector('input[name=text]').value = 'Linsensuppe';
+        dialog.querySelector('form').requestSubmit();
+        for (let i = 0; i < 20 && dialog.querySelector('.start-meal-conflict').hidden; i++) await new Promise((r) => setTimeout(r, 10));
+        const box = dialog.querySelector('.start-meal-conflict');
+        ok(!box.hidden, 'conflict shown in the sheet');
+        ok(box.textContent.includes('Pfannkuchen'), 'names the meal saved meanwhile');
+        ok(dialog.open, 'sheet stays open');
+        ok(saved >= 1, 'the card behind the sheet is refreshed');
+        dialog.querySelector(choice === 'overwrite' ? '.start-meal-overwrite' : '.start-meal-keep').click();
+        const result = await done;
+        const puts = calls.filter((c) => c.method === 'PUT');
+        if (choice === 'overwrite') {
+          equal(puts.length, 2);
+          equal(puts[1].opts.headers, undefined, 'the overwrite is a plain PUT');
+          equal(puts[1].opts.body.text, 'Linsensuppe');
+          equal(result.text, 'Linsensuppe');
+        } else {
+          equal(puts.length, 1, 'Behalten sends nothing');
+          equal(result, 'kept');
+        }
+      }
+    })();
+  },
+  async 'undoCopy deletes and restores only unchanged slots; an already deleted slot is fine'() {
+    const { undoCopy } = await import('../sections/start/meals.js');
+    const store = new Map([
+      ['2026-12-14|lunch', { text: 'A', notes: null }],
+      ['2026-12-15|lunch', { text: 'A edited', notes: null }],
+      ['2026-12-16|dinner', { text: 'B', notes: null }],
+    ]);
+    const writes = [];
+    const ctx = { api: { request: async (method, path, opts = {}) => {
+      const m = /entries\/([^/]+)\/([^/?]+)/.exec(path);
+      const key = `${decodeURIComponent(m[1])}|${decodeURIComponent(m[2])}`;
+      if (method === 'GET') {
+        if (!store.has(key)) throw Object.assign(new Error('nf'), { kind: 'not_found' });
+        return { ...store.get(key) };
+      }
+      writes.push(`${method} ${key}`);
+      if (method === 'DELETE') store.delete(key);
+      else store.set(key, opts.body);
+      return null;
+    } } };
+    const kept = await undoCopy(ctx, copyUndoOps({
+      copied: [
+        { date: '2026-12-14', slotId: 'lunch', text: 'A' },
+        { date: '2026-12-15', slotId: 'lunch', text: 'A' },
+        { date: '2026-12-17', slotId: 'lunch', text: 'A' },
+      ],
+      overwritten: [{ date: '2026-12-16', slotId: 'dinner', incoming: { text: 'B' }, existing: { text: 'Alt', notes: null } }],
+    }));
+    equal(kept, 1, 'the edited slot stays');
+    deepEqual(writes, ['DELETE 2026-12-14|lunch', 'PUT 2026-12-16|dinner']);
+    equal(store.get('2026-12-15|lunch').text, 'A edited');
+    equal(store.get('2026-12-16|dinner').text, 'Alt');
+  },
+  async 'deleteMeal: an already empty slot (404) counts as deleted; other errors are thrown'() {
+    const sapi = await import('../sections/start/api.js');
+    const api404 = { request: async () => { throw Object.assign(new Error('nf'), { kind: 'not_found' }); } };
+    equal(await sapi.deleteMeal(api404, '2026-12-19', 'dinner'), null);
+    const api500 = { request: async () => { throw Object.assign(new Error('x'), { kind: 'server' }); } };
+    let thrown = null;
+    try {
+      await sapi.deleteMeal(api500, '2026-12-19', 'dinner');
+    } catch (e) {
+      thrown = e;
+    }
+    equal(thrown?.kind, 'server');
+    let sent = null;
+    await sapi.saveMeal({ request: async (m, p, o) => { sent = o; } }, '2026-12-19', 'dinner', 'X', '', { createOnly: true });
+    equal(sent.headers['If-None-Match'], '*');
+    await sapi.saveMeal({ request: async (m, p, o) => { sent = o; } }, '2026-12-19', 'dinner', 'X', '');
+    equal(sent.headers, undefined);
+  },
+  'DOM: a late refresh of a render replaced by rerender() redraws the live page; a left page stays untouched'() {
+    if (typeof document === 'undefined') skip('needs a DOM');
+    return (async () => {
+      const { loadCard } = await import('../sections/start/card.js');
+      const ac = new AbortController();
+      ac.abort();
+      let rerenders = 0;
+      let loads = 0;
+      const live = { signal: new AbortController().signal, rerender: async () => { rerenders += 1; } };
+      const stale = { signal: ac.signal, current: () => live };
+      const body = document.createElement('div');
+      equal(await loadCard(stale, body, async () => { loads += 1; }, () => {}), false);
+      equal(rerenders, 1, 'the page on screen is drawn again');
+      equal(loads, 0, 'the stale card does not load');
+      const left = { signal: ac.signal, current: () => null };
+      await loadCard(left, body, async () => { loads += 1; }, () => {});
+      equal(rerenders, 1, 'a left page does nothing');
+    })();
+  },
+  'DOM: to-do checked off elsewhere meanwhile (409, current done) is no error; "+n weitere" links to the due view'() {
+    if (typeof document === 'undefined') skip('needs a DOM');
+    return (async () => {
+      const { mountTodos, dueHref } = await import('../sections/start/todos.js');
+      const { ApiError } = await import('../../lib/api.js');
+      const items = Array.from({ length: 7 }, (_, i) => ({ id: `t${i}`, title: `Aufgabe ${i}`, personId: null, due: { date: TODAY, time: null }, priority: 'normal', done: false, version: 1 }));
+      const errors = [];
+      const ctx = {
+        lang: 'de', t: (k, p) => (p ? `${k}:${JSON.stringify(p)}` : k), tn: (k, n) => `${k}:${n}`,
+        href: (id, ...sub) => `#/${[id, ...sub].join('/')}`, signal: new AbortController().signal,
+        fmt: { today: () => TODAY, date: () => 'Sa., 19.12.' }, handleError: (e) => errors.push(e),
+        api: { request: async (method, path) => {
+          if (method === 'GET') return items.map((x) => ({ ...x }));
+          if (method === 'PUT' && path.includes('/t0/done')) {
+            items[0].done = true;
+            throw new ApiError({ kind: 'conflict', status: 409, code: 'conflict', current: { ...items[0], version: 2 } });
+          }
+          return null;
+        } },
+      };
+      equal(dueHref(ctx), '#/todos?show=due');
+      const area = document.createElement('div');
+      document.body.append(area);
+      try {
+        await mountTodos(ctx, area, []);
+        equal(area.querySelector('.start-todo-more').getAttribute('href'), '#/todos?show=due');
+        const check = area.querySelector('[data-todo=t0] input[type=checkbox]');
+        check.checked = true;
+        check.dispatchEvent(new Event('change'));
+        for (let i = 0; i < 20 && area.querySelector('[data-todo=t0]'); i++) await new Promise((r) => setTimeout(r, 10));
+        equal(errors.length, 0, 'no error');
+        ok(!area.querySelector('[data-todo=t0]'), 'the row is gone: it is done');
+        const toasts = [...document.querySelectorAll('.ui-toast')].map((t) => t.textContent);
+        ok(toasts.some((t) => t.includes('start.todos.alreadyDone')), `info toast: ${toasts}`);
+        ok(!document.querySelector('.ui-toast.is-error'), 'no error toast');
+        const quick = area.querySelector('#start-todo-quick');
+        equal(quick.getAttribute('maxlength'), '400');
+      } finally {
+        area.remove();
+        document.querySelectorAll('.ui-toast').forEach((t) => t.remove());
+      }
     })();
   },
 };

@@ -81,7 +81,7 @@ export function fallbackData(o = {}) {
   return { meals, todos, waste, suggestions, nextId: 100 };
 }
 
-/** The fallback routes: [{method, pattern, handler({params, query, body})}] over `data`. */
+/** The fallback routes: [{method, pattern, handler({params, query, body, headers})}] over `data` (headers lower-cased). */
 export function fallbackRoutes(mock, data) {
   const today = () => isoDay(mock.now(), mock.timeZone);
   const err = (status, code, extra) => mock.error(status, code, extra);
@@ -122,10 +122,20 @@ export function fallbackRoutes(mock, data) {
       const { week, monday } = isoWeekOf(today());
       return weekJson(week, monday);
     } },
-    { method: 'PUT', pattern: 'api/admin/mealplan/entries/:date/:slotId', handler: ({ params, body }) => {
+    { method: 'GET', pattern: 'api/admin/mealplan/entries/:date/:slotId', handler: ({ params }) => {
+      const e = data.meals.get(`${params.date}|${params.slotId}`);
+      return e ? { ...e } : err(404, 'not_found');
+    } },
+    { method: 'PUT', pattern: 'api/admin/mealplan/entries/:date/:slotId', handler: ({ params, body, headers }) => {
       const text = String(body?.text ?? '').trim();
       if (!text) return err(400, 'validation_failed', { fields: { text: 'required' } });
+      if ([...text].length > 200) return err(400, 'validation_failed', { fields: { text: 'tooLong' } });
       if (!SLOTS.some((s) => s.id === params.slotId)) return err(400, 'validation_failed', { fields: { slotId: 'unknown' } });
+      // like the server: If-None-Match: * is create-only, a meal saved meanwhile is a 409 with current = that meal
+      const existing = data.meals.get(`${params.date}|${params.slotId}`);
+      if (String(headers?.['if-none-match'] ?? '').trim() === '*' && existing) {
+        return mock.json(409, { code: 'conflict', message: 'conflict', current: { ...existing } });
+      }
       const entry = { date: params.date, slotId: params.slotId, text, notes: body?.notes ? String(body.notes) : null };
       data.meals.set(`${params.date}|${params.slotId}`, entry);
       if (!data.suggestions.includes(text)) data.suggestions.unshift(text);
@@ -175,7 +185,7 @@ export function fallbackRoutes(mock, data) {
     } },
     { method: 'POST', pattern: 'api/admin/todos', handler: ({ body }) => {
       const title = String(body?.title ?? '').trim();
-      if (!title || title.length > 200) return err(400, 'validation_failed', { fields: { title: title ? 'tooLong' : 'required' } });
+      if (!title || [...title].length > 200) return err(400, 'validation_failed', { fields: { title: title ? 'tooLong' : 'required' } });
       data.nextId += 1;
       const created = { id: `sd${data.nextId}`, personId: body.personId ?? null, title, notes: body.notes ?? null, due: body.due ?? null,
         priority: body.priority ?? 'normal', done: false, doneAt: null, createdAt: mock.now().toISOString(), version: 1 };
@@ -234,7 +244,8 @@ export default function install(mock) {
           body = undefined;
         }
       }
-      const out = await r.handler({ params, query: Object.fromEntries(url.searchParams.entries()), body });
+      const headers = Object.fromEntries(Object.entries(init.headers || {}).map(([k, v]) => [k.toLowerCase(), v]));
+      const out = await r.handler({ params, query: Object.fromEntries(url.searchParams.entries()), body, headers });
       if (out instanceof Response) return out;
       if (out === null || out === undefined) return new Response(null, { status: 204 });
       return mock.json(200, out);

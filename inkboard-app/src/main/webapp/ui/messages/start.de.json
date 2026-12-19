@@ -75,5 +75,14 @@
   "start.steps.page": "Erste Seite gestalten",
   "start.steps.pageSub": "Uhr, Wetter, Termine und mehr im Layout-Editor anordnen.",
   "start.steps.kindle": "Kindle einrichten",
-  "start.steps.kindleSub": "Das Abruf-Skript auf dem Kindle installieren; dann holt er sein Bild selbst ab."
+  "start.steps.kindleSub": "Das Abruf-Skript auf dem Kindle installieren; dann holt er sein Bild selbst ab.",
+  "start.meals.conflict.text": "Inzwischen wurde hier „{text}“ eingetragen.",
+  "start.meals.conflict.overwrite": "Überschreiben",
+  "start.meals.conflict.keep": "Behalten",
+  "start.meals.undoKept": "Nicht wiederhergestellt: {slot} ist inzwischen „{text}“.",
+  "start.copy.undonePartly.one": "Übernahme rückgängig gemacht. {n} inzwischen geänderter Eintrag bleibt.",
+  "start.copy.undonePartly.other": "Übernahme rückgängig gemacht. {n} inzwischen geänderte Einträge bleiben.",
+  "start.todos.alreadyDone": "Schon erledigt (auf einem anderen Gerät): {title}",
+  "start.todos.gone": "Die Aufgabe wurde inzwischen gelöscht.",
+  "start.todos.moreLabel": "Alle fälligen Aufgaben"
 }

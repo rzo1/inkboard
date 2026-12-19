@@ -1,10 +1,13 @@
 // Start page: "Heute essen" (today's slots; a tap opens the meal sheet: text with suggestions from past meals,
 // optional note, "Eintrag löschen") and "Vorwoche übernehmen" (copy last week, conflicts: overwrite or fill only the
 // empty slots; undo in the toast).
+// Concurrency: a slot shown empty is saved create-only (If-None-Match: *); a meal another phone saved meanwhile comes
+// back as 409 and the sheet offers "Überschreiben" or "Behalten". Undo never overwrites or deletes a change made
+// after the action it undoes.
 
-import { h, icon, field, chip, openSheet, actionSheet, toast } from '../../components/index.js';
+import { h, icon, field, chip, openSheet, actionSheet, toast, setFieldError } from '../../components/index.js';
 import { cardFrame, loadCard } from './card.js';
-import { todayMeals, slotName, copyConflicts, copyUndoOps } from './model.js';
+import { todayMeals, slotName, copyConflicts, copyUndoOps, undoStep, inputMaxLength, codePointLength, LIMITS } from './model.js';
 import * as api from './api.js';
 
 /**
@@ -42,23 +45,46 @@ function drawMeals(ctx, body, week, refresh) {
   })));
 }
 
+/** A 409 of a create-only save: the meal another request saved meanwhile (null if none). */
+function savedMeanwhile(err) {
+  return err?.kind === 'conflict' && err.current && typeof err.current.text === 'string' ? err.current : null;
+}
+
 /**
- * The meal sheet: one day and slot. Saves with PUT, deletes (only a filled slot) with undo.
+ * The meal sheet: one day and slot. A slot shown empty is saved create-only; a filled one with a plain PUT. Deletes
+ * (only a filled slot) with undo.
  * @param {{date: string, slot: object, entry: object|null, onSaved: Function}} o
  */
 export function openMealSheet(ctx, o) {
   const name = slotName(o.slot, ctx.lang);
+  // what this sheet knows is in the slot: null = shown empty (create-only); after a 409 the meal saved meanwhile
+  // (after the conflict was shown, Speichern and Überschreiben both replace it: the user has seen it)
+  let known = o.entry ?? null;
+  let ctl = null;
   const text = field({
     name: 'text', label: ctx.t('start.meals.field'), required: true, value: o.entry?.text ?? '',
-    attrs: { maxlength: '200', autocomplete: 'off', enterkeyhint: 'done', autofocus: true },
+    attrs: { maxlength: inputMaxLength(LIMITS.mealText), autocomplete: 'off', enterkeyhint: 'done', autofocus: true },
   });
-  const notes = field({ name: 'notes', label: ctx.t('start.meals.notes'), as: 'textarea', value: o.entry?.notes ?? '', attrs: { maxlength: '2000', rows: '2' } });
+  const notes = field({ name: 'notes', label: ctx.t('start.meals.notes'), as: 'textarea', value: o.entry?.notes ?? '',
+    attrs: { maxlength: inputMaxLength(LIMITS.mealNotes), rows: '2' } });
   const notesBox = h('details', { class: 'start-meal-notes', open: o.entry?.notes ? true : undefined },
     h('summary', {}, icon('chevron-right'), h('span', { text: ctx.t('start.meals.notesToggle') })), notes);
   const chipsId = 'start-meal-suggest-label';
   const chips = h('div', { class: 'ui-chips start-meal-suggest', role: 'group', 'aria-labelledby': chipsId });
   const suggest = h('div', { class: 'start-meal-suggest-box', hidden: true },
     h('p', { class: 'ui-label', id: chipsId, text: ctx.t('start.meals.suggestions') }), chips);
+  // "Inzwischen eingetragen: …" with Überschreiben / Behalten (the old UI's create-only conflict, js/mealplan.js)
+  const conflictText = h('p', { class: 'start-meal-conflict-text' });
+  const conflict = h('div', { class: 'start-meal-conflict', role: 'alert', hidden: true },
+    icon('exclamation-triangle-fill'), h('div', { class: 'start-meal-conflict-main' }, conflictText,
+      h('div', { class: 'start-meal-conflict-actions' },
+        h('button', { type: 'button', class: 'ui-btn is-secondary start-meal-overwrite', text: ctx.t('start.meals.conflict.overwrite'),
+          on: { click: (e) => e.currentTarget.closest('form')?.requestSubmit() } }),
+        h('button', { type: 'button', class: 'ui-btn is-plain start-meal-keep', text: ctx.t('start.meals.conflict.keep'),
+          on: { click: () => {
+            o.onSaved?.();
+            ctl?.close('kept');
+          } } }))));
   const input = text.control;
   let controller = null;
   let timer = null;
@@ -89,7 +115,7 @@ export function openMealSheet(ctx, o) {
     label: ctx.t('start.meals.delete'), kind: 'danger-plain', icon: 'trash3',
     run: async () => {
       try {
-        await api.deleteMeal(ctx.api, o.date, o.slot.id);
+        await api.deleteMeal(ctx.api, o.date, o.slot.id); // already empty (404) counts as deleted
       } catch (err) {
         ctx.handleError(err);
         return false;
@@ -97,11 +123,14 @@ export function openMealSheet(ctx, o) {
       const old = o.entry;
       toast(ctx.t('start.meals.deleted', { slot: name }), { undo: true, onUndo: async () => {
         try {
-          await api.saveMeal(ctx.api, o.date, o.slot.id, old.text, old.notes);
-          await o.onSaved?.();
+          // create-only: a meal someone entered after the delete stays
+          await api.saveMeal(ctx.api, o.date, o.slot.id, old.text, old.notes, { createOnly: true });
         } catch (err) {
-          ctx.handleError(err);
+          const other = savedMeanwhile(err);
+          if (other) toast(ctx.t('start.meals.undoKept', { slot: name, text: other.text }), { kind: 'info' });
+          else ctx.handleError(err);
         }
+        await o.onSaved?.();
       } });
       o.onSaved?.();
       return 'deleted';
@@ -110,10 +139,38 @@ export function openMealSheet(ctx, o) {
   return openSheet({
     title: ctx.t('start.meals.sheetTitle', { day, slot: name }),
     class: 'start-meal-sheet',
-    content: [text, suggest, notesBox],
+    content: [conflict, text, suggest, notesBox],
     extraActions: extra,
-    onSubmit: async (form) => {
-      const saved = await api.saveMeal(ctx.api, o.date, o.slot.id, form.elements.text.value.trim(), form.elements.notes.value.trim());
+    onSubmit: async (form, c) => {
+      ctl = c;
+      const value = form.elements.text.value.trim();
+      const note = form.elements.notes.value.trim();
+      if (codePointLength(value) > LIMITS.mealText) {
+        setFieldError(input, ctx.t('common.validation.tooLong', { max: LIMITS.mealText }));
+        input.focus();
+        return false;
+      }
+      if (codePointLength(note) > LIMITS.mealNotes) {
+        notesBox.open = true;
+        setFieldError(notes.control, ctx.t('common.validation.tooLong', { max: LIMITS.mealNotes }));
+        notes.control.focus();
+        return false;
+      }
+      const createOnly = !known;
+      let saved;
+      try {
+        saved = await api.saveMeal(ctx.api, o.date, o.slot.id, value, note, { createOnly });
+      } catch (err) {
+        const other = createOnly ? savedMeanwhile(err) : null;
+        if (!other) throw err;
+        known = other;
+        conflictText.textContent = ctx.t('start.meals.conflict.text', { text: other.text });
+        conflict.hidden = false;
+        conflict.querySelector('.start-meal-overwrite')?.focus();
+        o.onSaved?.(); // the card behind the sheet shows the meal saved meanwhile
+        return false;
+      }
+      conflict.hidden = true;
       toast(ctx.t('start.meals.saved', { slot: name }), { kind: 'success' });
       o.onSaved?.();
       return saved;
@@ -170,11 +227,8 @@ export async function copyLastWeek(ctx, onDone) {
   const ops = copyUndoOps(result);
   toast(ctx.tn('start.copy.done', written, { n: written }), { kind: 'success', undo: true, onUndo: async () => {
     try {
-      for (const op of ops) {
-        if (op.method === 'DELETE') await api.deleteMeal(ctx.api, op.date, op.slotId);
-        else await api.saveMeal(ctx.api, op.date, op.slotId, op.body.text, op.body.notes);
-      }
-      toast(ctx.t('start.copy.undone'), { kind: 'info' });
+      const kept = await undoCopy(ctx, ops);
+      toast(kept ? ctx.tn('start.copy.undonePartly', kept, { n: kept }) : ctx.t('start.copy.undone'), { kind: 'info' });
     } catch (err) {
       ctx.handleError(err);
     }
@@ -182,4 +236,22 @@ export async function copyLastWeek(ctx, onDone) {
   } });
   await onDone?.();
   return result;
+}
+
+/**
+ * Undoes a copy slot by slot, but only where the slot still holds what the copy wrote (undoStep): a meal edited on
+ * another phone after the copy stays. The check and the write are two requests (the server has no conditional
+ * DELETE/PUT on an entry's content); the window is the round trip of one request.
+ * @returns {Promise<number>} the slots left alone because they changed after the copy
+ */
+export async function undoCopy(ctx, ops) {
+  let kept = 0;
+  for (const op of ops) {
+    const step = undoStep(op, await api.mealEntry(ctx.api, op.date, op.slotId));
+    if (step === 'skip') kept += 1;
+    if (step !== 'apply') continue;
+    if (op.method === 'DELETE') await api.deleteMeal(ctx.api, op.date, op.slotId);
+    else await api.saveMeal(ctx.api, op.date, op.slotId, op.body.text, op.body.notes);
+  }
+  return kept;
 }

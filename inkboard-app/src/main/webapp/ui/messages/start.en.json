@@ -75,5 +75,14 @@
   "start.steps.page": "Design the first page",
   "start.steps.pageSub": "Arrange clock, weather, events and more in the layout editor.",
   "start.steps.kindle": "Set up the Kindle",
-  "start.steps.kindleSub": "Install the fetch script on the Kindle; then it fetches its image by itself."
+  "start.steps.kindleSub": "Install the fetch script on the Kindle; then it fetches its image by itself.",
+  "start.meals.conflict.text": "Meanwhile “{text}” was entered here.",
+  "start.meals.conflict.overwrite": "Overwrite",
+  "start.meals.conflict.keep": "Keep",
+  "start.meals.undoKept": "Not restored: {slot} is now “{text}”.",
+  "start.copy.undonePartly.one": "Copy undone. {n} entry changed meanwhile stays.",
+  "start.copy.undonePartly.other": "Copy undone. {n} entries changed meanwhile stay.",
+  "start.todos.alreadyDone": "Already done (on another device): {title}",
+  "start.todos.gone": "The to-do was deleted meanwhile.",
+  "start.todos.moreLabel": "All due to-dos"
 }

@@ -13,4 +13,5 @@ export const coreSuites = [
   'sheet.test.js',
   'page.test.js',
   'chrome.test.js',
+  'adversary-start.test.js',
 ];

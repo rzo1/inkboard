@@ -3,11 +3,14 @@
 
 import { h, icon, field, filterChips, personMarker, toast, setFieldError } from '../../components/index.js';
 import { cardFrame, loadCard } from './card.js';
-import { dueTodos, dueKind, quickTodo } from './model.js';
+import { dueTodos, dueKind, quickTodo, inputMaxLength, codePointLength, LIMITS } from './model.js';
 import * as api from './api.js';
 
 /** At most this many to-dos on the start page; the rest is behind "Alle". */
 export const MAX_TODOS = 5;
+
+/** The to-dos page filtered to the due and overdue ones ("+n weitere fällige Aufgaben"). */
+export const dueHref = (ctx) => `${ctx.href('todos')}?show=due`;
 
 /**
  * Mounts the card into `area`.
@@ -50,7 +53,8 @@ function drawTodos(ctx, box, items, byId, refresh) {
   const rest = due.length - shown.length;
   box.replaceChildren(list);
   if (rest > 0) {
-    box.append(h('a', { class: 'start-todo-more', href: ctx.href('todos') }, h('span', { text: ctx.tn('start.todos.more', rest, { n: rest }) }), icon('chevron-right')));
+    box.append(h('a', { class: 'start-todo-more', href: dueHref(ctx), title: ctx.t('start.todos.moreLabel') },
+      h('span', { text: ctx.tn('start.todos.more', rest, { n: rest }) }), icon('chevron-right')));
   }
 }
 
@@ -86,10 +90,17 @@ async function checkOff(ctx, item, input, refresh) {
   try {
     updated = await api.setTodoDone(ctx.api, item, true);
   } catch (err) {
+    // another phone checked it off already: what the user wanted has happened (no error, no undo of their check)
+    if (err?.kind === 'conflict' && err.current?.done === true) {
+      rowEl?.closest('li')?.remove();
+      toast(ctx.t('start.todos.alreadyDone', { title: item.title }), { kind: 'info' });
+      refresh();
+      return;
+    }
     input.disabled = false;
     input.checked = false;
     rowEl?.classList.remove('is-done');
-    if (err?.kind === 'conflict') toast(ctx.t('start.todos.conflict'), { kind: 'error' });
+    if (err?.kind === 'conflict') toast(ctx.t(err.current ? 'start.todos.conflict' : 'start.todos.gone'), { kind: 'info' });
     else ctx.handleError(err);
     refresh();
     return;
@@ -104,7 +115,10 @@ async function checkOff(ctx, item, input, refresh) {
     try {
       await api.setTodoDone(ctx.api, updated ?? item, false);
     } catch (err) {
-      ctx.handleError(err);
+      // reopened elsewhere already: nothing to undo; any other change there wins (the list shows it)
+      if (err?.kind === 'conflict') {
+        if (err.current?.done !== false) toast(ctx.t(err.current ? 'start.todos.conflict' : 'start.todos.gone'), { kind: 'info' });
+      } else ctx.handleError(err);
     }
     refresh();
   } });
@@ -115,7 +129,7 @@ function quickAdd(ctx, persons, refresh) {
   const active = persons.filter((p) => p.active !== false);
   const title = field({
     name: 'title', id: 'start-todo-quick', label: ctx.t('start.todos.quickLabel'),
-    attrs: { maxlength: '200', autocomplete: 'off', enterkeyhint: 'done', placeholder: ctx.t('start.todos.quickPlaceholder') },
+    attrs: { maxlength: inputMaxLength(LIMITS.todoTitle), autocomplete: 'off', enterkeyhint: 'done', placeholder: ctx.t('start.todos.quickPlaceholder') },
   });
   const owner = active.length ? filterChips({
     label: ctx.t('start.todos.for'), scroll: true, value: '',
@@ -135,6 +149,11 @@ function quickAdd(ctx, persons, refresh) {
     const text = input.value.trim();
     if (!text) {
       setFieldError(input, ctx.t('common.validation.required'));
+      input.focus();
+      return;
+    }
+    if (codePointLength(text) > LIMITS.todoTitle) {
+      setFieldError(input, ctx.t('common.validation.tooLong', { max: LIMITS.todoTitle }));
       input.focus();
       return;
     }

@@ -97,6 +97,15 @@
 .start-meal-sheet .start-meal-suggest-box .ui-label { margin-bottom: 6px; }
 .start-meal-sheet .start-meal-suggest .ui-chip { min-height: var(--ui-tap); white-space: normal; text-align: left; }
 .start-meal-sheet .start-meal-notes { margin-top: 4px; }
+.start-meal-sheet .start-meal-conflict[hidden] { display: none; }
+.start-meal-sheet .start-meal-conflict {
+  display: flex; gap: 10px; align-items: flex-start; margin: 0 0 12px; padding: 12px;
+  border: 1px solid var(--ui-warn-line); border-radius: var(--ui-radius-sm); background: var(--ui-warn-soft); color: var(--ui-ink);
+}
+.start-meal-sheet .start-meal-conflict > .ui-icon { flex: none; margin-top: 3px; color: var(--ui-warn); }
+.start-meal-sheet .start-meal-conflict-main { flex: 1; min-width: 0; }
+.start-meal-sheet .start-meal-conflict-text { margin: 0 0 8px; overflow-wrap: anywhere; }
+.start-meal-sheet .start-meal-conflict-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .start-meal-sheet .start-meal-notes > summary {
   display: inline-flex; align-items: center; gap: 6px; min-height: var(--ui-tap); cursor: pointer; color: var(--ui-accent); font-weight: 600;
   list-style: none;

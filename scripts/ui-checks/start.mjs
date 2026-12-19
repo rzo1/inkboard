@@ -129,15 +129,31 @@ export default {
     await page.send('Page.navigate', { url: c.url('#/start') });
     await page.waitFor(ready);
 
-    // meal: fill the empty dinner slot through the sheet
+    // meal: fill the empty dinner slot through the sheet. Meanwhile "another phone" saves the same slot: the
+    // create-only save (If-None-Match: *) is refused, the sheet names that meal, "Überschreiben" replaces it
     await page.evaluate(clickSel('.start-meal.is-empty'));
     await page.waitFor(sheetOpen);
-    await page.evaluate(js(`() => {
+    await page.evaluate(js(`async () => {
+      const api = window.__inkboardUi.app.api;
+      const slot = document.querySelector('.start-meal.is-empty').dataset.slot;
+      const week = await api.request('GET', '/api/admin/mealplan/weeks/current');
+      await api.request('PUT', '/api/admin/mealplan/entries/' + week.today + '/' + slot, { body: { text: 'Pfannkuchen', notes: null } });
       const i = document.querySelector('dialog.ui-sheet[open] input[name=text]');
       i.value = 'Gemüselasagne';
       i.dispatchEvent(new Event('input', { bubbles: true }));
       i.form.requestSubmit();
+      return true;
     }`));
+    await page.waitFor("!!document.querySelector('dialog.ui-sheet[open] .start-meal-conflict:not([hidden])')");
+    const conflict = await page.evaluate(js(`() => ({
+      text: document.querySelector('.start-meal-conflict').textContent,
+      focus: document.activeElement?.className ?? '',
+      card: [...document.querySelectorAll('.start-meal .ui-row-title')].map((e) => e.textContent),
+    })`));
+    if (!/Pfannkuchen/.test(conflict.text)) c.fail(`create-only conflict does not name the meal saved meanwhile: ${conflict.text}`);
+    if (!/start-meal-overwrite/.test(conflict.focus)) c.fail(`focus after the conflict: ${conflict.focus}`);
+    await page.waitFor("[...document.querySelectorAll('.start-meal .ui-row-title')].some((e) => e.textContent === 'Pfannkuchen')");
+    await page.evaluate(clickSel('dialog.ui-sheet[open] .start-meal-overwrite'));
     await page.waitFor("!document.querySelector('dialog.ui-sheet[open]') && [...document.querySelectorAll('.start-meal .ui-row-title')].some((e) => e.textContent === 'Gemüselasagne')");
 
     // to-do: check off the first one, it leaves the list; undo brings it back

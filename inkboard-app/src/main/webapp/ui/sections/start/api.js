@@ -14,10 +14,33 @@ export const pages = (api, targetId, signal) => api.request('GET', `/api/admin/t
 export const mealWeek = (api, zone, signal) => api.request('GET', '/api/admin/mealplan/weeks/current',
   { query: zone && ZONE.test(zone) ? { zone } : undefined, signal });
 
-export const saveMeal = (api, date, slotId, text, notes) =>
-  api.request('PUT', `/api/admin/mealplan/entries/${enc(date)}/${enc(slotId)}`, { body: { text, notes: notes || null } });
+/**
+ * Saves a meal. `createOnly`: the slot was shown empty, so the PUT carries If-None-Match: * and never replaces a meal
+ * another phone saved meanwhile (409 conflict, `current` = that meal).
+ */
+export const saveMeal = (api, date, slotId, text, notes, { createOnly = false } = {}) =>
+  api.request('PUT', `/api/admin/mealplan/entries/${enc(date)}/${enc(slotId)}`,
+    { body: { text, notes: notes || null }, headers: createOnly ? { 'If-None-Match': '*' } : undefined });
 
-export const deleteMeal = (api, date, slotId) => api.request('DELETE', `/api/admin/mealplan/entries/${enc(date)}/${enc(slotId)}`);
+/** One meal entry; null when the slot is empty (404). */
+export const mealEntry = async (api, date, slotId) => {
+  try {
+    return await api.request('GET', `/api/admin/mealplan/entries/${enc(date)}/${enc(slotId)}`);
+  } catch (err) {
+    if (err?.kind === 'not_found') return null;
+    throw err;
+  }
+};
+
+/** Deletes a meal; a slot that is already empty (404) counts as deleted. */
+export const deleteMeal = async (api, date, slotId) => {
+  try {
+    await api.request('DELETE', `/api/admin/mealplan/entries/${enc(date)}/${enc(slotId)}`);
+  } catch (err) {
+    if (err?.kind !== 'not_found') throw err;
+  }
+  return null;
+};
 
 export const mealSuggestions = (api, q, signal) => api.request('GET', '/api/admin/mealplan/suggestions', { query: { q, limit: '6' }, signal });
 

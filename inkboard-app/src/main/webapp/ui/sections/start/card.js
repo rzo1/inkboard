@@ -30,6 +30,13 @@ export function cardFrame(o) {
  * @returns {Promise<boolean>} true when drawn
  */
 export async function loadCard(ctx, body, load, draw, o = {}) {
+  if (ctx.signal.aborted) {
+    // a late refresh (undo in a toast, a sheet that stayed open) of a render that ctx.rerender() replaced (a new
+    // day): this card is gone, so the page on screen is drawn again; a page the user has left stays untouched
+    const live = ctx.current?.();
+    if (live && live !== ctx) await live.rerender();
+    return false;
+  }
   if (!o.quiet || !body.childElementCount) body.replaceChildren(skeleton({ rows: o.rows ?? 2 }));
   body.setAttribute('aria-busy', 'true');
   try {

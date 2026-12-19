@@ -90,17 +90,52 @@ export function copyConflicts(err) {
 
 /**
  * What undoes a copy of a week (the answer of POST …/weeks/{week}/copy): the copied entries are deleted, the
- * overwritten ones get their previous text back.
- * @returns {Array<{method: 'DELETE'|'PUT', date: string, slotId: string, body?: {text: string, notes: string|null}}>}
+ * overwritten ones get their previous text back. Each op carries `expect`, the meal the copy wrote: the undo only
+ * touches a slot that still holds exactly that (see undoStep), so an edit made after the copy is never lost.
+ * @returns {Array<{method: 'DELETE'|'PUT', date: string, slotId: string, expect: {text: string, notes: string|null},
+ *   body?: {text: string, notes: string|null}}>}
  */
 export function copyUndoOps(result) {
-  const ops = (result?.copied ?? []).map((e) => ({ method: 'DELETE', date: e.date, slotId: e.slotId }));
+  const ops = (result?.copied ?? []).map((e) => ({ method: 'DELETE', date: e.date, slotId: e.slotId,
+    expect: { text: e.text, notes: e.notes ?? null } }));
   for (const c of result?.overwritten ?? []) {
     const old = c.existing ?? {};
-    ops.push({ method: 'PUT', date: c.date ?? old.date, slotId: c.slotId ?? old.slotId, body: { text: old.text, notes: old.notes ?? null } });
+    const inc = c.incoming ?? {};
+    ops.push({ method: 'PUT', date: c.date ?? old.date, slotId: c.slotId ?? old.slotId,
+      expect: { text: inc.text, notes: inc.notes ?? null }, body: { text: old.text, notes: old.notes ?? null } });
   }
   return ops;
 }
+
+/** Same meal (text and note; an empty note equals none). */
+export function sameMeal(a, b) {
+  if (!a || !b) return false;
+  return String(a.text ?? '') === String(b.text ?? '') && String(a.notes ?? '') === String(b.notes ?? '');
+}
+
+/**
+ * What one undo op does with the slot as it is now (`current`: the entry, null if empty):
+ * 'apply' when it still holds what the copy wrote; 'done' when there is nothing left to undo (a copied entry that is
+ * gone already); 'skip' when someone changed it after the copy (or emptied an overwritten slot): that change stays.
+ * @returns {'apply'|'done'|'skip'}
+ */
+export function undoStep(op, current) {
+  if (!current) return op.method === 'DELETE' ? 'done' : 'skip';
+  return sameMeal(current, op.expect) ? 'apply' : 'skip';
+}
+
+/** maxlength (UTF-16 code units) for a field the server limits to `max` code points: room for surrogate pairs. */
+export function inputMaxLength(max) {
+  return String(max * 2);
+}
+
+/** Length in code points, as the server counts its text limits. */
+export function codePointLength(text) {
+  return [...String(text ?? '')].length;
+}
+
+/** Server text limits (code points): meal text and note (MealEntry), to-do title (TodoContent). */
+export const LIMITS = Object.freeze({ mealText: 200, mealNotes: 2000, todoTitle: 200 });
 
 // ------------------------------------------------------------------ to-dos
 
