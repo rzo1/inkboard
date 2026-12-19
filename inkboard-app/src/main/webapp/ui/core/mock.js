@@ -20,6 +20,11 @@ import { matchPattern } from './router.js';
 export const DEMO_NOW = '2026-12-19T07:42:00+01:00';
 export const DEMO_TIME_ZONE = 'Europe/Berlin';
 
+/** Identity of a route for the duplicate check: param names do not matter (':id' and ':targetId' are the same). */
+export function routeKey(method, segments) {
+  return `${method} /${segments.map((x) => (x.startsWith(':') ? ':' : x)).join('/')}`;
+}
+
 function json(status, body, headers = {}) {
   return new Response(body === null || body === undefined ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } });
 }
@@ -46,6 +51,8 @@ export async function createUiMock(o = {}) {
   const failStatus = Number(params.get('fail') || 0);
   const routes = [];
   let logins = 0;
+  /** The section whose ui/mock/<id>.js is being installed (owner of the routes it registers). */
+  let owner;
 
   const mock = {
     /** Shared state of all extensions (a section stores its data under its id). */
@@ -73,9 +80,25 @@ export async function createUiMock(o = {}) {
      * Registers an endpoint. `path` is matched segment-wise (':name' captures). The handler gets
      * {method, path, params, query, body, headers} and returns a Response, a plain value (200 JSON) or null (204).
      * Auth, CSRF and the forced password change are checked like on the server before the handler runs.
+     * Every method + path belongs to exactly one section: registering one that another section (or the same one)
+     * already registered throws, so one section's mock can never silently shadow another's. A section that needs
+     * another section's data reads it from `mock.state.<id>` instead of mocking that section's endpoints.
      */
     route(method, path, handler) {
-      routes.push({ method: method.toUpperCase(), segments: path.split('/').filter(Boolean), pattern: path.split('/').filter(Boolean).join('/'), handler });
+      const m = method.toUpperCase();
+      const segments = path.split('/').filter(Boolean);
+      const key = routeKey(m, segments);
+      const clash = routes.find((r) => r.key === key);
+      if (clash) throw new Error(`mock route ${m} ${path} of '${owner ?? 'core'}' is already registered by '${clash.owner ?? 'core'}' (${clash.method} /${clash.pattern})`);
+      routes.push({ method: m, segments, pattern: segments.join('/'), key, owner, handler });
+    },
+    /** The registered routes ({method, pattern, owner}), read-only copies. */
+    get routes() {
+      return routes.map(({ method: m, pattern, owner: o }) => ({ method: m, pattern, owner: o }));
+    },
+    /** Owner of a registered route ('wifi', …), or undefined (for tests and the duplicate check). */
+    ownerOf(method, path) {
+      return routes.find((r) => r.key === routeKey(method.toUpperCase(), path.split('/').filter(Boolean)))?.owner;
     },
     /** Requests seen so far (method, path, query, body). */
     log: backend.log,
@@ -150,7 +173,12 @@ export async function createUiMock(o = {}) {
   if (o.loadExtensions !== false) {
     for (const s of SECTIONS) {
       const mod = await import(new URL(`../mock/${s.id}.js`, import.meta.url).href);
-      if (typeof mod.default === 'function') await mod.default(mock);
+      owner = s.id;
+      try {
+        if (typeof mod.default === 'function') await mod.default(mock);
+      } finally {
+        owner = undefined;
+      }
     }
   }
   return mock;

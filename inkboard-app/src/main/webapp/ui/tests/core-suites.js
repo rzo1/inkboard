@@ -9,4 +9,6 @@ export const coreSuites = [
   'savebar.test.js',
   'contract.test.js',
   'components-dom.test.js',
+  'mock.test.js',
+  'sheet.test.js',
 ];

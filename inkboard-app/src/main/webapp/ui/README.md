@@ -81,6 +81,18 @@ Rules:
 5. Mock data is synthetic (no real names, addresses, credentials or photos). Screenshots are taken in mock mode.
 6. Dates and times are shown with `ctx.fmt` (Intl, in the UI language), never as ISO strings. ISO values are for
    API parameters only.
+7. A mock endpoint (method + path) belongs to one section. `mock.route()` throws when a method + path is
+   registered twice (param names do not count: `:id` and `:targetId` are the same path). A section that shows
+   another section's data (the start page shows meals, todos, waste, devices) reads `mock.state.<id>`, which
+   the owning section fills, and never mocks that section's endpoints itself. Every route records its owner
+   (`mock.routes`, `mock.ownerOf(method, path)`).
+8. The icon sprite (`vendor/bootstrap-icons/sprite.svg`) is generated and shared. A section that needs an icon
+   that is not in it uses the closest existing one for now and names the wanted icon in its report; the
+   foundation adds it to the list in `scripts/build-icon-sprite.mjs` and regenerates the sprite
+   (`node scripts/build-icon-sprite.mjs <unpacked bootstrap-icons package>`). Sections never edit the sprite.
+9. Everything a page starts (intervals, pollers, listeners on `window`/`document`, nodes appended to `body`) is
+   stopped or removed in `ctx.onCleanup`. The cleanups run on every navigation and also when the app leaves the
+   shell (sign out, expired session, forced password change); open sheets are closed then too.
 
 ## Section module
 
@@ -130,7 +142,7 @@ the user navigates away: pass it to long operations and check it after `await`.
 | `guard(fn)` | leave guard: `fn()` returns true when leaving needs a confirmation (`saveBar` registers one itself) |
 | `onCleanup(fn)` | runs when the page goes |
 | `handleError(err)` | error toast (ignores the session errors that the shell handles) |
-| `now()`, `timeZone`, `mock`, `session`, `section`, `view`, `signal` | clock (fixed in mock mode), zone, mock backend or null, session, registry entry, content element, abort signal |
+| `now()`, `timeZone`, `mock`, `session`, `section`, `view`, `signal` | clock (fixed in mock mode), zone (the household's: the zone most targets use, loaded after login; the browser's when there is no target), mock backend or null, session, registry entry, content element, abort signal |
 
 ### Adding a route or a detail page
 
