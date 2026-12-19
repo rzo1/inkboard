@@ -1,2 +1,47 @@
-/* Section "Wetter" (weather): loaded by the router when the section opens. Scope every rule to the section,
-   e.g. [data-section="weather"] .weather-… or classes prefixed "weather-". */
+/* Section "Wetter" (weather). Every rule is scoped to the section ([data-section="weather"] or a class starting with
+   "weather-"); the sheets live in body and carry the classes weather-picker / weather-interval. */
+
+[data-section="weather"] .weather-lead { color: var(--ui-muted); margin: 0 4px 16px; }
+
+/* state chip in a row: never shrink the text away, wrap below the title on narrow phones */
+[data-section="weather"] .weather-state { flex: none; white-space: nowrap; }
+[data-section="weather"] .weather-row-sub { display: grid; gap: 6px; justify-items: start; }
+[data-section="weather"] .weather-count { flex: none; min-width: 2em; justify-content: center; }
+
+/* error texts from the server (DWD/HTTP messages): long, unbroken words must wrap */
+.weather-error { color: var(--ui-danger); overflow-wrap: anywhere; }
+
+/* the amber card: its button sits below the text */
+[data-section="weather"] .weather-attention p { margin: 0 0 12px; }
+[data-section="weather"] .weather-attention .ui-card-head .ui-icon { color: var(--ui-warn); }
+
+/* long values (relative time plus date) wrap instead of overflowing on phones */
+[data-section="weather"] .weather-forecast .ui-row-value,
+[data-section="weather"] .weather-area-details .ui-row-value,
+[data-section="weather"] .weather-catalog .ui-row-value { max-width: 60%; }
+
+/* a warning area: the warnings list, then the details list directly under it */
+[data-section="weather"] .weather-area .weather-area-details { margin-top: 8px; }
+
+/* warning level badge (DWD level 1-4, "!" for a preliminary information): a shape with a number, not colour alone */
+[data-section="weather"] .weather-level {
+  width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 8px;
+  font-weight: 700; font-variant-numeric: tabular-nums; border: 2px solid currentColor;
+}
+[data-section="weather"] .weather-level.is-warn { background: var(--ui-warn-soft); color: var(--ui-warn); }
+[data-section="weather"] .weather-level.is-danger { background: var(--ui-danger-soft); color: var(--ui-danger); }
+
+/* "Quelle: Deutscher Wetterdienst": the DWD requires the source to be shown */
+[data-section="weather"] .weather-attribution { color: var(--ui-muted); font-size: 0.9375rem; margin: 8px 4px 24px; }
+
+/* ---- station picker sheet */
+.weather-picker .weather-picker-status { margin: 4px 0 8px; min-height: 1.4em; }
+.weather-picker .weather-picker-results { margin: 0; }
+.weather-picker .weather-picker-results[aria-busy="true"] { opacity: 0.6; }
+.weather-picker .weather-pick { width: 100%; text-align: left; }
+.weather-picker .weather-pick[aria-current="true"] { background: var(--ui-accent-soft); }
+.weather-picker .weather-pick-current { display: inline-flex; align-items: center; gap: 4px; color: var(--ui-accent); font-weight: 600; flex: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .weather-picker .weather-picker-results { transition: opacity 0.15s; }
+}
