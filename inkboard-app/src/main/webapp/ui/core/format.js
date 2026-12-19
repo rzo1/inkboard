@@ -149,3 +149,30 @@ export function addDays(day, n) {
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 }
+
+/** True if `zone` is an IANA time zone this browser knows. */
+export function isTimeZone(zone) {
+  if (typeof zone !== 'string' || !zone) return false;
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The household's time zone for display: the zone most of the targets use (ties: the first target's), so "today"
+ * and times in the UI match the Kindle. Undefined (the browser's zone) when there is no target with a valid zone.
+ * @param {Array<{timezone?: string}>} targets
+ * @returns {string|undefined}
+ */
+export function householdTimeZone(targets) {
+  const counts = new Map();
+  for (const t of Array.isArray(targets) ? targets : []) {
+    if (isTimeZone(t?.timezone)) counts.set(t.timezone, (counts.get(t.timezone) ?? 0) + 1);
+  }
+  let best;
+  for (const [zone, n] of counts) if (best === undefined || n > counts.get(best)) best = zone;
+  return best;
+}

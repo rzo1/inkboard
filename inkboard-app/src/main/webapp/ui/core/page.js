@@ -87,8 +87,10 @@ export function createPageContext({ app, route, params = {}, signal }) {
     mock: app.mock,
     /** Current time (fixed in mock mode). */
     now: () => app.now(),
-    /** IANA time zone used for display (the household's; the browser's in real mode). */
-    timeZone: app.timeZone,
+    /** IANA time zone used for display: the household's (the zone of most targets); the browser's if no target has one. */
+    get timeZone() {
+      return app.timeZone;
+    },
     session: app.session,
     /** Cached shared data: persons(), targets(); invalidate('persons'). */
     data: app.data,
