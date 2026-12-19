@@ -96,5 +96,7 @@
   "photos.delete.done": "„{name}“ gelöscht",
   "photos.conflict.text": "Das Foto wurde inzwischen an anderer Stelle geändert. „Speichern“ überschreibt diese Änderung, „Neu laden“ zeigt sie (deine Eingaben gehen dann verloren).",
   "photos.conflict.reload": "Neu laden",
-  "photos.tileHidden": "{name}, ausgeblendet"
+  "photos.tileHidden": "{name}, ausgeblendet",
+  "photos.preview.defaultTarget": "Standardgröße (1072 × 1448)",
+  "photos.turn.busy": "Der Server ist gerade mit anderen Fotos beschäftigt. Bitte gleich noch einmal drehen."
 }

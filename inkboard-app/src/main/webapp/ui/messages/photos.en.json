@@ -96,5 +96,7 @@
   "photos.delete.done": "“{name}” deleted",
   "photos.conflict.text": "The photo was changed elsewhere in the meantime. “Save” overwrites that change, “Reload” shows it (your input is then lost).",
   "photos.conflict.reload": "Reload",
-  "photos.tileHidden": "{name}, hidden"
+  "photos.tileHidden": "{name}, hidden",
+  "photos.preview.defaultTarget": "Default size (1072 × 1448)",
+  "photos.turn.busy": "The server is busy with other photos right now. Please turn again in a moment."
 }

@@ -7,7 +7,7 @@
 // the mock's fetch in ?mock=1. Both send the CSRF header like lib/api.js.
 
 import { ApiError, mapError, CSRF_HEADER } from '../../../lib/api.js';
-import { looksLikeImage, tooLarge, retryable, retryDelay, paths } from './model.js';
+import { looksLikeImage, tooLarge, retryable, retryDelay, paths, sleep as abortableSleep } from './model.js';
 
 let seq = 0;
 
@@ -18,13 +18,7 @@ let seq = 0;
  * @param {(ms: number, signal: AbortSignal) => Promise<void>} [o.sleep]
  */
 export function createUploadQueue(o) {
-  const sleep = o.sleep ?? ((ms, signal) => new Promise((resolve) => {
-    const t = setTimeout(resolve, ms);
-    signal?.addEventListener('abort', () => {
-      clearTimeout(t);
-      resolve();
-    }, { once: true });
-  }));
+  const sleep = o.sleep ?? abortableSleep;
   /** @type {Array<{id: number, file: File, name: string, status: string, progress: number, attempt: number, error: object|null, photo: object|null, wait: number}>} */
   let items = [];
   const listeners = new Set();
@@ -85,6 +79,12 @@ export function createUploadQueue(o) {
       return;
     }
     for (;;) {
+      // "Stopp" during a Retry-After wait (or between files): never start another request with a dead signal
+      if (signal.aborted) {
+        item.status = 'failed';
+        item.error = { kind: 'aborted' };
+        return;
+      }
       item.attempt += 1;
       item.status = 'sending';
       item.progress = 0;
@@ -200,6 +200,14 @@ function noticeSession(api, err) {
 }
 
 /**
+ * Deadline of one upload: 2 minutes plus 4 s per MiB (a 100 MiB file over a slow 256 KiB/s link still fits; a stalled
+ * server is noticed after minutes, not never).
+ */
+export function uploadTimeoutMs(file) {
+  return 120_000 + Math.ceil((Number(file?.size) || 0) / (1024 * 1024)) * 4_000;
+}
+
+/**
  * Upload over XMLHttpRequest (real server): progress events of the request body, the CSRF header, one retry with
  * a fresh token on 403 csrf_invalid.
  * @param {object} api lib/api.js client
@@ -207,12 +215,20 @@ function noticeSession(api, err) {
  */
 export function xhrSender(api, createXhr = () => new XMLHttpRequest()) {
   const once = (file, token, { onProgress, signal }) => new Promise((resolve, reject) => {
+    // an 'abort' listener added to an already aborted signal never fires: refuse before anything is sent
+    if (signal?.aborted) {
+      reject(new DOMException('aborted', 'AbortError'));
+      return;
+    }
     const xhr = createXhr();
     xhr.open('POST', paths.photos());
     xhr.setRequestHeader('Accept', 'application/json');
     xhr.setRequestHeader('Content-Type', contentType(file));
     xhr.setRequestHeader(CSRF_HEADER, token);
     xhr.withCredentials = true;
+    // one deadline over the whole exchange (body upload and answer); a stalled server ends as a network error with
+    // the manual retry instead of "Foto n von m" forever
+    xhr.timeout = uploadTimeoutMs(file);
     if (xhr.upload) {
       xhr.upload.onprogress = (e) => {
         if (e.lengthComputable && e.total > 0) onProgress(e.loaded / e.total);
@@ -230,7 +246,14 @@ export function xhrSender(api, createXhr = () => new XMLHttpRequest()) {
       signal?.removeEventListener('abort', onAbort);
       reject(new ApiError(mapError(0, null)));
     };
-    xhr.onabort = () => reject(new DOMException('aborted', 'AbortError'));
+    xhr.ontimeout = () => {
+      signal?.removeEventListener('abort', onAbort);
+      reject(new ApiError(mapError(0, null)));
+    };
+    xhr.onabort = () => {
+      signal?.removeEventListener('abort', onAbort);
+      reject(new DOMException('aborted', 'AbortError'));
+    };
     xhr.send(file);
   });
   return async (file, o) => {
@@ -253,6 +276,7 @@ export function xhrSender(api, createXhr = () => new XMLHttpRequest()) {
  */
 export function fetchSender(api, fetchFn) {
   const once = async (file, token, { onProgress, signal }) => {
+    if (signal?.aborted) throw new DOMException('aborted', 'AbortError');
     onProgress(0.5);
     let res;
     try {

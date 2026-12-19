@@ -116,6 +116,46 @@ export function retryDelay(error) {
   return Math.min(10, Math.max(1, Number.isFinite(s) ? s : 2));
 }
 
+/** Waits `ms`, or less when the signal aborts. */
+export function sleep(ms, signal) {
+  return new Promise((resolve) => {
+    const t = setTimeout(resolve, ms);
+    signal?.addEventListener('abort', () => {
+      clearTimeout(t);
+      resolve();
+    }, { once: true });
+  });
+}
+
+/**
+ * Runs `run` again while the server answers 503 busy (its single photo slot is taken, e.g. by an upload), waiting
+ * as told by Retry-After, at most MAX_ATTEMPTS times. Other errors, the last busy answer and an abort are thrown.
+ */
+export async function retryWhileBusy(run, o = {}) {
+  const wait = o.sleep ?? sleep;
+  for (let attempt = 1; ; attempt += 1) {
+    if (o.signal?.aborted) throw new DOMException('aborted', 'AbortError');
+    try {
+      return await run();
+    } catch (err) {
+      if (!retryable(err, attempt) || o.signal?.aborted) throw err;
+      await wait(retryDelay(err) * 1000, o.signal);
+    }
+  }
+}
+
+/**
+ * The rectangle in which a picture of `width` x `height` is drawn inside a box with `object-fit: contain`
+ * (letterboxed and centered). Without a size the box itself.
+ */
+export function containRect(rect, width, height) {
+  if (!rect || !(width > 0) || !(height > 0) || !(rect.width > 0) || !(rect.height > 0)) return rect;
+  const scale = Math.min(rect.width / width, rect.height / height);
+  const w = width * scale;
+  const hgt = height * scale;
+  return { left: rect.left + (rect.width - w) / 2, top: rect.top + (rect.height - hgt) / 2, width: w, height: hgt };
+}
+
 /** Query of the preview of a photo in a widget of w x h grid cells on a target. */
 export function previewQuery(o = {}) {
   const q = { w: String(o.w || 12), h: String(o.h || 8) };

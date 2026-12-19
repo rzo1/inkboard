@@ -6,9 +6,11 @@ import { routes } from '../sections/photos.js';
 import {
   focalFromTap, focalFromKey, turnFocal, parseTags, normalizeTag, uploadErrorKey, tooLarge, looksLikeImage, retryable,
   retryableByHand, retryDelay, previewQuery, hasPerson, toServerPersonId, filterOptions, matchesFilter, validFilter,
-  toServerEdit, paths, MAX_ATTEMPTS,
+  toServerEdit, paths, MAX_ATTEMPTS, containRect, retryWhileBusy,
 } from '../sections/photos/model.js';
-import { createUploadQueue, fetchSender, xhrSender } from '../sections/photos/upload.js';
+import { createUploadQueue, fetchSender, xhrSender, uploadTimeoutMs } from '../sections/photos/upload.js';
+import { createPageContext } from '../core/page.js';
+import { readForm } from '../components/savebar.js';
 import { createUiMock } from '../core/mock.js';
 import { createApi } from '../../lib/api.js';
 import { configure } from '../components/base.js';
@@ -360,5 +362,241 @@ export const tests = {
     deepEqual(ed.getValue(), ['x', 'y']);
     equal(ed.querySelectorAll('.photos-tag').length, 2);
     form.remove();
+  },
+  // ------------------------------------------------------------------ fix round 1 (adversary findings)
+
+  async 'regression: "Stopp" while the queue waits for Retry-After never sends the file afterwards (xhr sender)'() {
+    const api = { csrfToken: 'tok', session: async () => ({ csrfToken: 'tok' }), request: async () => null };
+    const sent = [];
+    class FakeXhr {
+      constructor() {
+        this.upload = {};
+        this.aborted = false;
+      }
+      open() {}
+      setRequestHeader() {}
+      getResponseHeader(k) {
+        return k === 'Retry-After' ? '1' : null;
+      }
+      abort() {
+        this.aborted = true;
+        this.onabort?.();
+      }
+      send() {
+        const n = sent.push(this);
+        setTimeout(() => {
+          if (this.aborted) return;
+          this.status = n === 1 ? 503 : 201;
+          this.responseText = n === 1 ? '{"code":"busy"}' : '{"id":"created-after-stop"}';
+          this.onload();
+        }, 5);
+      }
+    }
+    const queue = createUploadQueue({
+      send: xhrSender(api, () => new FakeXhr()),
+      // like the real sleep: resolves at once when the signal aborts
+      sleep: (ms, signal) => new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true })),
+    });
+    const done = queue.add([file('a.jpg')]);
+    await tick(30);
+    equal(queue.state().current?.status, 'waiting-retry');
+    queue.abort();
+    await done;
+    await tick(30);
+    equal(sent.length, 1, 'no request after "Stopp"');
+    equal(sent.filter((x) => !x.aborted && x.status === 201).length, 0);
+    ok(!queue.state().running);
+  },
+
+  async 'regression: both senders refuse an already aborted signal before sending anything'() {
+    const api = { csrfToken: 'tok', session: async () => ({ csrfToken: 'tok' }), request: async () => null };
+    let xhrs = 0;
+    let fetches = 0;
+    const controller = new AbortController();
+    controller.abort();
+    const senders = [
+      xhrSender(api, () => {
+        xhrs += 1;
+        return { upload: {}, open() {}, setRequestHeader() {}, send() {}, abort() {} };
+      }),
+      fetchSender(api, async () => {
+        fetches += 1;
+        return { ok: true, status: 201, text: async () => '{}', headers: { get: () => null } };
+      }),
+    ];
+    for (const send of senders) {
+      let err = null;
+      try {
+        await send(file('a.jpg'), { signal: controller.signal, onProgress: () => {} });
+      } catch (e) {
+        err = e;
+      }
+      equal(err?.name, 'AbortError');
+    }
+    equal(xhrs, 0);
+    equal(fetches, 0);
+  },
+
+  async 'regression: the upload XHR has a deadline; a timeout ends as a network error (manual retry)'() {
+    ok(uploadTimeoutMs(file('a.jpg', 'image/jpeg', 0)) >= 120_000);
+    ok(uploadTimeoutMs({ size: 100 * 1024 * 1024 }) > uploadTimeoutMs({ size: 1024 * 1024 }), 'larger files get more time');
+    ok(uploadTimeoutMs({ size: 100 * 1024 * 1024 }) <= 15 * 60_000, 'but not forever');
+    const api = { csrfToken: 'tok', session: async () => ({ csrfToken: 'tok' }), request: async () => null };
+    let made = null;
+    const send = xhrSender(api, () => {
+      made = { upload: {}, open() {}, setRequestHeader() {}, abort() {}, send() {
+        setTimeout(() => this.ontimeout?.(), 0);
+      } };
+      return made;
+    });
+    let err = null;
+    try {
+      await send(file('a.jpg'), { onProgress: () => {} });
+    } catch (e) {
+      err = e;
+    }
+    ok(made.timeout > 0, 'xhr.timeout is set');
+    equal(err?.kind, 'network');
+    ok(retryableByHand(err));
+  },
+
+  async 'regression: retryWhileBusy waits for a busy server (turning during uploads), gives up after MAX_ATTEMPTS'() {
+    const waits = [];
+    let calls = 0;
+    const result = await retryWhileBusy(async () => {
+      calls += 1;
+      if (calls < 3) throw busyError('2');
+      return 'turned';
+    }, { sleep: async (ms) => waits.push(ms) });
+    equal(result, 'turned');
+    deepEqual(waits, [2000, 2000]);
+    calls = 0;
+    let err = null;
+    try {
+      await retryWhileBusy(async () => {
+        calls += 1;
+        throw busyError();
+      }, { sleep: async () => {} });
+    } catch (e) {
+      err = e;
+    }
+    equal(calls, MAX_ATTEMPTS);
+    equal(err?.code, 'busy');
+    calls = 0;
+    try {
+      await retryWhileBusy(async () => {
+        calls += 1;
+        throw Object.assign(new Error('x'), { kind: 'conflict' });
+      }, { sleep: async () => {} });
+    } catch (e) {
+      err = e;
+    }
+    equal(calls, 1, 'other errors are not retried');
+    const controller = new AbortController();
+    calls = 0;
+    try {
+      await retryWhileBusy(async () => {
+        calls += 1;
+        throw busyError();
+      }, { sleep: async () => controller.abort(), signal: controller.signal });
+    } catch (e) {
+      err = e;
+    }
+    equal(calls, 1, 'leaving the page stops the retries');
+  },
+
+  'regression: taps count on the drawn picture, not on a letterbox (object-fit: contain)'() {
+    // a 2:3 portrait picture in a 600 x 600 box: drawn 400 x 600, 100 px letterbox left and right
+    const box = { left: 10, top: 20, width: 600, height: 600 };
+    deepEqual(containRect(box, 2000, 3000), { left: 110, top: 20, width: 400, height: 600 });
+    deepEqual(focalFromTap(110, 20, containRect(box, 2000, 3000)), { x: 0, y: 0 });
+    deepEqual(focalFromTap(510, 620, containRect(box, 2000, 3000)), { x: 1, y: 1 });
+    deepEqual(focalFromTap(60, 320, containRect(box, 2000, 3000)), { x: 0, y: 0.5 }, 'a tap in the letterbox clamps to the edge');
+    // a landscape picture in a tall box: letterbox above and below
+    deepEqual(containRect({ left: 0, top: 0, width: 300, height: 400 }, 600, 300), { left: 0, top: 125, width: 300, height: 150 });
+    // no size known: the box itself
+    deepEqual(containRect(box, 0, 0), box);
+  },
+
+  async 'regression (DOM): a typed but unconfirmed tag is in the form state at once and becomes a chip on leaving the field'() {
+    if (typeof document === 'undefined') skip('needs a DOM');
+    configure({ i18n: { t: (k) => k, has: () => false, tn: (k, n) => `${n}`, lang: 'de' } });
+    const { tagEditor } = await import('../sections/photos/tags.js');
+    const form = document.createElement('form');
+    const ed = tagEditor(fakeCtx(), { name: 'tags', value: ['see'], suggestions: [] });
+    form.append(ed);
+    document.body.append(form);
+    let inputs = 0;
+    form.addEventListener('input', () => {
+      inputs += 1;
+    });
+    const text = ed.querySelector('input.ui-input');
+    text.focus();
+    text.value = 'Urlaub';
+    text.dispatchEvent(new Event('input', { bubbles: true }));
+    equal(readForm(form).tags, 'see,urlaub', 'typed text is saved with "Speichern"');
+    ok(inputs > 0, 'the save bar hears it (dirty state)');
+    deepEqual(ed.getValue(), ['see', 'urlaub']);
+    text.blur();
+    text.dispatchEvent(new Event('change', { bubbles: true }));
+    equal(text.value, '', 'leaving the field confirms the text');
+    deepEqual([...ed.querySelectorAll('.photos-tag')].map((b) => b.textContent), ['see', 'urlaub']);
+    equal(readForm(form).tags, 'see,urlaub');
+    // a comma typed on a phone keyboard (keydown 'Unidentified'): the input event splits
+    text.value = 'meer, ber';
+    text.dispatchEvent(new KeyboardEvent('keydown', { key: 'Unidentified', bubbles: true, cancelable: true }));
+    text.dispatchEvent(new Event('input', { bubbles: true }));
+    deepEqual([...ed.querySelectorAll('.photos-tag')].map((b) => b.textContent), ['see', 'urlaub', 'meer']);
+    equal(text.value, 'ber', 'the text after the comma stays in the field');
+    equal(readForm(form).tags, 'see,urlaub,meer,ber');
+    // "Verwerfen" restores the value and drops the typed text
+    const hidden = form.querySelector('input[name="tags"]');
+    hidden.value = 'see';
+    hidden.dispatchEvent(new Event('ui-reset'));
+    equal(text.value, '');
+    deepEqual(ed.getValue(), ['see']);
+    form.remove();
+  },
+
+  async 'regression (DOM): without devices the preview still works at the default size'() {
+    if (typeof document === 'undefined') skip('needs a DOM');
+    const { mock, api } = await mockApi();
+    mock.backend.state.targets.splice(0);
+    const i18n = { t: (k) => k, has: () => true, tn: (k, n) => `${k}:${n}`, lang: 'de' };
+    configure({ i18n });
+    const view = document.createElement('main');
+    document.body.append(view);
+    const app = {
+      i18n, api, mock,
+      data: { persons: async () => mock.persons, targets: async () => [] },
+      router: { navigate: async () => {}, back: async () => {}, rerender: async () => {}, guards: { add: () => () => true } },
+      shell: { view, setBar: () => {}, isPhone: () => false, onLayoutChange: () => () => {} },
+      now: () => new Date('2026-12-19T06:42:00Z'),
+      timeZone: 'Europe/Berlin',
+    };
+    const route = { kind: 'section', id: 'photos', section: { id: 'photos', route: 'photos', titleKey: 'nav.photos', tab: false }, sub: [], path: 'photos', query: new URLSearchParams() };
+    const controller = new AbortController();
+    const photos = await api.request('GET', paths.photos());
+    const first = (photos.items ?? photos)[0];
+    const { ctx, dispose } = createPageContext({ app, route, params: { id: first.id }, signal: controller.signal });
+    try {
+      const { renderDetail } = await import('../sections/photos/detail.js');
+      await renderDetail(ctx);
+      const target = view.querySelector('[name="previewTarget"]');
+      ok(target, 'the device choice is there');
+      deepEqual([...target.options].map((o) => [o.value, o.textContent]), [['', 'photos.preview.defaultTarget']]);
+      ok(view.querySelector('.photos-preview-notargets a'), 'and a link to add a device');
+      const details = view.querySelector('#photos-preview');
+      details.open = true;
+      details.dispatchEvent(new Event('toggle'));
+      const img = view.querySelector('.photos-preview-img');
+      for (let i = 0; i < 100 && img.hidden; i += 1) await tick(10);
+      ok(!img.hidden, `the preview is shown: ${view.querySelector('.photos-preview-state')?.textContent}`);
+      ok(img.alt.includes('photos.preview.alt'));
+    } finally {
+      controller.abort();
+      dispose();
+      view.remove();
+    }
   },
 };

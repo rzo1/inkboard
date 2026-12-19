@@ -85,12 +85,15 @@
 }
 .photos-picture { margin: 0 0 20px; }
 .photos-focal {
-  position: relative; display: block; width: 100%; border-radius: var(--ui-radius); overflow: hidden;
+  /* the box has the picture's aspect ratio (--photos-ar, set from its size) and is at most 70vh high, so the picture
+     fills it exactly: taps and the mark's percentages are relative to the picture, never to a letterbox */
+  position: relative; display: block; width: min(100%, calc(70vh * var(--photos-ar, 1.333)));
+  aspect-ratio: var(--photos-ar, auto); margin-inline: auto; border-radius: var(--ui-radius); overflow: hidden;
   background: var(--ui-surface-2); cursor: crosshair; touch-action: manipulation;
   box-shadow: 0 0 0 1px var(--ui-line);
 }
 .photos-focal:focus-visible { outline: 3px solid var(--ui-focus); outline-offset: 3px; }
-.photos-focal-img { display: block; width: 100%; height: auto; max-height: 70vh; object-fit: contain; user-select: none; -webkit-user-select: none; }
+.photos-focal-img { display: block; width: 100%; height: 100%; object-fit: contain; user-select: none; -webkit-user-select: none; }
 .photos-focal-mark {
   position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; pointer-events: none;
   border: 3px solid #fff; box-shadow: 0 0 0 2px #000, inset 0 0 0 2px #000;

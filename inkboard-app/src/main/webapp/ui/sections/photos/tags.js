@@ -1,5 +1,8 @@
 // Tags as chips: the current tags (each chip removes itself on tap), a text field with suggestions and "Hinzufügen".
 // The value lives in a hidden input `name` (comma separated), so the save bar tracks it and "Verwerfen" restores it.
+// Text typed but not yet confirmed counts as well (it is in the hidden value while typed, so "Speichern" saves it
+// and the save bar appears); it becomes a chip on Enter, on a comma (from the `input` event: Android keyboards
+// report soft keys as 'Unidentified' in keydown), on "Hinzufügen" and when the field loses focus.
 // Promotion candidate for the shared components (a "chip input").
 
 import { h, icon, uid } from '../../components/index.js';
@@ -25,8 +28,10 @@ export function tagEditor(ctx, o) {
   const status = h('p', { class: 'visually-hidden', role: 'status', 'aria-live': 'polite' });
   const datalist = h('datalist', { id: listId });
 
+  /** Tags plus the text typed but not yet confirmed (as it would be saved now). */
+  const effective = () => [...tags, ...parseTags(input.value).filter((t) => !tags.includes(t))].slice(0, LIMITS.tags);
   function sync(announce) {
-    hidden.value = tags.join(',');
+    hidden.value = effective().join(',');
     chips.replaceChildren(...tags.map((tag) => h('li', {},
       h('button', {
         type: 'button', class: 'photos-tag', 'aria-label': ctx.t('photos.tags.remove', { tag }),
@@ -53,24 +58,43 @@ export function tagEditor(ctx, o) {
   function addFromInput() {
     const fresh = parseTags(input.value).filter((t) => !tags.includes(t));
     input.value = '';
-    if (!fresh.length) return;
+    if (!fresh.length) {
+      sync();
+      return;
+    }
     const next = [...tags, ...fresh].slice(0, LIMITS.tags);
     set(next, ctx.t('photos.tags.added', { tag: fresh.join(', ') }));
   }
   input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ',') {
+    if (e.key === 'Enter') {
       e.preventDefault();
       addFromInput();
     } else if (e.key === 'Backspace' && !input.value && tags.length) {
       set(tags.slice(0, -1), ctx.t('photos.tags.removed', { tag: tags[tags.length - 1] }));
     }
   });
-  // a suggestion picked from the list (no Enter on phones): add it at once
+  input.addEventListener('input', () => {
+    const text = input.value;
+    const cut = text.lastIndexOf(',');
+    if (cut >= 0) {
+      // everything before the last comma becomes chips, the rest stays in the field
+      const fresh = parseTags(text.slice(0, cut)).filter((t) => !tags.includes(t));
+      input.value = text.slice(cut + 1).replace(/^\s+/, '');
+      if (fresh.length) {
+        set([...tags, ...fresh].slice(0, LIMITS.tags), ctx.t('photos.tags.added', { tag: fresh.join(', ') }));
+        return;
+      }
+    }
+    // the pending text is part of the value: the save bar sees it, "Speichern" saves it
+    hidden.value = effective().join(',');
+  });
+  // leaving the field (or picking a suggestion from the list, no Enter on phones) confirms the text
   input.addEventListener('change', () => {
-    if ((o.suggestions ?? []).includes(normalizeTag(input.value))) addFromInput();
+    if (normalizeTag(input.value)) addFromInput();
   });
   addBtn.addEventListener('click', addFromInput);
   hidden.addEventListener('ui-reset', () => {
+    input.value = '';
     tags = parseTags(hidden.value);
     sync();
   });
@@ -83,9 +107,10 @@ export function tagEditor(ctx, o) {
     h('p', { class: 'ui-hint', id: hintId, text: ctx.t('photos.tags.hint') }),
     datalist, hidden, status);
   el.setValue = (next) => {
+    input.value = '';
     tags = parseTags((next ?? []).join(','));
     sync();
   };
-  el.getValue = () => [...tags];
+  el.getValue = () => effective();
   return el;
 }

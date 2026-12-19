@@ -132,6 +132,14 @@ export default {
       if (s.back !== '#/photos') c.fail(`back ${s.back}`);
       if (!s.danger) c.fail('no danger zone');
       if (s.savebar) c.fail('save bar visible before any change');
+      // the focal box has the picture's aspect ratio (no letterbox: taps and the mark are relative to the picture)
+      const box = await page.evaluate(js(`() => {
+        const img = document.querySelector('.photos-focal-img');
+        const r = document.querySelector('#photos-focal').getBoundingClientRect();
+        return { w: r.width, h: r.height, ar: Number(img.getAttribute('width')) / Number(img.getAttribute('height')), vh: innerHeight };
+      }`));
+      if (Math.abs(box.w / box.h - box.ar) > 0.02) c.fail(`focal box ${Math.round(box.w)}x${Math.round(box.h)} is letterboxed (picture ${box.ar.toFixed(3)})`);
+      if (box.h > box.vh * 0.7 + 1) c.fail(`focal box ${Math.round(box.h)} px is higher than 70vh`);
     } },
     { label: 'detail-dirty', mockOnly: true, hash: `#/photos/${FIRST}`, act: js(`() => {
         const img = document.querySelector('.photos-focal-img');

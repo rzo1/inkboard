@@ -6,7 +6,8 @@
 import { h, icon, uid, group, list, field, button, busy, toast, saveBar, dangerZone, personMarker, emptyState, loadInto,
   wireValidation, errorText, readForm } from '../../components/index.js';
 import { restoreForm } from '../../components/savebar.js';
-import { paths, focalFromTap, focalFromKey, turnFocal, toServerEdit, previewQuery, hasPerson, sameId, LIMITS } from './model.js';
+import { paths, focalFromTap, focalFromKey, turnFocal, toServerEdit, previewQuery, hasPerson, sameId, LIMITS, containRect,
+  retryWhileBusy } from './model.js';
 import { tagEditor } from './tags.js';
 
 /** Device and fit of the last preview (kept while the app runs). */
@@ -115,6 +116,12 @@ function draw(ctx, body, { photo: initial, persons, targets, albums, tags }) {
     'aria-label': ctx.t('photos.focal.label'), 'aria-describedby': helpId,
     'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-orientation': 'horizontal',
   }, img, mark);
+  // the box has the picture's aspect ratio (at most 70vh high), so it is not letterboxed and the mark's percentages
+  // are percentages of the picture
+  const sizeBox = () => {
+    if (photo.width > 0 && photo.height > 0) picker.style.setProperty('--photos-ar', String(photo.width / photo.height));
+  };
+  sizeBox();
   const place = () => {
     const f = parseFocal(focalInput.value);
     mark.style.left = `${f.x * 100}%`;
@@ -128,7 +135,9 @@ function draw(ctx, body, { photo: initial, persons, targets, albums, tags }) {
     focalInput.dispatchEvent(new Event('input', { bubbles: true }));
   };
   focalInput.addEventListener('ui-reset', place);
-  picker.addEventListener('click', (e) => setFocal(focalFromTap(e.clientX, e.clientY, img.getBoundingClientRect())));
+  // taps count on the drawn picture, not on a letterbox around it (should the box ever be wider than the picture)
+  picker.addEventListener('click', (e) => setFocal(focalFromTap(e.clientX, e.clientY,
+    containRect(img.getBoundingClientRect(), img.naturalWidth || photo.width, img.naturalHeight || photo.height))));
   picker.addEventListener('keydown', (e) => {
     const f = focalFromKey(parseFocal(focalInput.value), e.key, e.shiftKey);
     if (!f) return;
@@ -175,7 +184,10 @@ function draw(ctx, body, { photo: initial, persons, targets, albums, tags }) {
   }]);
 
   // ---------------------------------------------------------------- device preview (collapsed)
-  const targetOptions = targets.map((t) => ({ value: t.id, label: t.name }));
+  // without a device the server previews at the default size (1072 x 1448)
+  const targetOptions = targets.length
+    ? targets.map((t) => ({ value: t.id, label: t.name }))
+    : [{ value: '', label: ctx.t('photos.preview.defaultTarget') }];
   if (!targetOptions.some((o) => o.value === previewChoice.targetId)) previewChoice.targetId = targetOptions[0]?.value ?? '';
   const targetField = field({ name: 'previewTarget', label: ctx.t('photos.preview.target'), as: 'select', options: targetOptions,
     value: previewChoice.targetId, attrs: { 'data-untracked': '' } });
@@ -214,7 +226,7 @@ function draw(ctx, body, { photo: initial, persons, targets, albums, tags }) {
       previewUrl = url;
       previewImg.src = url;
       const target = targets.find((t) => sameId(t.id, previewChoice.targetId));
-      previewImg.alt = ctx.t('photos.preview.alt', { target: target?.name ?? '' });
+      previewImg.alt = ctx.t('photos.preview.alt', { target: target?.name ?? targetOptions[0].label });
       previewImg.hidden = false;
       previewState.replaceChildren();
     } catch (err) {
@@ -233,13 +245,12 @@ function draw(ctx, body, { photo: initial, persons, targets, albums, tags }) {
       h('span', { class: 'photos-preview-title', text: ctx.t('photos.preview.title') }),
       icon('chevron-down', { class: 'photos-preview-chev' })),
     h('div', { class: 'photos-preview-body' },
-      targets.length
-        ? [h('div', { class: 'photos-preview-fields' }, targetField, fitField), previewDirty, previewState, previewImg,
-          h('p', { class: 'ui-hint', text: ctx.t('photos.preview.hint') })]
-        : h('p', { class: 'ui-hint' }, h('span', { text: ctx.t('photos.preview.noTargets') }), ' ',
-          h('a', { href: ctx.href('devices'), text: ctx.t('photos.preview.addTarget') }))));
+      h('div', { class: 'photos-preview-fields' }, targetField, fitField), previewDirty, previewState, previewImg,
+      h('p', { class: 'ui-hint', text: ctx.t('photos.preview.hint') }),
+      targets.length ? null : h('p', { class: 'ui-hint photos-preview-notargets' }, h('span', { text: ctx.t('photos.preview.noTargets') }), ' ',
+        h('a', { href: ctx.href('devices'), text: ctx.t('photos.preview.addTarget') }))));
   details.addEventListener('toggle', () => {
-    if (details.open && targets.length) refreshPreview();
+    if (details.open) refreshPreview();
   });
 
   const fields = h('div', { class: 'photos-fields' },
@@ -308,7 +319,10 @@ function draw(ctx, body, { photo: initial, persons, targets, albums, tags }) {
   // ---------------------------------------------------------------- turning (saved at once)
   async function turn(degrees) {
     try {
-      const updated = await ctx.api.request('POST', paths.rotate(photo.id), { body: { version: photo.version, degrees } });
+      // turning shares the server's single photo slot with uploads (which keep running across pages): wait as told
+      const updated = await retryWhileBusy(
+        () => ctx.api.request('POST', paths.rotate(photo.id), { body: { version: photo.version, degrees } }),
+        { signal: ctx.signal });
       // the stored state turned on the server: make it the clean state of the form, keep the user's other edits and
       // turn an unsaved focal point along
       const current = readForm(form);
@@ -322,12 +336,18 @@ function draw(ctx, body, { photo: initial, persons, targets, albums, tags }) {
       img.src = photo.thumbUrl;
       img.width = photo.width;
       img.height = photo.height;
+      sizeBox();
       place();
       toast(ctx.t(degrees === 90 ? 'photos.turn.doneRight' : 'photos.turn.doneLeft'), { kind: 'success' });
       if (details.open) refreshPreview();
     } catch (err) {
       if (err?.kind === 'conflict' && err.current) {
         conflictBox.hidden = false;
+        return;
+      }
+      if (err?.name === 'AbortError' || ctx.signal.aborted) return;
+      if (err?.code === 'busy') {
+        toast(ctx.t('photos.turn.busy'), { kind: 'error' });
         return;
       }
       ctx.handleError(err);
