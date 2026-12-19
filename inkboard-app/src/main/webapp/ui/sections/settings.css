@@ -1,2 +1,206 @@
-/* Section "Einstellungen" (settings): loaded by the router when the section opens. Scope every rule to the section,
-   e.g. [data-section="settings"] .settings-… or classes prefixed "settings-". */
+/* Section "Einstellungen" (settings): loaded by the router when the section opens. Every rule is scoped to the
+   section ([data-section="settings"] or a class prefixed "settings-"); sheets carry the class "settings-sheet". */
+
+/* ---- multi-line rows (data sources, devices) ------------------------------------------------------------------ */
+[data-section="settings"] .settings-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+[data-section="settings"] .settings-line {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+[data-section="settings"] .settings-line-label {
+  font-weight: 600;
+}
+
+[data-section="settings"] .settings-line.is-error {
+  color: var(--ui-danger);
+}
+
+[data-section="settings"] .settings-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-top: 0.25rem;
+}
+
+[data-section="settings"] .settings-device-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
+[data-section="settings"] .settings-source .ui-row-main,
+[data-section="settings"] .settings-device .ui-row-main {
+  min-width: 0;
+}
+
+[data-section="settings"] .settings-source,
+[data-section="settings"] .settings-device {
+  align-items: flex-start;
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+}
+
+/* ---- summary, notes ------------------------------------------------------------------------------------------- */
+[data-section="settings"] .settings-summary-text {
+  margin: 0;
+}
+
+[data-section="settings"] .settings-note {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  padding: 1rem;
+  background: var(--ui-surface);
+  border-radius: var(--ui-radius);
+}
+
+[data-section="settings"] .settings-note p {
+  margin: 0;
+}
+
+[data-section="settings"] .settings-foot {
+  font-size: 0.875rem;
+  margin: 0.5rem 1rem 0;
+}
+
+[data-section="settings"] .settings-status-trail {
+  flex-shrink: 0;
+}
+
+/* ---- backup --------------------------------------------------------------------------------------------------- */
+[data-section="settings"] .settings-backup-card p {
+  margin: 0 0 0.75rem;
+}
+
+[data-section="settings"] .settings-keynote {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-warn-soft);
+  color: var(--ui-ink);
+  border: 1px solid var(--ui-warn-line);
+}
+
+[data-section="settings"] .settings-keynote p {
+  margin: 0;
+}
+
+[data-section="settings"] .settings-keynote .ui-icon {
+  flex-shrink: 0;
+  margin-top: 0.2rem;
+  color: var(--ui-warn);
+}
+
+[data-section="settings"] .settings-backup-status {
+  min-height: 1.5em;
+  margin: 0.75rem 0 0;
+  color: var(--ui-muted);
+}
+
+[data-section="settings"] .settings-backup-error {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  margin: 0.5rem 0 0;
+  color: var(--ui-danger);
+}
+
+[data-section="settings"] .settings-backup-error[hidden] {
+  display: none;
+}
+
+[data-section="settings"] .settings-restore {
+  padding: 0.75rem 1rem 1rem;
+  background: var(--ui-surface);
+  border-radius: var(--ui-radius);
+}
+
+[data-section="settings"] .settings-steps {
+  margin: 0;
+  padding-left: 1.5rem;
+}
+
+[data-section="settings"] .settings-steps li + li {
+  margin-top: 0.5rem;
+}
+
+[data-section="settings"] .settings-code,
+[data-section="settings"] .settings-license {
+  margin: 0.5rem 0 0;
+  padding: 0.75rem;
+  max-width: 100%;
+  overflow-x: auto;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  white-space: pre;
+  color: var(--ui-ink);
+  background: var(--ui-paper);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-sm);
+}
+
+[data-section="settings"] .settings-license {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--ui-surface);
+  padding: 1rem;
+}
+
+[data-section="settings"] .settings-code:focus-visible,
+[data-section="settings"] .settings-license:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+/* ---- about ---------------------------------------------------------------------------------------------------- */
+[data-section="settings"] .settings-about-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 0.5rem 1rem 0.25rem;
+}
+
+[data-section="settings"] .settings-logo {
+  width: 88px;
+  height: 88px;
+  border-radius: 22%;
+  box-shadow: var(--ui-shadow);
+}
+
+[data-section="settings"] .settings-about-name {
+  margin: 0.75rem 0 0;
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+
+[data-section="settings"] .settings-about-tagline {
+  margin: 0.125rem 0 0;
+}
+
+[data-section="settings"] .settings-attributions {
+  margin: 0;
+  padding: 0.75rem 1rem 0.75rem 2.25rem;
+  background: var(--ui-surface);
+  border-radius: var(--ui-radius);
+}
+
+[data-section="settings"] .settings-attributions li + li {
+  margin-top: 0.375rem;
+}
+
+/* ---- sheets (outside [data-section]) -------------------------------------------------------------------------- */
+.settings-sheet .ui-field + .ui-field {
+  margin-top: 1rem;
+}
