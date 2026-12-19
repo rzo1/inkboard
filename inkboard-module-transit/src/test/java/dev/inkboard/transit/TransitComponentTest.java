@@ -210,20 +210,56 @@ public class TransitComponentTest {
 
         String path = Long.toString(created.id());
         ApiError stale = org.assertj.core.api.Assertions.catchThrowableOfType(ApiError.class, () -> resource
-                .updateCommute(path, ("{\"version\":" + created.version() + ",\"maxRows\":4}").getBytes()));
+                .updateCommute(path, null, ("{\"version\":" + created.version() + ",\"maxRows\":4}").getBytes()));
         assertThat(stale.status()).isEqualTo(409);
         assertThat(stale.code()).isEqualTo("conflict");
         assertThat(stale.current().asJsonObject().getInt("walkingMinutes")).isEqualTo(9);
         assertThat(stale.current().asJsonObject().getInt("version")).isEqualTo(first.version());
 
         ApiError missing = org.assertj.core.api.Assertions.catchThrowableOfType(ApiError.class,
-                () -> resource.updateCommute(path, "{\"maxRows\":4}".getBytes()));
+                () -> resource.updateCommute(path, null, "{\"maxRows\":4}".getBytes()));
         assertThat(missing.status()).isEqualTo(400);
 
-        jakarta.ws.rs.core.Response ok = resource.updateCommute(path,
+        jakarta.ws.rs.core.Response ok = resource.updateCommute(path, null,
                 ("{\"version\":" + first.version() + ",\"maxRows\":4}").getBytes());
         assertThat(ok.getStatus()).isEqualTo(200);
         assertThat(commutes.commute(created.id()).maxRows()).isEqualTo(4);
+    }
+
+    /**
+     * UI refresh, transit fix round 1: the detail page and the answer of a save compute "active" and the next window
+     * in the household zone (?zone=, as the list does), not always in Europe/Berlin.
+     */
+    @Test
+    void commuteDetailCreateAndUpdateUseTheGivenZone() {
+        // Monday 05:25 UTC: 06:25 in Berlin (outside 05:00-06:00), 05:25 in London (inside)
+        String body = "{\"name\":\"Early\",\"providerId\":\"" + providerId + "\",\"stopId\":\"de:08125:1438\","
+                + "\"windows\":[{\"days\":[\"MON\"],\"start\":\"05:00\",\"end\":\"06:00\"}]}";
+        JsonObject created = body(resource.createCommute("Europe/London", body.getBytes()));
+        assertThat(created.getBoolean("active")).isTrue();
+        String id = created.getString("id");
+
+        assertThat(body(resource.getCommute(id, null)).getBoolean("active")).as("default zone Berlin").isFalse();
+        JsonObject london = body(resource.getCommute(id, "Europe/London"));
+        assertThat(london.getBoolean("active")).isTrue();
+        assertThat(body(resource.getCommute(id, "Europe/Berlin")).getString("nextWindowStart"))
+                .isEqualTo("2026-12-14T05:00+01:00");
+
+        JsonObject updated = body(resource.updateCommute(id, "Europe/London",
+                ("{\"version\":" + london.getInt("version") + ",\"maxRows\":4}").getBytes()));
+        assertThat(updated.getBoolean("active")).isTrue();
+        assertThat(updated.getInt("maxRows")).isEqualTo(4);
+
+        ApiError bad = org.assertj.core.api.Assertions.catchThrowableOfType(ApiError.class,
+                () -> resource.getCommute(id, "Mars/Olympus"));
+        assertThat(bad.status()).isEqualTo(400);
+    }
+
+    private static JsonObject body(jakarta.ws.rs.core.Response response) {
+        assertThat(response.getStatus()).isBetween(200, 201);
+        try (var reader = Json.createReader(new StringReader(String.valueOf(response.getEntity())))) {
+            return reader.readObject();
+        }
     }
 
     /** M9 final review: the limit is counted under a lock row, concurrent creates cannot pass it. */

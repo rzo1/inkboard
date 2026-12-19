@@ -327,28 +327,28 @@ export default function install(mock) {
   // ---- commutes
 
   mock.route('GET', '/api/admin/transit/commutes', ({ query }) => commutes.map((c) => decorate(c, query.zone || mock.timeZone)));
-  mock.route('POST', '/api/admin/transit/commutes', ({ body }) => {
+  mock.route('POST', '/api/admin/transit/commutes', ({ body, query }) => {
     const { fields, value } = validateCommute(null, body ?? {});
     if (!('providerId' in (body ?? {}))) value.providerId = 'efa-bw';
     if (Object.keys(fields).length) return invalid(fields);
     if (commutes.length >= 50) return mock.error(409, 'limit_reached');
     const created = { ...value, id: String(nextCommute++), version: 0 };
     commutes.push(created);
-    return mock.json(201, decorate(created));
+    return mock.json(201, decorate(created, query.zone || mock.timeZone));
   });
-  mock.route('GET', '/api/admin/transit/commutes/:id', ({ params }) => {
+  mock.route('GET', '/api/admin/transit/commutes/:id', ({ params, query }) => {
     const c = commutes.find((x) => x.id === params.id);
-    return c ? decorate(c) : mock.error(404, 'not_found');
+    return c ? decorate(c, query.zone || mock.timeZone) : mock.error(404, 'not_found');
   });
-  mock.route('PUT', '/api/admin/transit/commutes/:id', ({ params, body }) => {
+  mock.route('PUT', '/api/admin/transit/commutes/:id', ({ params, body, query }) => {
     const i = commutes.findIndex((x) => x.id === params.id);
     if (i < 0) return mock.error(404, 'not_found');
     if (!Number.isInteger(body?.version) || body.version < 0) return invalid({ version: 'required, a whole number' });
-    if (body.version !== commutes[i].version) return mock.error(409, 'conflict', { message: 'The commute was changed in the meantime', current: decorate(commutes[i]) });
+    if (body.version !== commutes[i].version) return mock.error(409, 'conflict', { message: 'The commute was changed in the meantime', current: decorate(commutes[i], query.zone || mock.timeZone) });
     const { fields, value } = validateCommute(commutes[i], body);
     if (Object.keys(fields).length) return invalid(fields);
     commutes[i] = { ...value, version: commutes[i].version + 1 };
-    return decorate(commutes[i]);
+    return decorate(commutes[i], query.zone || mock.timeZone);
   });
   mock.route('DELETE', '/api/admin/transit/commutes/:id', ({ params }) => {
     const i = commutes.findIndex((x) => x.id === params.id);

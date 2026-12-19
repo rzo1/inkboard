@@ -237,5 +237,15 @@
   "transit.server.noProvider": "This provider no longer exists.",
   "transit.server.unknownPerson": "A selected person no longer exists.",
   "transit.server.keyAndHeader": "API key and header name belong together.",
-  "transit.server.reenter": "The server address changed: please enter it again."
+  "transit.server.reenter": "The server address changed: please enter it again.",
+  "transit.persons.unknown": "Persons not loaded",
+  "transit.persons.loadFailed": "The persons could not be loaded just now. Saving keeps the assignment as it is (new commutes belong to the household). Reload the page later to change it.",
+  "transit.server.persons": "Please choose persons from the list.",
+  "transit.server.product": "Unknown product.",
+  "transit.server.tooLong": "This text is too long.",
+  "transit.server.entryTooLong": "An entry is too long or contains a line break.",
+  "transit.server.tooMany": "Too many entries (at most 20).",
+  "transit.server.controlChars": "Please without line breaks or control characters.",
+  "transit.server.version": "This page is out of date. Please reload.",
+  "transit.server.range": "Please enter a whole number from {min} to {max}."
 }

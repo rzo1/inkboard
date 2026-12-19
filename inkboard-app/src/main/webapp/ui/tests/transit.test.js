@@ -2,7 +2,7 @@
 // Runs under node (scripts/test-frontend.sh) and in the browser (ui/tests/index.html); DOM-only tests call
 // skip('needs a DOM') when `typeof document === 'undefined'`.
 import { ok, equal, deepEqual, skip } from './assert.js';
-import { routes, renderPreview } from '../sections/transit.js';
+import { routes, renderPreview, personIdsOf } from '../sections/transit.js';
 import {
   parseLines, linesProblem, windowProblem, isOvernight, windowLabel, sortWindows, normalizeWindow, commuteBody, commuteState,
   commutePersons, providerState, sameOrigin, hostOf, baseUrlProblem, headerProblem, providerProblems, providerBody, secretsAfter,
@@ -253,6 +253,28 @@ export const tests = {
     equal(m['API key and header name must be set together'], 'transit.server.keyAndHeader');
     equal(m['is required'], 'common.validation.required');
     deepEqual(serverNames(err), { 'windows[1].start': 'windows' });
+  },
+
+  'fix round 1: unmapped server texts get a localized message, ranges keep their bounds'() {
+    const err = { fields: {
+      personIds: 'must be a list of person ids', walkingMinutes: 'must be a whole number from 0 to 180', version: 'required, a whole number from 0 to 2147483647',
+      lines: 'at most 20 entries', via: 'entries must have at most 100 characters, no line breaks', name: 'something the UI has never heard of',
+    } };
+    const m = serverMessages(err, (k, p) => `${k}|${JSON.stringify(p ?? {})}`);
+    equal(m['must be a list of person ids'], 'transit.server.persons');
+    equal(m['must be a whole number from 0 to 180'], 'transit.server.range|{"min":"0","max":"180"}');
+    equal(m['required, a whole number from 0 to 2147483647'], 'transit.server.version');
+    equal(m['at most 20 entries'], 'transit.server.tooMany');
+    equal(m['entries must have at most 100 characters, no line breaks'], 'transit.server.entryTooLong');
+    equal(m['something the UI has never heard of'], 'common.validation.invalid');
+    for (const v of Object.values(m)) ok(/^(transit|common)\./.test(v), `no raw server text: ${v}`);
+  },
+
+  'fix round 1: commuteBody takes person ids as a list and leaves them out when unknown'() {
+    const base = { name: 'X', providerId: 'efa', stopId: 's', stopName: 'S' };
+    deepEqual(commuteBody({ ...base, personIds: ['p1'] }, []).personIds, ['p1']);
+    deepEqual(commuteBody({ ...base, personIds: [] }, []).personIds, []);
+    ok(!('personIds' in commuteBody(base, [])), 'no personIds key = the server keeps the stored riders');
   },
 
   async 'mock: commutes list with active state, create, update with version, conflict, preview, delete'() {
@@ -529,6 +551,131 @@ export const tests = {
     try {
       await routes[':id'](ctx);
       ok(view.querySelector('.ui-empty a[href="#/transit"]'));
+    } finally {
+      dispose();
+    }
+  },
+  async 'ADVERSARY DOM: with exactly one person the detail saves personIds as ids, not "true"'(env) {
+    needDom();
+    const { ctx, view, mock, dispose } = await fakeCtx(env, { params: { id: '1' } });
+    try {
+      mock.persons.splice(1); // a one-person household
+      const only = String(mock.persons[0].id);
+      const c0 = mock.state.transit.commutes.find((x) => x.id === '1');
+      c0.personIds = [];
+      await routes[':id'](ctx);
+      const boxes = view.querySelectorAll('input[name="personIds"]');
+      equal(boxes.length, 1, 'one person toggle');
+      boxes[0].checked = true;
+      boxes[0].dispatchEvent(new Event('change', { bubbles: true }));
+      document.querySelector('.ui-savebar.is-visible .is-primary').click();
+      await tick(300);
+      const put = mock.log.filter((e) => e.method === 'PUT').at(-1);
+      deepEqual(put.body.personIds, [only]);
+    } finally {
+      dispose();
+    }
+  },
+  async 'ADVERSARY DOM: a failed persons load must not wipe the riders on save'(env) {
+    needDom();
+    const { ctx, view, mock, dispose } = await fakeCtx(env, { params: { id: '1' } });
+    try {
+      const before = [...mock.state.transit.commutes.find((x) => x.id === '1').personIds];
+      ok(before.length > 0, 'fixture commute has riders');
+      ctx.data.persons = async () => { const e = new Error('busy'); e.kind = 'busy'; throw e; };
+      await routes[':id'](ctx);
+      const lines = view.querySelector('textarea[name="lines"]');
+      lines.value = 'RE9';
+      lines.dispatchEvent(new Event('input', { bubbles: true }));
+      document.querySelector('.ui-savebar.is-visible .is-primary').click();
+      await tick(300);
+      const put = mock.log.filter((e) => e.method === 'PUT').at(-1);
+      ok(!put || !('personIds' in put.body) || put.body.personIds.length === before.length, `riders sent: ${JSON.stringify(put?.body?.personIds)}`);
+      deepEqual(mock.state.transit.commutes.find((x) => x.id === '1').personIds, before);
+    } finally {
+      dispose();
+    }
+  },
+  async 'fix round 1: with one person the add sheet posts the person id (and the zone), not "true"'(env) {
+    needDom();
+    const { ctx, view, mock, calls, dispose } = await fakeCtx(env);
+    try {
+      mock.persons.splice(1);
+      const only = String(mock.persons[0].id);
+      await routes[''](ctx);
+      view.querySelector('#transit-add, .transit-add-row').click();
+      const sheet = await until(() => document.querySelector('dialog.transit-sheet[open]'));
+      const boxes = sheet.querySelectorAll('input[name="personIds"]');
+      equal(boxes.length, 1);
+      boxes[0].checked = true;
+      const name = sheet.querySelector('input[name="name"]');
+      name.value = 'Allein';
+      name.dispatchEvent(new Event('input', { bubbles: true }));
+      const id = sheet.querySelector('input[name="stopId"]');
+      id.value = 'de:99001:100';
+      id.dispatchEvent(new Event('input', { bubbles: true }));
+      sheet.querySelector('button[type="submit"]').click();
+      await until(() => calls.go.length || mock.log.some((e) => e.method === 'POST' && e.path.endsWith('/commutes')));
+      const post = mock.log.filter((e) => e.method === 'POST' && e.path.endsWith('/commutes')).at(-1);
+      deepEqual(post.body.personIds, [only]);
+      equal(post.query.zone ?? new URLSearchParams(post.query).get('zone'), 'Europe/Berlin');
+      await tick(50);
+      const created = mock.state.transit.commutes.find((c) => c.name === 'Allein');
+      deepEqual(created.personIds, [only]);
+    } finally {
+      dispose();
+    }
+  },
+  async 'fix round 1: one person unticked saves [] and the detail GET and PUT carry the household zone'(env) {
+    needDom();
+    const { ctx, view, mock, dispose } = await fakeCtx(env, { params: { id: '1' } });
+    try {
+      mock.persons.splice(1);
+      await routes[':id'](ctx);
+      const get = mock.log.filter((e) => e.method === 'GET' && e.path.endsWith('/commutes/1')).at(-1);
+      equal(get.query.zone ?? new URLSearchParams(get.query).get('zone'), 'Europe/Berlin');
+      const box = view.querySelector('input[name="personIds"]');
+      ok(box.checked, 'p1 rides commute 1');
+      box.checked = false;
+      box.dispatchEvent(new Event('change', { bubbles: true }));
+      document.querySelector('.ui-savebar.is-visible .is-primary').click();
+      await until(() => mock.log.some((e) => e.method === 'PUT'));
+      const put = mock.log.filter((e) => e.method === 'PUT').at(-1);
+      deepEqual(put.body.personIds, []);
+      equal(put.query.zone ?? new URLSearchParams(put.query).get('zone'), 'Europe/Berlin');
+      ok(personIdsOf(view) !== null);
+    } finally {
+      dispose();
+    }
+  },
+  async 'fix round 1: failed persons show a warning on detail and list, never "Haushalt" for riders'(env) {
+    needDom();
+    const { ctx, view, dispose } = await fakeCtx(env, { params: { id: '1' } });
+    try {
+      ctx.data.persons = async () => { const e = new Error('busy'); e.kind = 'busy'; throw e; };
+      await routes[':id'](ctx);
+      ok(view.querySelector('.transit-persons-failed'), 'warning in the persons field');
+      equal(view.querySelectorAll('input[name="personIds"]').length, 0);
+      equal(personIdsOf(view), null);
+      ok(view.querySelector('.transit-summary').textContent.includes('Personen nicht geladen'), view.querySelector('.transit-summary').textContent);
+      await routes[''](ctx);
+      const row = view.querySelector('.transit-row[data-id="1"]');
+      ok(row.textContent.includes('Personen nicht geladen'), row.textContent);
+    } finally {
+      dispose();
+    }
+  },
+  async 'fix round 1: on a narrow viewport the live preview comes before the form groups'(env) {
+    needDom();
+    const { ctx, view, dispose } = await fakeCtx(env, { params: { id: '1' } });
+    try {
+      await routes[':id'](ctx);
+      const preview = view.querySelector('.transit-preview');
+      const general = view.querySelector('input[name="name"]');
+      const wide = window.matchMedia('(min-width: 1024px)').matches;
+      const before = Boolean(preview.compareDocumentPosition(general) & Node.DOCUMENT_POSITION_FOLLOWING);
+      equal(before, !wide, `preview before the general group on ${wide ? 'wide' : 'narrow'} viewports only`);
+      ok(preview.closest(wide ? '.transit-preview-side' : '.transit-preview-top'));
     } finally {
       dispose();
     }

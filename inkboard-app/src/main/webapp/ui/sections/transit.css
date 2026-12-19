@@ -152,3 +152,8 @@
 @media (prefers-reduced-motion: reduce) {
   .transit-filter-chev { transition: none; }
 }
+
+/* persons that could not be loaded; the live preview above the form in one column */
+.transit-persons-failed { display: flex; gap: 8px; align-items: flex-start; color: var(--ui-text); }
+.transit-persons-failed .ui-icon { flex: none; margin-top: 3px; color: var(--ui-warn); }
+.transit-preview-top:empty, .transit-preview-side:empty { display: none; }

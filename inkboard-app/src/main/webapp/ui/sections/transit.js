@@ -19,7 +19,7 @@
 // status with backoff; resolver-guard state; attribution. Secrets are stored encrypted by the server as before.
 
 import {
-  h, icon, uid, button, busy, group, list, row, card, field, checkbox, help, openSheet, toast, saveBar, readForm,
+  h, tr, icon, uid, button, busy, group, list, row, card, field, checkbox, help, openSheet, toast, saveBar, readForm,
   segmented, weekdayPicker, timeField, personMarker, emptyState, loadInto, dangerZone, applyServerErrors, errorText,
   errorState, setFieldError, formAlert, parseTime,
 } from '../components/index.js';
@@ -37,25 +37,33 @@ const PROVIDER_STATE = {
   failing: { tone: 'warn', icon: 'exclamation-triangle-fill' },
   disabled: { tone: 'muted', icon: 'dash-circle' },
 };
+/** Two columns on the detail page (same breakpoint as .transit-cols in transit.css). */
+const WIDE = '(min-width: 1024px)';
 const COMMUTE_BADGE = { active: 'ok', disabled: null, noWindows: 'warn', idle: null };
 
 // ------------------------------------------------------------------ data
 
+/**
+ * The household's persons, or null when they could not be loaded (busy, offline, …). null is not "no persons": the
+ * pages then show that the riders are unknown, and a save leaves the stored riders alone (no personIds in the body).
+ */
 async function loadPersons(ctx) {
   try {
     return await ctx.data.persons();
   } catch (err) {
     if (err?.name === 'AbortError') throw err;
-    return []; // the commute still loads; its persons show as ids are unknown -> household marker
+    return null;
   }
 }
 
-const getCommutes = (ctx) => ctx.api.request('GET', `${API}/commutes`, { query: { zone: ctx.timeZone }, signal: ctx.signal });
+/** The zone the server computes "active" and the next window in (the household's, as on the list). */
+const zoneQuery = (ctx) => (ctx.timeZone ? { zone: ctx.timeZone } : {});
+const getCommutes = (ctx) => ctx.api.request('GET', `${API}/commutes`, { query: zoneQuery(ctx), signal: ctx.signal });
 const getProviders = (ctx) => ctx.api.request('GET', `${API}/providers`, { signal: ctx.signal });
 
 /** Applies server field errors to a form with the section's names and messages. */
 function showServerErrors(form, err) {
-  applyServerErrors(form, err, { names: serverNames(err), messages: serverMessages(err) });
+  applyServerErrors(form, err, { names: serverNames(err), messages: serverMessages(err, (k, p) => tr(k, p)) });
 }
 
 // ------------------------------------------------------------------ small building blocks
@@ -75,8 +83,9 @@ function peopleLead(people) {
   return h('span', { class: ['transit-people', people.length > 1 && 'is-many'] }, shown, more);
 }
 
-/** Who rides: "Anna, Ben" or "Haushalt". */
-function peopleText(ctx, people) {
+/** Who rides: "Anna, Ben" or "Haushalt"; "Personen nicht geladen" when the persons are unknown (persons null). */
+function peopleText(ctx, people, c, persons) {
+  if (persons === null && c?.personIds?.length) return ctx.t('transit.persons.unknown');
   return people.length ? people.map((p) => p.name).join(', ') : ctx.t('common.person.shared');
 }
 
@@ -109,17 +118,45 @@ function toggleChip({ name, value, label, checked, lead }) {
       icon('check-lg', { class: 'transit-toggle-check' })));
 }
 
-/** Persons choice: one toggle per person (active ones, plus inactive ones that are selected). Empty = household. */
+/**
+ * Persons choice: one toggle per person (active ones, plus inactive ones that are selected). Empty = household.
+ * persons null (could not be loaded): no toggles, a warning instead; personIdsOf() then answers null.
+ */
 function personsPicker(ctx, persons, selected) {
   const ids = (selected ?? []).map(String);
   const legendId = uid('transit-persons');
+  if (persons === null) {
+    return h('fieldset', { class: 'transit-choice transit-persons', dataset: { persons: 'unknown' }, 'aria-labelledby': legendId, 'aria-describedby': `${legendId}-hint` },
+      h('legend', { class: 'ui-label', id: legendId, text: ctx.t('transit.persons.label') }),
+      h('p', { class: 'ui-hint transit-persons-failed', id: `${legendId}-hint`, role: 'status' }, icon('exclamation-triangle-fill'),
+        h('span', { text: ctx.t('transit.persons.loadFailed') })));
+  }
   const visible = persons.filter((p) => p.active !== false || ids.includes(String(p.id)));
-  return h('fieldset', { class: 'transit-choice', 'aria-labelledby': legendId, 'aria-describedby': `${legendId}-hint` },
+  return h('fieldset', { class: 'transit-choice transit-persons', dataset: { persons: 'loaded' }, 'aria-labelledby': legendId, 'aria-describedby': `${legendId}-hint` },
     h('legend', { class: 'ui-label', id: legendId, text: ctx.t('transit.persons.label') }),
     visible.length
       ? h('div', { class: 'transit-toggles' }, visible.map((p) => toggleChip({ name: 'personIds', value: String(p.id), label: p.name, checked: ids.includes(String(p.id)), lead: personMarker(p, { size: 'sm' }) })))
       : null,
     h('p', { class: 'ui-hint', id: `${legendId}-hint`, text: visible.length ? ctx.t('transit.persons.hint') : ctx.t('transit.persons.none') }));
+}
+
+/**
+ * The checked person ids of a form's persons picker (a list, also with a single toggle: readForm reads a lone
+ * checkbox as "true"/"false"), or null when the persons could not be loaded (the stored riders stay as they are).
+ */
+export function personIdsOf(form) {
+  const picker = form.querySelector('.transit-persons');
+  if (!picker || picker.dataset.persons !== 'loaded') return null;
+  return [...picker.querySelectorAll('input[name="personIds"]')].filter((c) => c.checked && !c.disabled).map((c) => c.value);
+}
+
+/** The form values for commuteBody: readForm plus the person ids as a list (or none, see personIdsOf). */
+function commuteValues(form) {
+  const v = readForm(form);
+  delete v.personIds;
+  const ids = personIdsOf(form);
+  if (ids) v.personIds = ids;
+  return v;
 }
 
 /** Products filter: one toggle per product. Empty = all. */
@@ -430,7 +467,7 @@ function renderList(ctx, commutes, persons, providers) {
             title: c.name,
             badge: commuteBadge(ctx, c),
             sub: h('span', { class: 'transit-row-sub' },
-              h('span', { text: [peopleText(ctx, people), c.stopName, ctx.t('transit.walking', { minutes: c.walkingMinutes })].join(' · ') }),
+              h('span', { text: [peopleText(ctx, people, c, persons), c.stopName, ctx.t('transit.walking', { minutes: c.walkingMinutes })].join(' · ') }),
               windowChips(ctx, c.windows),
               next ? h('span', { class: 'transit-row-next', text: next }) : null),
             lead: peopleLead(people),
@@ -506,9 +543,9 @@ async function addFlow(ctx) {
     },
     onOpen: () => stop?.update(),
     onSubmit: async (form) => {
-      const v = readForm(form);
+      const v = commuteValues(form);
       try {
-        return await ctx.api.request('POST', `${API}/commutes`, { body: commuteBody({ ...v, enabled: 'true' }, [DEFAULT_WINDOW]) });
+        return await ctx.api.request('POST', `${API}/commutes`, { query: zoneQuery(ctx), body: commuteBody({ ...v, enabled: 'true' }, [DEFAULT_WINDOW]) });
       } catch (err) {
         if (err?.kind !== 'validation') throw err;
         showServerErrors(form, err);
@@ -555,7 +592,7 @@ async function detailPage(ctx) {
   const body = ctx.page({ title: ctx.t('transit.detail.title') });
   const id = ctx.params.id;
   const data = await loadDetail(ctx, body, () => Promise.all([
-    ctx.api.request('GET', `${API}/commutes/${enc(id)}`, { signal: ctx.signal }), loadPersons(ctx), getProviders(ctx),
+    ctx.api.request('GET', `${API}/commutes/${enc(id)}`, { query: zoneQuery(ctx), signal: ctx.signal }), loadPersons(ctx), getProviders(ctx),
   ]), 'commute');
   if (!data) return;
   renderDetail(ctx, body, ...data);
@@ -607,14 +644,18 @@ function renderDetail(ctx, body, commute, persons, providers) {
   });
 
   const preview = previewCard(ctx, c, () => bar.isDirty());
+  // The live preview is a primary element: on phones and tablets (one column) it comes right after the summary, on
+  // wide screens it heads the second column. The node moves in the DOM, so focus order follows the visual order.
+  const previewTop = h('div', { class: 'transit-preview-top' });
+  const previewSide = h('div', { class: 'transit-preview-side' });
 
-  form.append(h('div', { class: 'transit-cols' },
+  form.append(previewTop, h('div', { class: 'transit-cols' },
     h('div', { class: 'transit-col' },
       group({ title: ctx.t('transit.section.general'), children: h('div', { class: 'ui-fields' }, name, personsPicker(ctx, persons, c.personIds), enabled) }),
       group({ title: ctx.t('transit.section.stop'), children: h('div', { class: 'ui-fields' }, provider, ...stop.nodes) }),
       group({ title: ctx.t('transit.windows.title'), footer: ctx.t('transit.windows.footer'), children: windows.node })),
     h('div', { class: 'transit-col' },
-      preview.node,
+      previewSide,
       group({ title: ctx.t('transit.section.display'), children: h('div', { class: 'ui-fields' }, h('div', { class: 'ui-fields-2' }, walking, rows), filters) }),
       group({ title: ctx.t('transit.section.refresh'), footer: ctx.t('transit.section.refreshFooter'), children: h('div', { class: 'ui-fields' }, h('div', { class: 'ui-fields-2' }, lead, refresh)) }))));
 
@@ -622,10 +663,10 @@ function renderDetail(ctx, body, commute, persons, providers) {
     form,
     ctx,
     onSave: async () => {
-      const v = readForm(form);
+      const v = commuteValues(form);
       let updated;
       try {
-        updated = await ctx.api.request('PUT', `${API}/commutes/${enc(c.id)}`, { body: commuteBody(v, windows.get(), { version: c.version }) });
+        updated = await ctx.api.request('PUT', `${API}/commutes/${enc(c.id)}`, { query: zoneQuery(ctx), body: commuteBody(v, windows.get(), { version: c.version }) });
       } catch (err) {
         if (err?.kind === 'conflict') {
           formAlert(form, ctx.t('transit.conflict.text'));
@@ -650,7 +691,7 @@ function renderDetail(ctx, body, commute, persons, providers) {
   });
 
   function renderSummary() {
-    summarySlot.replaceChildren(summaryCard(ctx, c, commutePersons(c, persons), providers));
+    summarySlot.replaceChildren(summaryCard(ctx, c, commutePersons(c, persons), providers, persons));
   }
 
   body.replaceChildren(
@@ -667,6 +708,14 @@ function renderDetail(ctx, body, commute, persons, providers) {
       },
     }] }),
   );
+  const wide = typeof window.matchMedia === 'function' ? window.matchMedia(WIDE) : null;
+  const placePreview = () => {
+    const slot = wide?.matches ? previewSide : previewTop;
+    if (preview.node.parentNode !== slot) slot.append(preview.node);
+  };
+  placePreview();
+  wide?.addEventListener?.('change', placePreview);
+  ctx.onCleanup(() => wide?.removeEventListener?.('change', placePreview));
   stop.update();
   updateFilterSummary();
   renderSummary();
@@ -674,7 +723,7 @@ function renderDetail(ctx, body, commute, persons, providers) {
 }
 
 /** State of a commute: active now / next window / switched off / no windows, persons, provider, refresh in windows. */
-function summaryCard(ctx, c, people, providers) {
+function summaryCard(ctx, c, people, providers, persons) {
   const state = commuteState(c);
   const prov = providers.find((p) => p.id === c.providerId);
   const chips = [];
@@ -684,7 +733,7 @@ function summaryCard(ctx, c, people, providers) {
   if (state === 'idle') chips.push(h('span', { class: 'ui-status is-muted' }, icon('clock'), h('span', { text: ctx.t('transit.state.idle') })));
   const facts = [];
   const fact = (label, value) => facts.push(h('div', { class: 'transit-fact' }, h('dt', { text: label }), h('dd', {}, value)));
-  fact(ctx.t('transit.summary.who'), h('span', { class: 'transit-who' }, peopleLead(people), h('span', { text: peopleText(ctx, people) })));
+  fact(ctx.t('transit.summary.who'), h('span', { class: 'transit-who' }, peopleLead(people), h('span', { text: peopleText(ctx, people, c, persons) })));
   fact(ctx.t('transit.summary.stop'), c.stopName || c.stopId);
   if (state !== 'disabled' && c.nextWindowStart && !c.active) fact(ctx.t('transit.summary.next'), whenText(ctx, c.nextWindowStart));
   fact(ctx.t('transit.summary.provider'), prov ? prov.name : c.providerId);

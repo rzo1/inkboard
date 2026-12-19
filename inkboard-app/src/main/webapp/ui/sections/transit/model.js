@@ -140,11 +140,13 @@ export function commuteBody(v, windows, o = {}) {
   const stopName = String(v.stopName ?? '').trim();
   const body = {
     name: String(v.name ?? '').trim(),
-    personIds: csv(v.personIds),
     providerId: String(v.providerId ?? ''),
     stopId,
     stopName: stopName || stopId,
   };
+  // personIds only when the form knows them: a list of ids (the section collects them), or a CSV of checkbox values.
+  // Absent = keep the stored riders (the persons could not be loaded).
+  if ('personIds' in v) body.personIds = Array.isArray(v.personIds) ? v.personIds.map(String) : csv(v.personIds);
   if ('destinations' in v) body.destinations = parseLines(v.destinations);
   if ('via' in v) body.via = parseLines(v.via);
   if ('lines' in v) body.lines = parseLines(v.lines);
@@ -353,16 +355,37 @@ export const SERVER_MESSAGES = [
   ['http or https URL', 'common.validation.url'],
   ['user name, query or fragment', 'transit.validation.urlExtra'],
   ['at most 8 windows', 'transit.windows.tooMany'],
-  ['at most 20 entries', 'transit.validation.tooMany'],
+  ['at most 20 entries', 'transit.server.tooMany'],
+  ['must be a list of person ids', 'transit.server.persons'],
+  ['at most 30 persons', 'transit.server.persons'],
+  ['unknown product', 'transit.server.product'],
+  ['must have at most', 'transit.server.tooLong'],
+  ['entries must have at most', 'transit.server.entryTooLong'],
+  ['line breaks or control characters', 'transit.server.controlChars'],
+  ['required, a whole number', 'transit.server.version'],
 ];
 
-/** {serverText: messageKey} for the problems of an ApiError (see SERVER_MESSAGES). */
-export function serverMessages(err) {
+/** "must be a whole number from 0 to 180" (Inputs.integer): the range, for a localized message with {min, max}. */
+const RANGE = /whole number from (-?\d+) to (-?\d+)/;
+
+/**
+ * {serverText: messageKey or text} for the problems of an ApiError, so that no English server text reaches the UI:
+ * known fragments (SERVER_MESSAGES; the longest match wins), number ranges with their bounds (needs `t`), and the
+ * generic "invalid" message for everything else.
+ * @param {object} err ApiError
+ * @param {(key: string, params?: object) => string} [t] translator for messages with parameters
+ */
+export function serverMessages(err, t) {
   const out = {};
   for (const text of Object.values(err?.fields ?? {})) {
     if (typeof text !== 'string') continue;
-    const hit = SERVER_MESSAGES.find(([frag]) => text.includes(frag));
-    if (hit) out[text] = hit[1];
+    const range = RANGE.exec(text);
+    if (range && t && !text.includes('required')) {
+      out[text] = t('transit.server.range', { min: range[1], max: range[2] });
+      continue;
+    }
+    const hits = SERVER_MESSAGES.filter(([frag]) => text.includes(frag)).sort((a, b) => b[0].length - a[0].length);
+    out[text] = hits.length ? hits[0][1] : 'common.validation.invalid';
   }
   return out;
 }

@@ -237,5 +237,15 @@
   "transit.server.noProvider": "Diesen Anbieter gibt es nicht mehr.",
   "transit.server.unknownPerson": "Eine gewählte Person gibt es nicht mehr.",
   "transit.server.keyAndHeader": "API-Schlüssel und Header-Name gehören zusammen.",
-  "transit.server.reenter": "Die Server-Adresse hat sich geändert: bitte erneut eintragen."
+  "transit.server.reenter": "Die Server-Adresse hat sich geändert: bitte erneut eintragen.",
+  "transit.persons.unknown": "Personen nicht geladen",
+  "transit.persons.loadFailed": "Die Personen konnten gerade nicht geladen werden. Beim Speichern bleibt die Zuordnung unverändert (neue Strecken gelten für den Haushalt). Seite später neu laden, um sie zu ändern.",
+  "transit.server.persons": "Bitte Personen aus der Liste wählen.",
+  "transit.server.product": "Unbekanntes Verkehrsmittel.",
+  "transit.server.tooLong": "Dieser Text ist zu lang.",
+  "transit.server.entryTooLong": "Ein Eintrag ist zu lang oder enthält einen Zeilenumbruch.",
+  "transit.server.tooMany": "Zu viele Einträge (höchstens 20).",
+  "transit.server.controlChars": "Bitte ohne Zeilenumbrüche oder Steuerzeichen.",
+  "transit.server.version": "Die Seite ist nicht mehr aktuell. Bitte neu laden.",
+  "transit.server.range": "Bitte eine ganze Zahl von {min} bis {max} eingeben."
 }
