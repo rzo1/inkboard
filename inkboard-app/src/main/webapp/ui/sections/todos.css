@@ -1,2 +1,96 @@
-/* Section "Aufgaben" (todos): loaded by the router when the section opens. Scope every rule to the section,
-   e.g. [data-section="todos"] .todos-… or classes prefixed "todos-". */
+/* Section "Aufgaben" (todos). Every rule is scoped to a class starting with "todos-" (README rule 3); the item sheet
+   lives in <body> and carries the class "todos-sheet". */
+
+.todos-chips { margin: 0 0 18px; }
+
+.todos-group-head h2 { display: flex; align-items: center; gap: 8px; }
+.todos-group-head .todos-count { font-size: 0.9375rem; color: var(--ui-muted); padding-right: 12px; font-variant-numeric: tabular-nums; }
+
+/* ---------------------------------------------------------------- rows */
+.todos-list > .todos-item { position: relative; display: flex; align-items: stretch; background: var(--ui-surface); }
+.todos-list > .todos-item + .todos-item { box-shadow: inset 0 1px 0 0 var(--ui-line); }
+.todos-item.is-overdue::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--ui-danger);
+}
+
+.todos-grip {
+  flex: none; width: 28px; display: grid; place-items: center; margin-left: 4px; color: var(--ui-muted);
+  cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.todos-grip .ui-icon { width: 18px; height: 18px; vertical-align: 0; }
+.todos-list.is-reordering .todos-grip { cursor: grabbing; }
+.todos-item.is-dragging { z-index: 2; box-shadow: var(--ui-shadow-lift), 0 0 0 1px var(--ui-line); border-radius: var(--ui-radius-sm); }
+.todos-list.is-reordering { user-select: none; -webkit-user-select: none; overflow: visible; }
+
+.todos-check {
+  flex: none; width: 48px; min-height: var(--ui-row); display: grid; place-items: center; padding: 0; margin: 0;
+  border: 0; background: transparent; color: inherit; cursor: pointer; border-radius: var(--ui-radius-sm);
+}
+.todos-item > .todos-check:first-child { width: 56px; padding-left: 8px; }
+.todos-check:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: -4px; }
+.todos-box {
+  width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  box-shadow: inset 0 0 0 2px var(--ui-field); background: var(--ui-surface); color: transparent;
+}
+.todos-box .ui-icon { width: 16px; height: 16px; vertical-align: 0; }
+.todos-check:hover .todos-box { box-shadow: inset 0 0 0 2px var(--ui-accent); }
+.todos-check[aria-checked="true"] .todos-box { background: var(--ui-accent); box-shadow: none; color: var(--ui-on-accent); }
+
+.todos-open {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: var(--ui-row);
+  padding: 8px 16px 8px 4px; margin: 0; border: 0; background: transparent; color: var(--ui-ink); font: inherit; text-align: left; cursor: pointer;
+}
+.todos-open:hover { background: var(--ui-surface-2); }
+.todos-open:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: -3px; border-radius: var(--ui-radius-sm); }
+.todos-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.todos-title { font-weight: 500; overflow-wrap: anywhere; }
+.todos-prio {
+  display: inline-flex; align-items: center; gap: 3px; padding: 0 7px; white-space: nowrap; border-radius: 999px;
+  font-size: 0.8125rem; font-weight: 700; background: var(--ui-warn-soft); color: var(--ui-warn); vertical-align: 1px;
+}
+.todos-prio .ui-icon { width: 12px; height: 12px; vertical-align: 0; }
+.todos-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; font-size: 0.9375rem; color: var(--ui-muted); min-width: 0; }
+.todos-sub .ui-icon { width: 14px; height: 14px; flex: none; vertical-align: 0; }
+.todos-due, .todos-note { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; }
+.todos-due.is-overdue { color: var(--ui-danger); font-weight: 650; }
+.todos-due.is-today { color: var(--ui-ink); font-weight: 600; }
+.todos-note > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+.todos-item.is-done .todos-title-text { text-decoration: line-through; color: var(--ui-muted); }
+
+.todos-none { margin: 0; padding: 14px 16px; border-radius: var(--ui-radius); background: var(--ui-surface); box-shadow: 0 0 0 1px var(--ui-line); color: var(--ui-muted); }
+.todos-alldone {
+  display: flex; align-items: center; gap: 12px; margin: 0 0 28px; padding: 16px; border-radius: var(--ui-radius);
+  background: var(--ui-ok-soft); color: var(--ui-ok); font-weight: 600;
+}
+.todos-alldone p { margin: 0; }
+.todos-alldone .ui-icon { width: 24px; height: 24px; flex: none; }
+.todos-done-foot { margin: 6px 0 0 4px; }
+
+/* ---------------------------------------------------------------- quick add: fixed above the tab bar (thumb reach) */
+.todos-quickbar {
+  position: fixed; z-index: 1015; left: calc(12px + var(--safe-left)); right: calc(12px + var(--safe-right));
+  bottom: calc(var(--ui-tabbar-h) + var(--safe-bottom) + 8px);
+  display: grid; gap: 6px; padding: 8px; border-radius: 16px;
+  background: var(--ui-surface); box-shadow: var(--ui-shadow-lift), 0 0 0 1px var(--ui-line);
+}
+.todos-quickbar[hidden] { display: none; }
+.todos-quick-row { display: flex; align-items: center; gap: 8px; }
+.todos-quick-input { flex: 1; min-width: 0; }
+.todos-quick-owner { flex: none; width: auto; max-width: 9.5rem; }
+.todos-quick-error { padding: 2px 6px 0; }
+@media (min-width: 768px) {
+  .todos-quickbar { bottom: 20px; left: calc(var(--ui-rail-w) + var(--safe-left) + 32px); right: calc(32px + var(--safe-right)); max-width: 60rem; margin: 0 auto; }
+  .todos-quick-owner { max-width: 14rem; }
+}
+@media (min-width: 1024px) {
+  body:not(.ui-rail) .todos-quickbar { left: calc(var(--ui-sidebar-w) + var(--safe-left) + 32px); }
+}
+
+/* ---------------------------------------------------------------- the item sheet */
+.todos-sheet .todos-due-fields { align-items: start; }
+.todos-sheet .todos-due-clear { justify-self: start; margin-top: -8px; }
+.todos-sheet .todos-due-clear[hidden] { display: none; }
+.todos-sheet .todos-order { display: grid; gap: 8px; }
+.todos-sheet .todos-order-buttons { display: flex; gap: 8px; }
+.todos-sheet .todos-order-buttons .ui-btn { flex: 1 1 0; }

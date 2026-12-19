@@ -71,8 +71,9 @@ public class TodoResource {
 
     @DELETE
     @Path("/{id}")
-    public Response delete(@PathParam("id") String id, @HeaderParam("If-Match") String ifMatch) {
-        return response(api.delete(id, ifMatch));
+    public Response delete(@PathParam("id") String id, @HeaderParam("If-Match") String ifMatch,
+            @QueryParam("version") String version) {
+        return response(api.delete(id, ifMatch, version));
     }
 
     private static Response response(TodoApi.Result result) {
