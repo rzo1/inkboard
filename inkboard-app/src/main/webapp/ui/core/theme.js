@@ -18,4 +18,8 @@ export function setThemePreference(pref) {
   document.documentElement.setAttribute('data-theme-pref', p);
   const dark = p === 'dark' || (p === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-bs-theme', dark ? 'dark' : 'light');
+  for (const m of document.querySelectorAll('meta[name="theme-color"]')) m.setAttribute('content', themeColor(dark));
 }
+
+/** The browser/status bar colour of a scheme: the paper colour of tokens.css. */
+export const themeColor = (dark) => (dark ? '#171614' : '#f6f3ec');
