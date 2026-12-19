@@ -55,6 +55,11 @@ public class ForecastService {
     }
 
     /** Background scheduler only. */
+    /** When the scheduler fetches this station next at the earliest (status page). */
+    public java.time.Instant nextRefresh(Station station) {
+        return cache.nextRefresh(station);
+    }
+
     public ForecastSnapshot refreshIfDue(Station station) {
         return cache.refreshIfDue(station);
     }

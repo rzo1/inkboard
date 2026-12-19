@@ -36,6 +36,16 @@ public interface DataSourceStatus {
         recordFailure(sourceId, label, at, detail == null || detail.isBlank() ? english : english + " (" + detail + ")");
     }
 
+    /**
+     * When the source is fetched next at the earliest, as far as the module's schedule knows it (interval or retry
+     * back-off after a failure), for the "next fetch" column of the status page. Only updates a source that already
+     * has an entry (a success or a failure was recorded), so a late call cannot bring back a removed source.
+     * {@code null} means "on demand" (for example transit departures, fetched only inside display windows). A time
+     * in the past means "due, at the next scheduler tick". The default does nothing.
+     */
+    default void recordNextAttempt(String sourceId, Instant at) {
+    }
+
     /** Forgets a source that no longer exists (for example a deleted subscription). */
     void remove(String sourceId);
 }

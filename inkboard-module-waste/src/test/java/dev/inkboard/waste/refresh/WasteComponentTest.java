@@ -209,6 +209,8 @@ public class WasteComponentTest {
         assertThat(state.windowFrom()).isEqualTo(LocalDate.of(2026, 12, 7));
         assertThat(state.windowZone()).isEqualTo("Europe/Berlin");
         assertThat(status.last()).containsEntry(sub.sourceId(), "ok");
+        assertThat(status.next()).as("next fetch on the status page: one interval later")
+                .containsEntry(sub.sourceId(), state.lastAttempt().plus(Duration.ofHours(sub.refreshHours())));
         List<StoredPickup> pickups = store.pickups(LocalDate.of(2026, 12, 20), LocalDate.of(2026, 12, 31));
         assertThat(pickups).extracting(p -> p.date() + " " + p.summary()).contains(
                 "2026-12-22 Glas, Depotcontainer", "2026-12-23 Restmüll (verschoben wegen Feiertag)",
@@ -425,6 +427,10 @@ public class WasteComponentTest {
         FetchState failing = new FetchState(null, null, now.minusSeconds(20 * 60), null, now.minusSeconds(20 * 60),
                 "x", "TIMEOUT", 1, null, null, null, null, 0, 0, 0, List.of());
         assertThat(WasteRefresher.due(failing, 24, now)).isTrue();
+        assertThat(WasteRefresher.nextAttempt(never, 24, now)).isEqualTo(now);
+        assertThat(WasteRefresher.nextAttempt(fresh, 24, now)).isEqualTo(now.minusSeconds(3600).plus(Duration.ofHours(24)));
+        assertThat(WasteRefresher.nextAttempt(failing, 24, now)).as("first retry delay after one failure")
+                .isEqualTo(now.minusSeconds(20 * 60).plus(WasteRefresher.FIRST_RETRY));
         WasteSettings.Window window = WasteSettings.window(now, java.time.ZoneId.of("Europe/Berlin"));
         assertThat(WasteRefresher.needsReexpansion(fresh, window, java.time.ZoneId.of("Europe/Berlin"))).isFalse();
         assertThat(WasteRefresher.needsReexpansion(fresh, window, java.time.ZoneId.of("UTC"))).isTrue();

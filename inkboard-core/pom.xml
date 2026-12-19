@@ -150,6 +150,22 @@
           <include>LICENSE.kindle-dash</include>
         </includes>
       </resource>
+      <!-- The version shown on the "Über" page of the admin UI (GET /api/admin/about); the only filtered resource. -->
+      <resource>
+        <directory>${project.basedir}/src/main/resources-filtered</directory>
+        <filtering>true</filtering>
+      </resource>
+      <!-- The license texts the "Über" page shows (GET /api/admin/about/licenses/{id}); the repository root stays the source. -->
+      <resource>
+        <directory>${project.basedir}/..</directory>
+        <targetPath>dev/inkboard/core/about/legal</targetPath>
+        <filtering>false</filtering>
+        <includes>
+          <include>THIRD_PARTY.md</include>
+          <include>LICENSE</include>
+          <include>NOTICE</include>
+        </includes>
+      </resource>
     </resources>
     <plugins>
       <plugin>

@@ -207,6 +207,25 @@ public class CalendarComponentTest {
     }
 
     @Test
+    void theStatusPageLearnsWhenASubscriptionIsFetchedNext() {
+        clock.set(Instant.parse("2026-10-20T08:00:00Z"));
+        Subscription sub = create("{\"name\":\"Chor\",\"kind\":\"ics\",\"url\":\"https://h.example/next.ics\"}");
+        http.then(200, Map.of("Content-Type", List.of("text/calendar")), Fixtures.text("ics/weekly-dst-exdate.ics"));
+        assertThat(refresher.refreshNow(sub.id())).isEqualTo(CalendarRefresher.Result.UPDATED);
+        assertThat(status.next()).as("after a success: the interval later")
+                .containsEntry(sub.sourceId(), clock.instant().plus(Duration.ofMinutes(sub.refreshMinutes())));
+
+        clock.set(clock.instant().plusSeconds(3600));
+        http.then(503, Map.of(), "down");
+        assertThat(refresher.refreshNow(sub.id())).isEqualTo(CalendarRefresher.Result.FAILED);
+        assertThat(status.next()).as("after the first failure: the first retry delay")
+                .containsEntry(sub.sourceId(), clock.instant().plus(CalendarRefresher.FIRST_RETRY));
+
+        refresher.forget(sub.id());
+        assertThat(status.next()).doesNotContainKey(sub.sourceId());
+    }
+
+    @Test
     void icsWeeklySeriesWithExdatesAcrossTheDstChangeIsCachedAtLocalWallTime() {
         clock.set(Instant.parse("2026-10-20T08:00:00Z"));
         Subscription sub = create("{\"name\":\"Chor\",\"kind\":\"ics\",\"url\":\"https://h.example/chor.ics\"}");

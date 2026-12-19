@@ -162,6 +162,7 @@ public class WasteRefresher {
                 if (!view.enabled()) {
                     continue;
                 }
+                status.recordNextAttempt(view.sourceId(), nextAttempt(view.state(), view.refreshHours(), now));
                 if (due(view.state(), view.refreshHours(), now)) {
                     due.add(view);
                 } else if (needsReexpansion(view.state(), window, zone)) {
@@ -275,8 +276,16 @@ public class WasteRefresher {
 
     /** Never tried, interval over, or the retry delay after a failure over (a future attempt counts as due). */
     static boolean due(FetchState state, int refreshHours, Instant now) {
+        return !nextAttempt(state, refreshHours, now).isAfter(now);
+    }
+
+    /**
+     * When a subscription is fetched next at the earliest (the rule of {@link #due}): {@code now} if never tried or
+     * the last attempt lies in the future, else the last attempt plus the interval or the retry delay. Status page.
+     */
+    static Instant nextAttempt(FetchState state, int refreshHours, Instant now) {
         if (state.lastAttempt() == null || state.lastAttempt().isAfter(now)) {
-            return true;
+            return now;
         }
         Duration interval = Duration.ofHours(refreshHours);
         Duration wait = interval;
@@ -285,7 +294,17 @@ public class WasteRefresher {
             Duration retry = FIRST_RETRY.multipliedBy(1L << (failures - 1));
             wait = retry.compareTo(interval) < 0 ? retry : interval;
         }
-        return !Duration.between(state.lastAttempt(), now).minus(wait).isNegative();
+        return state.lastAttempt().plus(wait);
+    }
+
+    /** Tells the status page when the subscription is fetched next (after a fetch, from the stored state). */
+    private void reportNext(Subscription subscription) {
+        try {
+            status.recordNextAttempt(subscription.sourceId(),
+                    nextAttempt(store.state(subscription.id()), subscription.refreshHours(), clock.instant()));
+        } catch (RuntimeException e) {
+            LOG.debug("Next fetch of waste subscription {} not reported: {}", subscription.id(), e.toString());
+        }
     }
 
     /** Stored data whose window start drifted by a week or more, or that was expanded in another zone. */
@@ -357,6 +376,7 @@ public class WasteRefresher {
                     return Result.SKIPPED;
                 }
                 status.recordSuccess(subscription.sourceId(), label, now);
+                reportNext(subscription);
                 LOG.debug("Waste subscription {} refreshed: {} pickups, {} problems", subscription.id(),
                         feed.pickups().size(), feed.problems().size());
                 return Result.UPDATED;
@@ -371,6 +391,7 @@ public class WasteRefresher {
                 return Result.SKIPPED;
             }
             status.recordSuccess(subscription.sourceId(), label, now);
+            reportNext(subscription);
             return Result.UNCHANGED;
         } catch (ParseGate.BusyException e) {
             LOG.debug("Waste subscription {}: parse gate busy, retry at the next tick", subscription.id());
@@ -419,6 +440,7 @@ public class WasteRefresher {
             return;
         }
         status.recordFailure(subscription.sourceId(), label, now, WasteMessages.failure(code), message);
+        reportNext(subscription);
         LOG.info("Waste subscription {} ({}) failed: {} {}", subscription.id(), subscription.name(), code, message);
     }
 

@@ -54,6 +54,28 @@ class RefreshLogicTest {
     }
 
     @Test
+    void theNextAttemptIsExactlyWhenTheSubscriptionTurnsDue() {
+        assertThat(CalendarRefresher.nextAttempt(FetchState.NONE, 30, NOW)).isEqualTo(NOW);
+        Instant tenAgo = NOW.minus(Duration.ofMinutes(10));
+        assertThat(CalendarRefresher.nextAttempt(state(tenAgo, tenAgo, null, 0), 30, NOW))
+                .isEqualTo(tenAgo.plus(Duration.ofMinutes(30)));
+        Instant sixAgo = NOW.minus(Duration.ofMinutes(6));
+        assertThat(CalendarRefresher.nextAttempt(state(sixAgo, null, sixAgo, 2), 120, NOW))
+                .as("10 min after the 2nd failure").isEqualTo(sixAgo.plus(Duration.ofMinutes(10)));
+        assertThat(CalendarRefresher.nextAttempt(state(NOW.plusSeconds(3600), NOW, null, 0), 30, NOW))
+                .as("clock set back").isEqualTo(NOW);
+        // consistent with due() around the boundary
+        for (int failures = 0; failures < 6; failures++) {
+            for (int minutesAgo = 0; minutesAgo <= 130; minutesAgo += 1) {
+                Instant at = NOW.minus(Duration.ofMinutes(minutesAgo));
+                FetchState state = failures == 0 ? state(at, at, null, 0) : state(at, null, at, failures);
+                assertThat(CalendarRefresher.due(state, 120, NOW))
+                        .isEqualTo(!CalendarRefresher.nextAttempt(state, 120, NOW).isAfter(NOW));
+            }
+        }
+    }
+
+    @Test
     void theParseGateLetsOneThroughAndOthersGiveUpAfterTheirBound() throws Exception {
         ParseGate gate = new ParseGate();
         CountDownLatch inside = new CountDownLatch(1);

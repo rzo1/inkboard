@@ -139,6 +139,7 @@ public class StationService {
             if (due(clock.instant())) {
                 download();
             }
+            reportNext();
         } finally {
             refreshLock.unlock();
         }
@@ -180,6 +181,7 @@ public class StationService {
         refreshLock.lock();
         try {
             download();
+            reportNext();
         } finally {
             refreshLock.unlock();
         }
@@ -198,6 +200,33 @@ public class StationService {
         Duration age = Duration.between(current.fetchedAt(), now);
         return age.isNegative() ? age.abs().compareTo(RETRY_AFTER_FAILURE) > 0
                 : age.compareTo(StationCatalogLoader.REFRESH_INTERVAL) >= 0;
+    }
+
+    /**
+     * When {@link #due} turns true at the earliest (status page "next fetch"): after a failure not before the retry
+     * interval, without a catalog at once, else a week after the catalog was fetched.
+     */
+    Instant nextAttempt(Instant now) {
+        Loaded current = loaded;
+        Instant next;
+        if (current == null) {
+            next = now;
+        } else {
+            Duration age = Duration.between(current.fetchedAt(), now);
+            next = age.isNegative() && age.abs().compareTo(RETRY_AFTER_FAILURE) > 0 ? now
+                    : current.fetchedAt().plus(StationCatalogLoader.REFRESH_INTERVAL);
+        }
+        Instant attempt = lastAttempt;
+        if (lastError != null && attempt != null && now.isBefore(attempt.plus(RETRY_AFTER_FAILURE))
+                && !now.isBefore(attempt.minus(RETRY_AFTER_FAILURE))) {
+            Instant retry = attempt.plus(RETRY_AFTER_FAILURE);
+            return retry.isAfter(next) ? retry : next;
+        }
+        return next;
+    }
+
+    private void reportNext() {
+        status.recordNextAttempt(SOURCE_ID, nextAttempt(clock.instant()));
     }
 
     private void download() {

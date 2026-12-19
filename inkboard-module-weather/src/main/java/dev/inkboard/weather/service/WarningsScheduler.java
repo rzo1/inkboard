@@ -205,6 +205,9 @@ public class WarningsScheduler {
             WarningsState state = force || warnings.isDue(location, interval, warnings.now())
                     ? warnings.refresh(location) : warnings.state(location);
             report(location, entry.getValue(), state);
+            // after the outcome: the registry only updates entries that exist
+            status.recordNextAttempt(SOURCE_PREFIX + location.id(),
+                    warnings.nextAttempt(location, interval, warnings.now()));
         }
         covered = Set.copyOf(used.keySet());
         Set<String> ids = new HashSet<>();

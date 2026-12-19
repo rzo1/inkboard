@@ -19,7 +19,8 @@ import java.time.Instant;
  * {@code GET /api/admin/status}: data of the status page. Per target the status (state and flags), last seen, when
  * the next request is expected, the last reported telemetry (battery, charging, Wi-Fi, firmware, model code and
  * name, uptime, script version and the expected one, result of the previous fetch, the optional extras) and the
- * battery trend of the last days; per data source the last successful fetch and the last error.
+ * battery trend of the last days; per data source the last successful fetch, the last error and when it is
+ * fetched next ({@code nextAttempt}, {@code null}: on demand).
  */
 @Path("/admin/status")
 public class StatusResource {
@@ -91,6 +92,7 @@ public class StatusResource {
                     .add("label", entry.label().toJson());
             time(json, "lastSuccess", entry.lastSuccess());
             time(json, "lastFailure", entry.lastFailure());
+            time(json, "nextAttempt", entry.nextAttempt());
             value(json, "lastError", entry.lastError());
             if (entry.lastErrorText() == null) {
                 json.addNull("lastErrorText");
