@@ -119,6 +119,15 @@ class MealPlanIT {
         assertThat(ApiClient.json(second).getJsonObject("current").getString("text")).isEqualTo("Porridge");
         assertThat(admin.delete(path).statusCode()).isEqualTo(204);
 
+        // the same precondition as a query flag (the admin UI's API client sends no custom headers)
+        HttpResponse<String> flagged = admin.put(path + "?createOnly=true", body("{\"text\":\"Granola\"}"));
+        assertThat(flagged.statusCode()).as(flagged.body()).isEqualTo(200);
+        HttpResponse<String> flaggedAgain = admin.put(path + "?createOnly=true", body("{\"text\":\"Toast\"}"));
+        assertThat(flaggedAgain.statusCode()).as(flaggedAgain.body()).isEqualTo(409);
+        assertThat(ApiClient.json(flaggedAgain).getJsonObject("current").getString("text")).isEqualTo("Granola");
+        assertThat(admin.put(path + "?createOnly=maybe", body("{\"text\":\"Toast\"}")).statusCode()).isEqualTo(400);
+        assertThat(admin.delete(path).statusCode()).isEqualTo(204);
+
         HttpResponse<String> farFuture = admin.put(BASE + "/entries/+10000-01-01/lunch", body("{\"text\":\"x\"}"));
         assertThat(farFuture.statusCode()).isEqualTo(400);
         assertThat(ApiClient.json(farFuture).getJsonObject("fields").keySet()).contains("date");

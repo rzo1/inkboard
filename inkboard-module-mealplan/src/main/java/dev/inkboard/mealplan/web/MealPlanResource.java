@@ -53,8 +53,10 @@ import java.util.regex.Pattern;
  *                                                      409 conflict with current.conflicts (policy fail)
  * GET    /api/admin/mealplan/entries/{date}/{slotId}   Entry; 404
  * PUT    /api/admin/mealplan/entries/{date}/{slotId}   {text, notes?} -> Entry (create or replace); with the
- *                                                      header If-None-Match: * create-only: 409 conflict with
- *                                                      current = the entry another request saved meanwhile
+ *                                                      header If-None-Match: * (or the query createOnly=true, for
+ *                                                      clients that cannot set the header) create-only: 409
+ *                                                      conflict with current = the entry another request saved
+ *                                                      meanwhile
  * DELETE /api/admin/mealplan/entries/{date}/{slotId}   204; 404
  * GET    /api/admin/mealplan/suggestions?q=&amp;limit=     Suggestion[] {text, count, lastUsed} from past meals
  * </pre>
@@ -185,8 +187,9 @@ public class MealPlanResource {
     @Path("/entries/{date}/{slotId}")
     @Consumes("application/json")
     public Response saveEntry(@PathParam("date") String date, @PathParam("slotId") String slotId,
-            @HeaderParam("If-None-Match") String ifNoneMatch, byte[] body) {
-        boolean createOnly = ifNoneMatch != null && ifNoneMatch.trim().equals("*");
+            @HeaderParam("If-None-Match") String ifNoneMatch, @QueryParam("createOnly") String createOnlyParam,
+            byte[] body) {
+        boolean createOnly = (ifNoneMatch != null && ifNoneMatch.trim().equals("*")) || createOnly(createOnlyParam);
         LocalDate day = date("date", date);
         if (!MealSlot.isValidId(slotId)) {
             throw MealPlanApiException.invalid("slotId", "invalid");
@@ -228,9 +231,25 @@ public class MealPlanResource {
         return json(200, MealJson.entry(saved));
     }
 
-    /** {@link #saveEntry(String, String, String, byte[])} without a precondition (create or replace). */
+    /** {@link #saveEntry(String, String, String, String, byte[])} with only the header precondition. */
+    public Response saveEntry(String date, String slotId, String ifNoneMatch, byte[] body) {
+        return saveEntry(date, slotId, ifNoneMatch, null, body);
+    }
+
+    /** {@link #saveEntry(String, String, String, String, byte[])} without a precondition (create or replace). */
     public Response saveEntry(String date, String slotId, byte[] body) {
-        return saveEntry(date, slotId, null, body);
+        return saveEntry(date, slotId, null, null, body);
+    }
+
+    /** The query flag {@code createOnly}: absent or {@code false} = off, {@code true} = on, anything else 400. */
+    static boolean createOnly(String value) {
+        if (value == null || value.isEmpty() || value.equals("false")) {
+            return false;
+        }
+        if (value.equals("true")) {
+            return true;
+        }
+        throw MealPlanApiException.invalid("createOnly", "must be true or false");
     }
 
     @DELETE

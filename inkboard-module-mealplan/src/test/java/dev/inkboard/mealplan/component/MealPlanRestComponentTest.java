@@ -125,6 +125,35 @@ public class MealPlanRestComponentTest extends MealPlanComponentTestBase {
         }
     }
 
+    /**
+     * The query flag createOnly=true is the same precondition as If-None-Match: * (the admin UI's API client sends
+     * no custom headers); createOnly=false or absent replaces, any other value is 400 on the field.
+     */
+    @Test
+    void theCreateOnlyQueryFlagNeverReplacesAnEntrySavedMeanwhile() {
+        Response created = api.saveEntry("2026-12-11", "dinner", null, "true", Http.body("{\"text\":\"Pizza\"}"));
+        assertThat(created.getStatus()).isEqualTo(200);
+        try {
+            MealPlanApiException e = apiError(() -> api.saveEntry("2026-12-11", "dinner", null, "true",
+                    Http.body("{\"text\":\"Flammkuchen\"}")));
+            assertThat(e.status()).isEqualTo(409);
+            JsonObject body = mapped(e);
+            assertThat(body.getString("code")).isEqualTo("conflict");
+            assertThat(body.getJsonObject("current").getString("text")).isEqualTo("Pizza");
+            assertThat(Http.object(api.getEntry("2026-12-11", "dinner")).getString("text")).isEqualTo("Pizza");
+
+            assertThat(Http.object(api.saveEntry("2026-12-11", "dinner", null, "false",
+                    Http.body("{\"text\":\"Flammkuchen\"}"))).getString("text")).isEqualTo("Flammkuchen");
+            MealPlanApiException invalid = apiError(() -> api.saveEntry("2026-12-11", "dinner", null, "yes",
+                    Http.body("{\"text\":\"Suppe\"}")));
+            assertThat(invalid.status()).isEqualTo(400);
+            assertThat(invalid.fields()).containsKey("createOnly");
+            assertThat(Http.object(api.getEntry("2026-12-11", "dinner")).getString("text")).isEqualTo("Flammkuchen");
+        } finally {
+            api.deleteEntry("2026-12-11", "dinner");
+        }
+    }
+
     @Test
     void aTooLongTextIs400() {
         MealPlanApiException e = apiError(() -> api.saveEntry("2026-12-07", "lunch",
