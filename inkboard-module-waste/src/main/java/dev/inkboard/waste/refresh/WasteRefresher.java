@@ -278,6 +278,19 @@ public class WasteRefresher {
         if (state.lastAttempt() == null || state.lastAttempt().isAfter(now)) {
             return true;
         }
+        return !now.isBefore(nextAttempt(state, refreshHours));
+    }
+
+    /**
+     * When a subscription becomes due again: the last attempt plus the interval, or after a failure plus the retry
+     * delay (15, 30, 60 ... minutes, at most the interval). {@code null} when it was never tried (due at once). The
+     * fetch itself runs at the first scheduler tick after this instant (every {@value #TICK_SECONDS} s). Shown in
+     * the web UI as "next refresh".
+     */
+    public static Instant nextAttempt(FetchState state, int refreshHours) {
+        if (state.lastAttempt() == null) {
+            return null;
+        }
         Duration interval = Duration.ofHours(refreshHours);
         Duration wait = interval;
         if (state.failing()) {
@@ -285,7 +298,7 @@ public class WasteRefresher {
             Duration retry = FIRST_RETRY.multipliedBy(1L << (failures - 1));
             wait = retry.compareTo(interval) < 0 ? retry : interval;
         }
-        return !Duration.between(state.lastAttempt(), now).minus(wait).isNegative();
+        return state.lastAttempt().plus(wait);
     }
 
     /** Stored data whose window start drifted by a week or more, or that was expanded in another zone. */

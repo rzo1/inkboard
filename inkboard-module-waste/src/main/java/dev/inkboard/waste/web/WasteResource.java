@@ -62,7 +62,7 @@ import java.util.stream.Collectors;
  * Admin API of the waste module (behind the core's admin session and CSRF check).
  *
  * <pre>
- * GET    /api/admin/waste/subscriptions              Subscription[] by name
+ * GET    /api/admin/waste/subscriptions              Subscription[] by name (with status and nextRefresh)
  * POST   /api/admin/waste/subscriptions              {name, url, username?, password?, enabled?, refreshHours?} -> 201
  * GET    /api/admin/waste/subscriptions/{id}         Subscription
  * PUT    /api/admin/waste/subscriptions/{id}         only the given properties -> Subscription
@@ -72,7 +72,7 @@ import java.util.stream.Collectors;
  * GET    /api/admin/waste/rules                      {revision, rules: [{keyword, type}]}
  * PUT    /api/admin/waste/rules                      {revision, rules} -> RuleSet; 409 conflict with current
  * POST   /api/admin/waste/rules/reset                {revision} -> RuleSet (the defaults)
- * GET    /api/admin/waste/types                      [{id, name, label, customLabel, hidden}]
+ * GET    /api/admin/waste/types                      [{id, name, shortName, customLabel?, hidden}]
  * PUT    /api/admin/waste/types/{id}                 {hidden?, label?} -> Type
  * GET    /api/admin/waste/entries                    ManualEntry[] by day
  * POST   /api/admin/waste/entries                    {date, type, note?} -> 201 ManualEntry
@@ -393,6 +393,7 @@ public class WasteResource {
         JsonObjectBuilder json = Json.createObjectBuilder()
                 .add("id", setting.type().id())
                 .add("name", setting.type().label().toJson())
+                .add("shortName", setting.type().shortLabelText().toJson())
                 .add("hidden", setting.hidden());
         JsonOut.put(json, "customLabel", setting.label());
         return json.build();
@@ -606,6 +607,9 @@ public class WasteResource {
                 .add("enabled", subscription.enabled())
                 .add("refreshHours", subscription.refreshHours());
         JsonOut.put(json, "username", subscription.username());
+        // when the scheduler fetches it next (an instant in the past: at the next tick); none while disabled
+        JsonOut.put(json, "nextRefresh", subscription.enabled()
+                ? WasteRefresher.nextAttempt(state, subscription.refreshHours()) : null);
         json.add("status", status(state));
         return json.build();
     }
