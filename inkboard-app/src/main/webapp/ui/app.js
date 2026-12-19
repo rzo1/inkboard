@@ -11,6 +11,8 @@ import { renderMore, renderAccount, renderNotFound } from './core/pages.js';
 import { configure } from './components/base.js';
 import { errorState } from './components/display.js';
 import { toast } from './components/toast.js';
+import { closeAllSheets } from './components/sheet.js';
+import { householdTimeZone } from './core/format.js';
 import { SECTIONS, CORE_ROUTES, DEFAULT_ROUTE } from './sections/index.js';
 import { h } from './core/dom.js';
 
@@ -41,6 +43,10 @@ window.__inkboardUi = {
   get missingKeys() {
     return i18n.missing;
   },
+  /** The context of the page on screen (null in the auth view); browser checks attach probe forms to it. */
+  get page() {
+    return currentCtx;
+  },
 };
 
 // ------------------------------------------------------------------ shared data cache
@@ -49,7 +55,11 @@ function createDataCache() {
   const cache = new Map();
   const loaders = {
     persons: () => app.api.listPersons(),
-    targets: () => app.api.listTargets(),
+    targets: () => app.api.listTargets().then((targets) => {
+      // dates and "today" follow the household (the targets' zone), like the Kindle, not the phone's zone
+      if (!app.mock) app.timeZone = householdTimeZone(targets);
+      return targets;
+    }),
   };
   const get = (key, { refresh = false } = {}) => {
     if (refresh || !cache.has(key)) {
@@ -70,6 +80,8 @@ function createDataCache() {
 
 let relogin = null;
 let shellShown = false;
+/** What the auth view shows: 'login' | 'password' | null. */
+let authMode = null;
 
 function show(which) {
   bootRoot.hidden = true;
@@ -80,7 +92,8 @@ function show(which) {
 
 async function onUnauthorized() {
   if (!shellShown) {
-    showLogin();
+    // already on the login form: do not render it again (that would clear a half-typed password)
+    if (authMode !== 'login') showLogin();
     return;
   }
   if (relogin) return;
@@ -102,9 +115,24 @@ function onPasswordChangeRequired() {
   showPasswordChange();
 }
 
-function showLogin(expired = false) {
+/**
+ * Leaves the shell for the auth view: stops the router, disposes the current page (its cleanups remove the save bar
+ * and stop its timers and pollers), closes open sheets and empties the view.
+ */
+function leaveShell() {
   shellShown = false;
   app.router?.stop();
+  disposePage?.();
+  disposePage = null;
+  closeAllSheets(doc);
+  doc.body.classList.remove('ui-has-savebar');
+  for (const bar of doc.querySelectorAll('.ui-savebar')) bar.remove();
+  app.shell?.view.replaceChildren();
+}
+
+function showLogin(expired = false) {
+  leaveShell();
+  authMode = 'login';
   doc.body.dataset.ready = '1';
   renderLogin(authRoot, {
     i18n,
@@ -121,8 +149,8 @@ function showLogin(expired = false) {
 }
 
 function showPasswordChange() {
-  shellShown = false;
-  app.router?.stop();
+  leaveShell();
+  authMode = 'password';
   doc.body.dataset.ready = '1';
   renderPasswordChange(authRoot, {
     i18n,
@@ -168,6 +196,7 @@ function loadSectionCss(id) {
 }
 
 let disposePage = null;
+let currentCtx = null;
 let firstRender = true;
 
 async function render(route, { signal, back, scrollY }) {
@@ -212,7 +241,11 @@ async function render(route, { signal, back, scrollY }) {
     page?.dispose();
     return;
   }
-  disposePage = () => page?.dispose();
+  disposePage = () => {
+    currentCtx = null;
+    page?.dispose();
+  };
+  currentCtx = page?.ctx ?? null;
   app.shell.observeTitle();
   if (back && scrollY) window.scrollTo(0, scrollY);
   else window.scrollTo(0, 0);
@@ -234,7 +267,12 @@ const accountActions = {
 };
 
 async function showShell() {
+  authMode = null;
   app.shell ??= createShell({ t: i18n.t });
+  if (!app.mock) {
+    // the household's time zone before the first page renders; bounded, the browser's zone is the fallback
+    await Promise.race([app.data.targets().catch(() => null), new Promise((r) => setTimeout(r, 1500))]);
+  }
   if (!app.router) {
     app.router = createRouter({
       resolve: (hash) => resolve(hash, { sections: SECTIONS, core: CORE_ROUTES, fallback: DEFAULT_ROUTE }),

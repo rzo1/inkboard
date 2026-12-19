@@ -7,7 +7,7 @@ export { configure, tr, trn, hasKey, lang, now, isPhone, reducedMotion } from '.
 export { button, busy } from './button.js';
 export { group, sectionHeader, list, row, card } from './list.js';
 export { field, checkbox, help, setFieldError, fieldProblem, validateForm, wireValidation, clearErrors, formAlert, errorText, applyServerErrors } from './fields.js';
-export { openSheet, confirmDialog, actionSheet, trapFocus, focusables } from './sheet.js';
+export { openSheet, confirmDialog, actionSheet, trapFocus, focusables, closeAllSheets } from './sheet.js';
 export { toast } from './toast.js';
 export { saveBar, createDirtyTracker, readForm } from './savebar.js';
 export { segmented, filterChips, chip, weekdayPicker } from './choice.js';

@@ -77,7 +77,7 @@ export default {
     { label: 'tablet-rail', hash: '#/start', schemes: ['light'], viewports: ['desktop'],
       act: "document.querySelector('.ui-side-toggle').click(), true", expect: async (page, c) => {
         const w = await page.evaluate("document.querySelector('#ui-sidebar').getBoundingClientRect().width");
-        if (Math.round(w) !== 76) c.fail(`collapsed rail width ${w}`);
+        if (Math.round(w) !== 64) c.fail(`collapsed rail width ${w}`);
         const names = await page.evaluate("[...document.querySelectorAll('#ui-sidebar .ui-side-link')].every((a) => a.textContent.trim().length > 0)");
         if (!names) c.fail('rail links lost their names');
         await page.evaluate("document.querySelector('.ui-side-toggle').click(), true");
@@ -140,5 +140,100 @@ export default {
     // sign out -> login screen
     await page.evaluate("document.querySelector('#account-logout').click(), true");
     await page.waitFor("document.body.dataset.view === 'auth' && !!document.querySelector('#ui-auth input[type=password]')");
+
+    await probeFlows(page, c);
   },
 };
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const typeInto = (sel, v) => js(`() => {
+  const el = document.querySelector(${JSON.stringify(sel)});
+  el.focus(); el.value = ${JSON.stringify(v)}; el.dispatchEvent(new Event('input', { bubbles: true })); el.blur(); return true;
+}`);
+
+/**
+ * Attaches a probe form with a save bar (two fields with the same name) and a 100 ms page timer to the page on
+ * screen through the page context, like a section would.
+ */
+const attachProbe = js(`async () => {
+  const { h } = await import(new URL('core/dom.js', document.baseURI).href);
+  const { saveBar, field } = await import(new URL('components/index.js', document.baseURI).href);
+  const ctx = window.__inkboardUi.page;
+  const form = h('form', { id: 'probe-form', novalidate: true },
+    field({ name: 'slot', label: 'Slot 1', value: 'Frühstück', id: 'probe-slot1' }),
+    field({ name: 'slot', label: 'Slot 2', value: 'Mittag', id: 'probe-slot2' }));
+  ctx.view.append(form);
+  window.__probeBar = saveBar({ form, ctx, onSave: async () => {} });
+  window.__probeTicks = 0;
+  const iv = setInterval(() => { window.__probeTicks += 1; }, 100);
+  ctx.onCleanup(() => clearInterval(iv));
+  return true;
+}`);
+
+/** Regression flows of the foundation's fix round 1 (save bar, Back + "Bleiben", sign out from a dirty page). */
+async function probeFlows(page, c) {
+  // 1. "Verwerfen" restores fields that share a name one by one
+  await page.send('Page.navigate', { url: c.url('#/wifi') });
+  await page.waitFor(ready);
+  await page.evaluate(attachProbe);
+  await page.evaluate(typeInto('#probe-slot1', 'Brunch'));
+  await page.waitFor("document.querySelector('.ui-savebar').classList.contains('is-visible')");
+  await page.evaluate("document.querySelector('.ui-savebar .ui-btn.is-plain').click(), true");
+  const after = JSON.parse(await page.evaluate("JSON.stringify([document.querySelector('#probe-slot1').value, document.querySelector('#probe-slot2').value, window.__probeBar.isDirty()])"));
+  if (after[0] !== 'Frühstück' || after[1] !== 'Mittag' || after[2]) c.fail(`discard of fields with the same name: ${JSON.stringify(after)}`);
+
+  // 2. Back on a dirty page + "Bleiben" keeps the previous entry; the next Back + "Verwerfen" reaches it
+  // in-document history [#/settings, #/more, #/wifi], so two Backs stay inside this document
+  await page.send('Page.navigate', { url: c.url('#/settings') });
+  await page.waitFor(ready);
+  await page.evaluate("location.hash = '#/more', true");
+  await page.waitFor("location.hash === '#/more' && document.body.dataset.ready === '1'");
+  await page.evaluate("location.hash = '#/wifi', true");
+  await page.waitFor("location.hash === '#/wifi' && document.body.dataset.ready === '1'");
+  await page.evaluate(attachProbe);
+  await page.evaluate(typeInto('#probe-slot1', 'X'));
+  await page.evaluate('history.back(), true');
+  await page.waitFor("!!document.querySelector('dialog.ui-sheet.is-alert[open]')");
+  await page.evaluate('history.back(), true'); // a second Back while the dialog is open: no second dialog
+  await sleep(300);
+  const dialogs = await page.evaluate("document.querySelectorAll('dialog.ui-sheet.is-alert[open]').length");
+  if (dialogs !== 1) c.fail(`${dialogs} confirm dialogs open after two Backs`);
+  await page.evaluate("document.querySelector('dialog.is-alert .ui-btn.is-secondary').click(), true");
+  await page.waitFor("location.hash === '#/wifi'");
+  await sleep(300);
+  if ((await page.evaluate("document.querySelector('#probe-slot1')?.value")) !== 'X') c.fail('"Bleiben" lost the page or its input');
+  await page.evaluate('history.back(), true');
+  await page.waitFor("!!document.querySelector('dialog.ui-sheet.is-alert[open]')");
+  await page.evaluate("document.querySelector('dialog.is-alert .ui-btn.is-danger').click(), true");
+  await sleep(500);
+  const hash = await page.evaluate('location.hash');
+  if (hash !== '#/more') c.fail(`after "Bleiben" and another Back the previous page is gone from history: ${hash}`);
+
+  // 3. session lost on a dirty page, "Abmelden" in the re-login sheet: no save bar over the login form, timers stop,
+  //    the login form is not re-rendered by later 401s
+  await page.send('Page.navigate', { url: c.url('#/wifi') });
+  await page.waitFor(ready);
+  await page.evaluate(attachProbe);
+  await page.evaluate(typeInto('#probe-slot1', 'Y'));
+  await page.evaluate("window.__inkboardUi.app.mock.session.authenticated = false, window.__inkboardUi.app.data.persons({ refresh: true }).catch(() => {}), true");
+  await page.waitFor("!!document.querySelector('dialog.ui-sheet[open] .ui-btn.is-extra')");
+  await page.evaluate("document.querySelector('dialog.ui-sheet[open] .ui-btn.is-extra').click(), true");
+  await page.waitFor("document.body.dataset.view === 'auth' && !!document.querySelector('#ui-auth input[type=password]')");
+  await page.evaluate(js(`() => { const el = document.querySelector('#ui-auth input[type=password]'); el.value = 'halb'; el.dataset.probe = '1'; return true; }`));
+  await sleep(300);
+  const t1 = await page.evaluate('window.__probeTicks');
+  await page.evaluate("window.__inkboardUi.app.data.persons({ refresh: true }).catch(() => {}), true"); // a late 401
+  await sleep(500);
+  const st = JSON.parse(await page.evaluate(js(`() => JSON.stringify({
+    bars: document.querySelectorAll('.ui-savebar').length,
+    hasBarClass: document.body.classList.contains('ui-has-savebar'),
+    sheets: document.querySelectorAll('dialog.ui-sheet[open]').length,
+    ticks: window.__probeTicks,
+    pw: document.querySelector('#ui-auth input[type=password]')?.value,
+    same: document.querySelector('#ui-auth input[type=password]')?.dataset.probe === '1',
+  })`)));
+  if (st.bars || st.hasBarClass) c.fail(`save bar of the left page still there over the login screen: ${JSON.stringify(st)}`);
+  if (st.sheets) c.fail('a sheet stayed open over the login screen');
+  if (st.ticks > t1) c.fail(`page timers keep running after sign-out (${t1} -> ${st.ticks})`);
+  if (!st.same || st.pw !== 'halb') c.fail('a later 401 re-rendered the login form and cleared the typed password');
+}

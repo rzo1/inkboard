@@ -42,6 +42,37 @@ export function trapFocus(root) {
 }
 
 /**
+ * How much of the layout viewport the on-screen keyboard covers (px): iOS Safari does not shrink the layout viewport
+ * when the keyboard opens, only the visual viewport, so a sheet anchored at the bottom would hide its footer
+ * (Abbrechen/Speichern) behind the keyboard. Pure, unit tested.
+ * @param {{innerHeight: number, height: number, offsetTop: number}} v
+ */
+export function keyboardInset({ innerHeight, height, offsetTop }) {
+  const inset = Math.round(innerHeight - height - offsetTop);
+  return Number.isFinite(inset) && inset > 0 ? inset : 0;
+}
+
+/**
+ * Keeps the CSS variable --ui-kb of `dialog` at the keyboard inset while the visual viewport changes. Returns the
+ * function that stops it. Without visualViewport (old browsers) nothing happens.
+ */
+export function followKeyboard(dialog, win = window) {
+  const vv = win.visualViewport;
+  if (!vv) return () => {};
+  const update = () => {
+    const kb = keyboardInset({ innerHeight: win.innerHeight, height: vv.height, offsetTop: vv.offsetTop });
+    dialog.style.setProperty('--ui-kb', `${kb}px`);
+  };
+  vv.addEventListener('resize', update);
+  vv.addEventListener('scroll', update);
+  update();
+  return () => {
+    vv.removeEventListener('resize', update);
+    vv.removeEventListener('scroll', update);
+  };
+}
+
+/**
  * Opens a sheet with a form.
  *
  * @param {object} o
@@ -85,6 +116,7 @@ export function openSheet(o) {
     form);
   doc.body.append(dialog);
   const untrap = trapFocus(dialog);
+  const unfollow = followKeyboard(dialog);
   let result = null;
   let busy = false;
 
@@ -96,6 +128,7 @@ export function openSheet(o) {
   return new Promise((resolve) => {
     dialog.addEventListener('close', () => {
       untrap();
+      unfollow();
       dialog.remove();
       if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus({ preventScroll: true });
       resolve(result);
@@ -196,4 +229,15 @@ export async function actionSheet(o) {
       } } }, a.icon ? h('span', { class: 'ui-lead is-plain', 'aria-hidden': 'true' }, icon(a.icon)) : null, h('span', { class: 'ui-row-main ui-row-title', text: a.label }))))),
   });
   return chosen ? chosen.run() : null;
+}
+
+/**
+ * Closes every open sheet and confirm dialog (their promises resolve as cancelled). Used when the app leaves the
+ * shell (logout, session lost, forced password change), so no sheet of the left page stays over the login screen.
+ * @param {Document|HTMLElement} [root]
+ */
+export function closeAllSheets(root = document) {
+  for (const d of root.querySelectorAll('dialog.ui-sheet')) {
+    if (d.open) d.close();
+  }
 }
