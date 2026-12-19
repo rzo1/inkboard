@@ -69,5 +69,6 @@
   "todos.conflict.keep": "Aktuellen Stand übernehmen",
   "todos.conflict.deleted": "Diese Aufgabe wurde inzwischen auf einem anderen Gerät gelöscht.",
   "todos.conflict.reloaded": "Die Aufgabe wurde auf einem anderen Gerät geändert. Die Liste ist jetzt aktuell.",
-  "todos.conflict.isDone": "erledigt"
+  "todos.conflict.isDone": "erledigt",
+  "todos.conflict.back": "Weiter bearbeiten"
 }

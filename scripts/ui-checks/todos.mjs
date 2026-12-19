@@ -26,6 +26,13 @@ export default {
         quick: (() => { const r = document.querySelector('.todos-quickbar')?.getBoundingClientRect(); return r && { bottom: r.bottom, h: innerHeight }; })(),
         tabbar: document.querySelector('#ui-tabbar')?.getBoundingClientRect().top ?? null,
         done: document.querySelectorAll('#ui-view .todos-done .todos-item').length,
+        // what a screen reader gets besides the name (aria-label replaces the button's content)
+        described: [...document.querySelectorAll('#ui-view .todos-item')].map((li) => {
+          const desc = (el) => (el.getAttribute('aria-describedby') || '').split(' ').filter(Boolean).map((id) => document.getElementById(id)?.textContent ?? '#missing').join(' ');
+          return { overdue: li.classList.contains('is-overdue'), high: !!li.querySelector('.todos-prio'), done: li.classList.contains('is-done'),
+            notes: li.querySelector('.todos-note')?.textContent ?? '', open: desc(li.querySelector('.todos-open')), check: desc(li.querySelector('.todos-check')) };
+        }),
+        kb: document.querySelector('.todos-quickbar')?.style.getPropertyValue('--ui-kb'),
       })`));
       if (!['Aufgaben', 'To-dos'].includes(s.h1)) c.fail(`title ${s.h1}`);
       if (c.mock) {
@@ -33,6 +40,29 @@ export default {
         if (s.groups !== 5) c.fail(`"Alle" shows ${s.groups} owner groups, expected 5`);
         if (!s.overdue.length || !s.overdue.every((x) => /überfällig/.test(x))) c.fail(`overdue labels: ${s.overdue.join(' | ')}`);
         if (s.done < 2) c.fail(`recently done: ${s.done}`);
+        const od = s.described.filter((d) => d.overdue);
+        if (!od.length || !od.every((d) => /überfällig/.test(d.open) && /überfällig/.test(d.check))) c.fail(`overdue not in the accessible description: ${JSON.stringify(od)}`);
+        const hi = s.described.filter((d) => d.high);
+        if (!hi.length || !hi.every((d) => /wichtig/.test(d.open))) c.fail(`priority not in the accessible description: ${JSON.stringify(hi)}`);
+        const withNotes = s.described.filter((d) => d.notes && !d.done);
+        if (!withNotes.length || !withNotes.every((d) => d.open.includes(d.notes))) c.fail('notes not in the accessible description');
+        const done = s.described.filter((d) => d.done);
+        if (!done.length || !done.every((d) => /erledigt/.test(d.open))) c.fail(`done time not in the accessible description: ${JSON.stringify(done)}`);
+        if (s.described.some((d) => /#missing/.test(d.open + d.check))) c.fail('aria-describedby points at a missing id');
+      }
+      // the quick-add bar follows the on-screen keyboard (--ui-kb, as the sheets do)
+      if (s.kb !== '0px') c.fail(`quick-add bar has no keyboard inset (--ui-kb ${JSON.stringify(s.kb)})`);
+      if (c.vp.mobile) {
+        const kb = await page.evaluate(js(`async () => {
+          const f = document.querySelector('.todos-quickbar'); const old = f.style.getPropertyValue('--ui-kb');
+          f.style.setProperty('--ui-kb', '320px');
+          // every property transitions (theme.css reduced motion sets a 0.01ms duration): let it end
+          await new Promise((r) => setTimeout(r, 60));
+          f.getAnimations().forEach((a) => a.finish());
+          const r = f.getBoundingClientRect(); f.style.setProperty('--ui-kb', old);
+          return { gap: innerHeight - r.bottom };
+        }`));
+        if (Math.abs(kb.gap - 328) > 1) c.fail(`with a 320px keyboard the bar sits ${kb.gap}px above the bottom, expected 328`);
       }
       if (!s.quick) return c.fail('no quick-add bar');
       if (c.vp.mobile && s.tabbar !== null && s.quick.bottom > s.tabbar + 0.5) c.fail('quick-add bar overlaps the tab bar');
@@ -210,6 +240,21 @@ export default {
     }`));
     if (!row || !row.overdue || !row.prio || !/17:30/.test(row.due ?? '')) c.fail(`edited row ${JSON.stringify(row)}`);
 
+    // Enter in the time field before it was blurred: "730" goes out as 07:30, not as typed (server: 400)
+    await page.evaluate("document.querySelector('#todos-new').click(), true");
+    await page.waitFor(sheetOpen);
+    await page.evaluate(js(`() => {
+      const d = document.querySelector('dialog.todos-sheet[open]');
+      const set = (n, v) => { const el = d.querySelector('[name="' + n + '"]'); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+      set('title', 'Zahnarzt anrufen'); set('due.date', '2026-12-22'); set('due.time', '730');
+      d.querySelector('[name="due.time"]').focus(); return true;
+    }`));
+    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' });
+    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+    await page.waitFor(`!(${sheetOpen}) && ${titles()}.includes('Zahnarzt anrufen')`);
+    const enterTime = await page.evaluate("window.__inkboardUi?.app?.mock?.state?.todos?.items?.find((i) => i.title === 'Zahnarzt anrufen')?.due?.time ?? null");
+    if (enterTime !== null && enterTime !== '07:30') c.fail(`time sent as ${enterTime}`);
+
     // a time without a date is refused inline
     await page.evaluate("document.querySelector('#todos-new').click(), true");
     await page.waitFor(sheetOpen);
@@ -238,6 +283,15 @@ export default {
       const el = document.querySelector('dialog.todos-sheet[open] [name=title]'); el.value = 'Flöte üben, Stück 3'; el.dispatchEvent(new Event('input', { bubbles: true }));
       document.querySelector('dialog.todos-sheet[open] form').requestSubmit(); return true;
     }`));
+    await page.waitFor("[...document.querySelectorAll('dialog[open]')].some((d) => /Inzwischen geändert/.test(d.textContent))");
+    // Escape (and the focused default button "Weiter bearbeiten") go back to the sheet with the edits intact
+    if ((await page.evaluate("document.activeElement?.dataset.choice ?? null")) !== 'back') c.fail('conflict dialog: focus not on "Weiter bearbeiten"');
+    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    // the open attribute goes at once, the close event (and the end of the save) a task later: wait for the sheet
+    await page.waitFor(`${sheetOpen} && !document.querySelector('dialog[role=alertdialog]') && !document.querySelector('dialog.todos-sheet [aria-busy]')`);
+    if ((await page.evaluate("document.querySelector('dialog.todos-sheet[open] [name=title]').value")) !== 'Flöte üben, Stück 3') c.fail('Escape in the conflict dialog dropped the edits');
+    await page.evaluate("document.querySelector('dialog.todos-sheet[open] form').requestSubmit(), true");
     await page.waitFor("[...document.querySelectorAll('dialog[open]')].some((d) => /Inzwischen geändert/.test(d.textContent))");
     await page.evaluate("[...document.querySelectorAll('dialog[open] button')].find((b) => /Aktuellen Stand/.test(b.textContent)).click(), true");
     await page.waitFor(`!(${sheetOpen}) && ${titles('#ui-view .todos-title-text')}.includes('Flöte üben (20 Min.)')`);

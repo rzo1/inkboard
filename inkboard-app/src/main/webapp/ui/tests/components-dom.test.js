@@ -105,6 +105,30 @@ export const tests = {
     [...dialog.querySelectorAll('button')].find((b) => b.textContent === 'Löschen').click();
     equal(await p, true);
   },
+  async 'confirm dialog with backLabel: the back button has the focus; Escape and back resolve null, only the cancel button false'() {
+    needDom();
+    useStrings();
+    const open = () => confirmDialog({ title: 'Inzwischen geändert', message: 'm', confirmLabel: 'Meine speichern', cancelLabel: 'Aktuellen übernehmen', backLabel: 'Weiter bearbeiten', danger: false });
+    const current = () => document.querySelector('dialog.ui-sheet.is-alert[open]');
+    let p = open();
+    await tick(30);
+    equal(document.activeElement.textContent, 'Weiter bearbeiten');
+    // Escape fires the dialog's cancel event
+    current().dispatchEvent(new Event('cancel', { cancelable: true }));
+    equal(await p, null, 'Escape keeps the edits');
+    p = open();
+    await tick(30);
+    current().querySelector('[data-choice=back]').click();
+    equal(await p, null);
+    p = open();
+    await tick(30);
+    current().querySelector('[data-choice=cancel]').click();
+    equal(await p, false);
+    p = open();
+    await tick(30);
+    current().querySelector('[data-choice=confirm]').click();
+    equal(await p, true);
+  },
   'person marker: tone and style like on the Kindle; null is the household'() {
     needDom();
     useStrings();

@@ -7,11 +7,12 @@
 //
 // Every change of an existing item sends the version it was loaded with (`version` in the body; for DELETE as the
 // query parameter `version`, the API client sends no custom headers). A 409 brings the current item: the sheet asks
-// "Meine Änderung speichern / Aktuellen Stand übernehmen" (as the old page did), list actions reload the list.
+// "Meine Änderung speichern / Aktuellen Stand übernehmen" (as the old page did) plus "Weiter bearbeiten" (focused; also
+// Escape), which goes back to the sheet with the edits intact; list actions reload the list.
 // User text only ever goes in as text (h() / textContent). Pure logic: sections/todos/model.js.
 
 import { h, icon, uid, button, filterChips, emptyState, errorState, skeleton, openSheet, confirmDialog, toast, field,
-  timeField, segmented, personMarker, setFieldError, errorText } from '../components/index.js';
+  timeField, segmented, personMarker, setFieldError, errorText, followKeyboard } from '../components/index.js';
 import * as M from './todos/model.js';
 import { enableDragReorder } from './todos/drag.js';
 
@@ -146,6 +147,9 @@ async function todosPage(ctx) {
   function itemRow(item, owner, o = {}) {
     const state = item.done ? null : M.dueState(item.due, clock);
     const titleId = uid('todos-t');
+    const prioId = uid('todos-p');
+    const subId = uid('todos-s');
+    const high = item.priority === 'high' && !item.done;
     const check = h('button', {
       type: 'button', class: 'todos-check', role: 'checkbox', 'aria-checked': String(!!item.done),
       'aria-labelledby': titleId, title: t(item.done ? 'todos.uncheck' : 'todos.check', { title: item.title }),
@@ -170,9 +174,16 @@ async function todosPage(ctx) {
     h('span', { class: 'todos-main' },
       h('span', { class: 'todos-title' },
         h('span', { id: titleId, class: 'todos-title-text', text: item.title }),
-        item.priority === 'high' && !item.done ? [' ', h('span', { class: 'todos-prio' }, icon('exclamation-circle-fill'), h('span', { text: t('todos.priority.badge') }))] : null),
-      sub.length ? h('span', { class: 'todos-sub' }, sub) : null),
+        high ? [' ', h('span', { class: 'todos-prio', id: prioId }, icon('exclamation-circle-fill'), h('span', { text: t('todos.priority.badge') }))] : null),
+      sub.length ? h('span', { class: 'todos-sub', id: subId }, sub) : null),
     o.showOwner ? marker(owner, 'md') : null);
+    // the open button's aria-label replaces its content as its name: priority, due/overdue, notes and "erledigt vor …"
+    // reach screen readers as the description of both controls (WCAG 1.3.1), not only as colour, icon and hidden text
+    const described = [high && prioId, sub.length && subId].filter(Boolean).join(' ');
+    if (described) {
+      check.setAttribute('aria-describedby', described);
+      open.setAttribute('aria-describedby', described);
+    }
 
     return h('li', {
       class: ['todos-item', item.done && 'is-done', state === 'overdue' && 'is-overdue', item.priority === 'high' && 'is-high'],
@@ -198,6 +209,7 @@ async function todosPage(ctx) {
       if (reorder) {
         enableDragReorder(content, {
           signal: ctx.signal,
+          edges: visibleEdges,
           onDrop: (newIds, oldIds, id) => {
             const req = M.dropRequest(newIds, oldIds, id);
             if (req) moveItem(id, req, 'todos.moved');
@@ -230,6 +242,16 @@ async function todosPage(ctx) {
         ? h('ul', { class: 'ui-list todos-list', 'aria-labelledby': headId }, shown.map(({ item, owner }) => itemRow(item, owner, { showOwner: S.filter === M.ALL })))
         : h('p', { class: 'todos-none', text: ctx.tn('todos.done.older', hidden) }),
       foot.length ? h('div', { class: 'todos-done-foot' }, foot) : null);
+  }
+
+  /** The part of the viewport the list shows in: below the app bar, above the quick-add bar (drag edge scrolling). */
+  function visibleEdges() {
+    const top = document.getElementById('ui-appbar')?.getBoundingClientRect().bottom ?? 0;
+    const bar = quick.form.hidden ? null : quick.form.getBoundingClientRect();
+    const tabbar = document.getElementById('ui-tabbar');
+    const tabTop = tabbar && tabbar.offsetParent !== null ? tabbar.getBoundingClientRect().top : innerHeight;
+    const bottom = Math.min(bar && bar.height ? bar.top : innerHeight, tabTop, innerHeight);
+    return { top: Math.max(0, top), bottom };
   }
 
   // ------------------------------------------------------------------ drawing
@@ -521,7 +543,7 @@ async function todosPage(ctx) {
           return true;
         },
       }],
-      onSubmit: async (form) => {
+      onSubmit: async (form, ctl) => {
         const v = readSheet(form);
         const latest = item ? findItem(item.id) ?? item : null;
         let saved;
@@ -538,8 +560,13 @@ async function todosPage(ctx) {
           }
           const overwrite = await confirmDialog({
             title: t('todos.conflict.title'), message: t('todos.conflict.message', { current: describe(err.current) }),
-            confirmLabel: t('todos.conflict.overwrite'), cancelLabel: t('todos.conflict.keep'), danger: false,
+            confirmLabel: t('todos.conflict.overwrite'), cancelLabel: t('todos.conflict.keep'), backLabel: t('todos.conflict.back'), danger: false,
           });
+          if (overwrite === null) {
+            // "Weiter bearbeiten" or Escape: back to the sheet with the edits intact (still a leave guard)
+            ctl.dialog.dataset.dirty = '';
+            return false;
+          }
           if (!overwrite) {
             M.replaceItem(S.owners, err.current);
             redrawLive();
@@ -590,7 +617,13 @@ async function todosPage(ctx) {
 
   body.append(chipsSlot, listSlot, quick.form);
   document.body.classList.add('ui-has-savebar');
-  ctx.onCleanup(() => document.body.classList.remove('ui-has-savebar'));
+  // iOS Safari (and Chrome 108+ without interactive-widget) keep the layout viewport when the keyboard opens: the
+  // fixed bar follows the keyboard through --ui-kb like the sheets do (todos.css)
+  const unfollowKeyboard = followKeyboard(quick.form);
+  ctx.onCleanup(() => {
+    unfollowKeyboard();
+    document.body.classList.remove('ui-has-savebar');
+  });
   // a typed but not added title is a leave guard (as on the old page)
   ctx.guard(() => quick.input.value.trim() !== '');
 

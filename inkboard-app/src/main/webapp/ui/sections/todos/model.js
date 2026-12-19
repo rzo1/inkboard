@@ -6,6 +6,8 @@
 //           priority: "normal" | "high", done, doneAt: ISO | null, createdAt: ISO, version}
 //   GET /api/admin/todos/lists -> [{personId, open, done, items: Todo[]}] (every person, then the household)
 
+import { parseTime } from '../../components/timefield.js';
+
 /** Key of the household (shared) list in filters and selects. */
 export const SHARED = 'shared';
 /** Filter value of "all lists". */
@@ -156,6 +158,19 @@ export function notesProblem(text) {
 }
 
 /**
+ * The due time as the server wants it ("HH:mm" or null). The own time field only rewrites "730" / "7" / "18.00" on
+ * blur, and Enter (or Android's Go key) submits without a blur, so the typed text is normalized here once more.
+ * Something unparseable goes out as typed (validateForm has refused it already; the server answers 400).
+ * @param {string} [typed]
+ */
+export function dueTime(typed) {
+  const raw = String(typed ?? '').trim();
+  if (!raw) return null;
+  const r = parseTime(raw);
+  return r.ok ? r.value || null : raw;
+}
+
+/**
  * The PUT/POST body of the sheet. `personId` is only sent when it differs from the item's owner (the server then
  * appends the item to the end of the new list); for a new item (no `item`) always.
  * @param {{title: string, notes: string, date: string, time: string, priority: string, owner: string}} v
@@ -165,7 +180,7 @@ export function itemBody(v, item) {
   const body = {
     title: String(v.title ?? '').trim(),
     notes: String(v.notes ?? '').trim() ? v.notes : null,
-    due: v.date ? { date: v.date, time: v.time || null } : null,
+    due: v.date ? { date: v.date, time: dueTime(v.time) } : null,
     priority: v.priority === 'high' ? 'high' : 'normal',
   };
   if (!item || ownerKey(item.personId) !== v.owner) body.personId = personIdOf(v.owner);

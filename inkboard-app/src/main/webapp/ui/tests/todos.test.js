@@ -4,7 +4,7 @@
 import { ok, equal, deepEqual, skip } from './assert.js';
 import { routes } from '../sections/todos.js';
 import * as M from '../sections/todos/model.js';
-import { enableDragReorder } from '../sections/todos/drag.js';
+import { enableDragReorder, edgeScrollStep } from '../sections/todos/drag.js';
 import { createUiMock } from '../core/mock.js';
 import { createApi } from '../../lib/api.js';
 
@@ -131,6 +131,75 @@ export const tests = {
     deepEqual(M.itemBody({ ...v, time: '18:00' }, null), { title: 'Fahrrad', notes: null, due: { date: '2026-12-20', time: '18:00' }, priority: 'high', personId: 'p1' });
   },
 
+  'itemBody normalizes a time that was not blurred yet (Enter in the time field): never "730" to the server'() {
+    const v = { title: 'Arzt', notes: '', date: '2026-12-22', time: '730', priority: 'normal', owner: 'shared' };
+    equal(M.itemBody(v, null).due.time, '07:30');
+    equal(M.itemBody({ ...v, time: ' 18.00 ' }, null).due.time, '18:00');
+    equal(M.itemBody({ ...v, time: '7' }, null).due.time, '07:00');
+    equal(M.itemBody({ ...v, time: '  ' }, null).due.time, null);
+    equal(M.dueTime(''), null);
+    equal(M.dueTime('9:5x'), '9:5x', 'unparseable stays as typed (the form validation refused it already)');
+  },
+
+  'edgeScrollStep: scrolls up near the top edge, down near the bottom edge (above the quick-add bar), not in between'() {
+    const edges = { top: 100, bottom: 700 };
+    equal(edgeScrollStep(400, edges), 0);
+    ok(edgeScrollStep(110, edges) < 0, 'near the app bar');
+    ok(edgeScrollStep(690, edges) > 0, 'near the quick-add bar');
+    ok(edgeScrollStep(760, edges) >= edgeScrollStep(690, edges), 'beyond the edge at least as fast');
+    equal(edgeScrollStep(900, edges), 18, 'capped');
+    equal(edgeScrollStep(-50, edges), -18);
+    equal(edgeScrollStep(400, { top: 0, bottom: 0 }), 0, 'no visible area');
+    equal(edgeScrollStep(Number.NaN, edges), 0);
+  },
+
+  'drag reorder: holding a row at the bottom edge scrolls the page, and the row still lands past rows that scrolled in'() {
+    if (typeof document === 'undefined' || typeof PointerEvent === 'undefined' || typeof requestAnimationFrame === 'undefined') skip('needs a DOM');
+    return (async () => {
+      const ul = document.createElement('ul');
+      ul.style.cssText = 'margin:0;padding:0;list-style:none;width:200px';
+      const ids = Array.from({ length: 30 }, (_, i) => `r${i}`);
+      for (const id of ids) {
+        const li = document.createElement('li');
+        li.dataset.id = id;
+        li.style.cssText = 'height:60px;display:flex';
+        const grip = document.createElement('span');
+        grip.dataset.grip = '';
+        grip.style.cssText = 'width:30px;height:60px';
+        li.append(grip);
+        ul.append(li);
+      }
+      const spacer = document.createElement('div');
+      spacer.style.height = '2000px';
+      document.body.prepend(ul);
+      document.body.append(spacer);
+      const y0 = scrollY;
+      scrollTo(0, 0);
+      let dropped = null;
+      const detach = enableDragReorder(ul, { edges: () => ({ top: 0, bottom: 300 }), onDrop: (n, o, id) => (dropped = { n, o, id }) });
+      try {
+        const top = ul.getBoundingClientRect().top;
+        const grip = ul.children[0].firstChild;
+        const ev = (type, y) => new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 9, clientY: y, clientX: 10, button: 0, pointerType: 'touch' });
+        grip.dispatchEvent(ev('pointerdown', top + 30));
+        grip.dispatchEvent(ev('pointermove', 290));
+        await new Promise((r) => setTimeout(r, 400));
+        ok(scrollY > 0, `the page scrolled during the drag (scrollY ${scrollY})`);
+        grip.dispatchEvent(ev('pointermove', 150));
+        grip.dispatchEvent(ev('pointerup', 150));
+        ok(dropped, 'dropped');
+        const pos = dropped.n.indexOf('r0');
+        ok(pos > 4, `r0 moved past rows that were below the screen (index ${pos})`);
+        equal(ul.querySelector('[data-id=r0]').style.transform, '');
+      } finally {
+        detach();
+        ul.remove();
+        spacer.remove();
+        scrollTo(0, y0);
+      }
+    })();
+  },
+
   'replaceItem keeps the place in the list; a new owner gets it at the end; removeItem'() {
     const owners = M.buildOwners([{ personId: 'p1', items: [todo('a', 'p1'), todo('b', 'p1')] }, { personId: null, items: [todo('s', null)] }], persons);
     M.replaceItem(owners, todo('a', 'p1', { title: 'A2' }));
@@ -205,7 +274,8 @@ export const tests = {
     }
     document.body.append(ul);
     let dropped = null;
-    const detach = enableDragReorder(ul, { onDrop: (n, o, id) => (dropped = { n, o, id }) });
+    // the list is position:fixed (it does not move with the page): no edge scrolling in this test
+    const detach = enableDragReorder(ul, { edges: () => ({ top: -1e4, bottom: 1e4 }), onDrop: (n, o, id) => (dropped = { n, o, id }) });
     try {
       const grip = ul.children[0].firstChild;
       const ev = (type, y) => new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, clientY: y, clientX: 10, button: 0, pointerType: 'touch' });

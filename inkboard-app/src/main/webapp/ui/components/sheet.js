@@ -189,23 +189,29 @@ export function openSheet(o) {
 
 /**
  * A confirm dialog (role=alertdialog) that names the object and the consequence.
- * @param {{title: string, message: string, confirmLabel: string, cancelLabel?: string, danger?: boolean}} o
- * @returns {Promise<boolean>}
+ *
+ * With `backLabel` it has a third, harmless way out (e.g. "Weiter bearbeiten" when both other choices drop
+ * something): that button gets the focus, and it, Escape and closing from outside resolve `null`. Only an explicit
+ * tap on the cancel button resolves `false` then.
+ * @param {{title: string, message: string, confirmLabel: string, cancelLabel?: string, backLabel?: string, danger?: boolean}} o
+ * @returns {Promise<boolean|null>}
  */
 export function confirmDialog(o) {
   const opener = document.activeElement;
   const titleId = uid('confirm-title');
   const msgId = uid('confirm-msg');
-  const cancel = h('button', { type: 'button', class: 'ui-btn is-secondary', text: o.cancelLabel ?? tr('common.cancel') });
-  const ok = h('button', { type: 'button', class: ['ui-btn', o.danger === false ? 'is-primary' : 'is-danger'], text: o.confirmLabel });
+  const cancel = h('button', { type: 'button', class: 'ui-btn is-secondary', 'data-choice': 'cancel', text: o.cancelLabel ?? tr('common.cancel') });
+  const ok = h('button', { type: 'button', class: ['ui-btn', o.danger === false ? 'is-primary' : 'is-danger'], 'data-choice': 'confirm', text: o.confirmLabel });
+  const back = o.backLabel ? h('button', { type: 'button', class: 'ui-btn is-plain is-extra', 'data-choice': 'back', text: o.backLabel }) : null;
   const dialog = h('dialog', { class: 'ui-sheet is-alert', role: 'alertdialog', 'aria-labelledby': titleId, 'aria-describedby': msgId },
     h('div', { class: 'ui-alert-body' },
       h('h2', { id: titleId, text: o.title }),
       h('p', { id: msgId, text: o.message })),
-    h('div', { class: 'ui-sheet-foot is-alert' }, cancel, ok));
+    h('div', { class: 'ui-sheet-foot is-alert' }, cancel, ok, back));
   document.body.append(dialog);
   const untrap = trapFocus(dialog);
-  let value = false;
+  // a dismissal (Escape, closeAllSheets) is the harmless way out
+  let value = back ? null : false;
   return new Promise((resolve) => {
     dialog.addEventListener('close', () => {
       untrap();
@@ -213,7 +219,14 @@ export function confirmDialog(o) {
       if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus({ preventScroll: true });
       resolve(value);
     });
-    cancel.addEventListener('click', () => dialog.close());
+    cancel.addEventListener('click', () => {
+      value = false;
+      dialog.close();
+    });
+    back?.addEventListener('click', () => {
+      value = null;
+      dialog.close();
+    });
     dialog.addEventListener('cancel', (e) => {
       e.preventDefault();
       dialog.close();
@@ -224,7 +237,7 @@ export function confirmDialog(o) {
     });
     dialog.showModal();
     // the harmless choice has the focus: Enter does not destroy anything by accident
-    cancel.focus();
+    (back ?? cancel).focus();
   });
 }
 
