@@ -154,6 +154,7 @@ export const HISTORY_KEY = 'inkboardEntry';
  * @param {(route: object, info: {signal: AbortSignal, back: boolean, scrollY: number, reload: boolean}) => Promise<void>} o.render
  *        `reload`: the same hash is rendered again (rerender); otherwise the user moved to another page
  * @param {() => Promise<boolean>} o.confirmLeave asks the user whether to discard changes
+ * @param {() => boolean} [o.blocked] an additional leave guard that outlives navigations (e.g. a sheet with input)
  * @param {Window} [o.window]
  */
 export function createRouter(o) {
@@ -166,6 +167,7 @@ export function createRouter(o) {
   let asking = false;
   let rendered = null; // the hash of the last render (null after start/stop)
   const scroll = new Map();
+  const blocked = () => guards.blocked() || !!o.blocked?.();
 
   // Every entry this router accepted carries its position in history.state, so a declined navigation can return to
   // the entry it came from (history.go(delta)) instead of overwriting another entry: after Back + "Bleiben" the
@@ -192,7 +194,7 @@ export function createRouter(o) {
   async function go(force = false, back = false) {
     let hash = win.location.hash || '';
     if (!force && hash === current) return;
-    if (!force && guards.blocked()) {
+    if (!force && blocked()) {
       // one dialog at a time: a second Back while it is open only moves the location; the answer decides about it
       if (asking) return;
       asking = true;
@@ -229,7 +231,7 @@ export function createRouter(o) {
     go(false).catch((e) => console.error(e));
   };
   const onBeforeUnload = (e) => {
-    if (guards.blocked()) {
+    if (blocked()) {
       e.preventDefault();
       e.returnValue = '';
     }
@@ -268,7 +270,7 @@ export function createRouter(o) {
         win.location.hash = hash;
         return;
       }
-      if (guards.blocked()) {
+      if (blocked()) {
         if (asking) return;
         asking = true;
         let ok;

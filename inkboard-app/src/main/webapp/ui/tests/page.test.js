@@ -96,4 +96,38 @@ export const tests = {
     equal(view.querySelector('h1').textContent, 'Konto');
     equal(calls.setBar.length, 1);
   },
+  async 'a context replaced by a rerender of the same page keeps working through the live one (fix round 3)'() {
+    const { app, calls } = fakeApp();
+    const lineage = { left: false, live: null };
+    const c1 = new AbortController();
+    const first = createPageContext({ app, route, signal: c1.signal, lineage });
+    lineage.live = first.ctx;
+    equal(first.ctx.current(), first.ctx);
+    // a sheet of the first render saves and refreshes: the router renders the same hash again
+    await first.ctx.rerender();
+    c1.abort();
+    const second = createPageContext({ app, route, signal: new AbortController().signal, lineage });
+    lineage.live = second.ctx;
+    // the sheet is still open and saves again with the context it captured
+    await first.ctx.rerender();
+    equal(calls.rerender, 2, 'the second save refreshes the page too');
+    first.ctx.guard(() => true);
+    equal(calls.guards, 1);
+    await first.ctx.go('#/wifi/x');
+    equal(calls.navigate[0], '#/wifi/x');
+    equal(first.ctx.current(), second.ctx, 'current() hands out the live context');
+    let thrown = null;
+    try {
+      first.ctx.page({ title: 'old' });
+    } catch (e) {
+      thrown = e.name;
+    }
+    equal(thrown, 'AbortError', 'a stale render still cannot draw over the new one');
+    // the user leaves the page: everything stops
+    lineage.left = true;
+    await first.ctx.rerender();
+    await second.ctx.rerender();
+    equal(calls.rerender, 2);
+    equal(first.ctx.current(), null);
+  },
 };

@@ -85,6 +85,8 @@ export function followKeyboard(dialog, win = window) {
  * @param {string} [o.cancelLabel] default "Abbrechen"
  * @param {Array<{label: string, kind?: string, icon?: string, run: Function}>} [o.extraActions] e.g. "Eintrag löschen"
  * @param {boolean} [o.dismissible] Escape/backdrop/Abbrechen close it (default true)
+ * @param {boolean} [o.persistent] survives navigation (closeAllSheets with {navigation: true} skips it): the session
+ *        re-login. Default false: a sheet belongs to the page that opened it.
  * @param {string} [o.size] 'wide' for a larger dialog on desktop
  * @param {(dialog: HTMLDialogElement, form: HTMLFormElement) => void} [o.onOpen]
  * @returns {Promise<any>} the submit result, or null when cancelled
@@ -114,6 +116,14 @@ export function openSheet(o) {
       h('h2', { id: titleId, text: o.title }),
       dismissible ? h('button', { type: 'button', class: 'ui-btn is-plain is-icon ui-sheet-close', 'data-cancel': '', 'aria-label': tr('common.close'), title: tr('common.close') }, icon('x-lg')) : null),
     form);
+  if (o.persistent) dialog.dataset.persistent = '';
+  // typed input marks the sheet dirty: the router then asks before a navigation (Back, edge swipe) closes it
+  form.addEventListener('input', () => {
+    dialog.dataset.dirty = '';
+  });
+  form.addEventListener('change', () => {
+    dialog.dataset.dirty = '';
+  });
   doc.body.append(dialog);
   const untrap = trapFocus(dialog);
   const unfollow = followKeyboard(dialog);
@@ -150,10 +160,15 @@ export function openSheet(o) {
       busy = true;
       submitBtn?.setAttribute('aria-busy', 'true');
       if (submitBtn) submitBtn.disabled = true;
+      // while saving, the input is on its way to the server: an onSubmit that navigates (ctx.go to the new item)
+      // must not be asked "Änderungen verwerfen?"; a failed save is dirty again
+      const wasDirty = 'dirty' in dialog.dataset;
+      delete dialog.dataset.dirty;
       try {
         const r = await o.onSubmit(form, { close, dialog });
         if (r !== false) close(r === undefined ? true : r);
       } catch (err) {
+        if (wasDirty) dialog.dataset.dirty = '';
         if (err && err.kind) applyServerErrors(form, err);
         else {
           console.error(err);
@@ -233,11 +248,19 @@ export async function actionSheet(o) {
 
 /**
  * Closes every open sheet and confirm dialog (their promises resolve as cancelled). Used when the app leaves the
- * shell (logout, session lost, forced password change), so no sheet of the left page stays over the login screen.
+ * shell (logout, session lost, forced password change), so no sheet of the left page stays over the login screen,
+ * and (with `navigation: true`) when the user goes to another page: then persistent sheets (the re-login) stay.
  * @param {Document|HTMLElement} [root]
+ * @param {{navigation?: boolean}} [o]
  */
-export function closeAllSheets(root = document) {
+export function closeAllSheets(root = document, { navigation = false } = {}) {
   for (const d of root.querySelectorAll('dialog.ui-sheet')) {
+    if (navigation && d.dataset && 'persistent' in d.dataset) continue;
     if (d.open) d.close();
   }
+}
+
+/** True if an open, non-persistent sheet holds typed input that a navigation would drop (a leave guard). */
+export function hasDirtySheet(root = document) {
+  return !!root.querySelector('dialog.ui-sheet[open][data-dirty]:not([data-persistent])');
 }

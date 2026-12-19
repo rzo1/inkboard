@@ -330,4 +330,27 @@ export const tests = {
     deepEqual(infos.at(-1), ['start', false], 'the first render after a restart is not a reload');
     r.stop();
   },
+  async 'router: the extra `blocked` guard (a sheet with typed input) is asked on Back and survives navigations (fix round 3)'() {
+    const win = fakeWindow('#/more');
+    const seen = [];
+    let asked = 0;
+    let dirty = false;
+    const r = createRouter({ window: win, resolve: (h) => resolve(h, opts), render: async (route) => seen.push(route.path), blocked: () => dirty, confirmLeave: async () => {
+      asked += 1;
+      return false;
+    } });
+    await r.start();
+    await win.go('#/account');
+    dirty = true;
+    await win.back();
+    equal(asked, 1, 'Back with a dirty sheet asks');
+    deepEqual(seen, ['more', 'account'], '"stay" keeps the page with its sheet');
+    equal(win.location.hash, '#/account');
+    await r.rerender();
+    equal(asked, 1, 'rerender() never asks');
+    dirty = false;
+    await win.back();
+    deepEqual(seen, ['more', 'account', 'account', 'more'], 'a clean sheet does not block');
+    r.stop();
+  },
 };

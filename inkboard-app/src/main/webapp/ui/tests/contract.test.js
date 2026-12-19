@@ -24,27 +24,112 @@ async function uiSources() {
 
 /**
  * The selectors of a section stylesheet that are not scoped to the section (README rule 3). A selector is scoped
- * when it contains `[data-section="<id>"]` or a class `.<id>-…` outside `:not()`/`:is()`/`:where()` (those can match
- * elements of other sections). Rules inside @media/@supports/@container/@layer are checked too; @keyframes bodies
- * are not selectors. Any other at-rule with a block (@font-face, @page, @property) and `:root`/global custom
- * properties are rejected: they apply to the whole app. Exported for its own test.
+ * when `[data-section="<id>"]` or a class `.<id>-…` is in the subject's ancestor chain: in the subject itself or in
+ * a compound joined to the right by a descendant or child combinator. Not scoping: the token inside `:not()`,
+ * `:is()`, `:where()` or `:has()` (`body:has(.wifi-x)` restyles the whole app while the section is open), and in a
+ * compound before `~` or `+` (`.wifi-a ~ .ui-tabbar` styles a sibling outside the section). Rules inside
+ * @media/@supports/@container/@layer are checked too; @keyframes names must carry the prefix `<id>-` (names are
+ * global). Any other at-rule with a block (@font-face, @page, @property) and `:root`/global custom properties are
+ * rejected: they apply to the whole app. Exported for its own test.
  */
 export function unscopedSelectors(css, id) {
   const scopeAttr = new RegExp(`\\[data-section=(["']?)${id}\\1\\]`);
   const scopeClass = new RegExp(`\\.${id}-[A-Za-z0-9_-]`);
-  return selectorsFailing(css, (plain) => scopeAttr.test(plain) || scopeClass.test(plain));
+  const scopes = (compound) => scopeAttr.test(compound) || scopeClass.test(compound);
+  return selectorsFailing(css, (plain) => ancestorChain(plain).some(scopes), { keyframes: (name) => name.startsWith(`${id}-`) });
 }
 
-/** The selectors (and block at-rules) of `css` for which `isScoped(selectorWithoutNegations)` is false. */
-export function selectorsFailing(css, isScoped) {
+/**
+ * The compounds of a selector (functional pseudo-class arguments already removed) that are the subject or an
+ * ancestor of it: the last compound, plus every compound followed by a descendant (' ') or child ('>') combinator.
+ * A compound followed by '~' or '+' is a sibling of the next one, not an ancestor.
+ */
+export function ancestorChain(sel) {
+  const parts = []; // [compound, combinatorAfter]
+  let cur = '';
+  let depth = 0;
+  let quote = null;
+  const push = (comb) => {
+    if (cur.trim()) parts.push([cur.trim(), comb]);
+    else if (parts.length && comb !== ' ') parts[parts.length - 1][1] = comb; // 'a > b': the '>' wins over the space
+    cur = '';
+  };
+  for (const ch of sel) {
+    if (quote) {
+      cur += ch;
+      if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+      cur += ch;
+    } else if (ch === '(' || ch === '[') {
+      depth += 1;
+      cur += ch;
+    } else if (ch === ')' || ch === ']') {
+      depth -= 1;
+      cur += ch;
+    } else if (depth === 0 && /[\s>~+]/.test(ch)) {
+      push(/\s/.test(ch) ? ' ' : ch);
+    } else cur += ch;
+  }
+  push(null);
+  return parts.filter(([, comb], i) => i === parts.length - 1 || comb === ' ' || comb === '>').map(([c]) => c);
+}
+
+/** Splits a selector list at the commas outside parentheses, brackets and quotes. */
+function splitTopLevel(list) {
+  const out = [];
+  let cur = '';
+  let depth = 0;
+  let quote = null;
+  for (const ch of list) {
+    if (quote) {
+      if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === '(' || ch === '[') depth += 1;
+    else if (ch === ')' || ch === ']') depth -= 1;
+    else if (ch === ',' && depth === 0) {
+      out.push(cur);
+      cur = '';
+      continue;
+    }
+    cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+
+/** Removes `:name(...)` including nested parentheses for the given pseudo-class names. */
+function stripPseudo(sel, names) {
+  let out = '';
+  let i = 0;
+  const re = new RegExp(`^:(${names.join('|')})\\(`);
+  while (i < sel.length) {
+    const m = sel[i] === ':' ? re.exec(sel.slice(i)) : null;
+    if (!m) {
+      out += sel[i];
+      i += 1;
+      continue;
+    }
+    let d = 1;
+    i += m[0].length;
+    while (i < sel.length && d > 0) {
+      if (sel[i] === '(') d += 1;
+      else if (sel[i] === ')') d -= 1;
+      i += 1;
+    }
+  }
+  return out;
+}
+
+/**
+ * The selectors (and block at-rules) of `css` for which `isScoped(selectorWithoutNegations)` is false. `:not()`,
+ * `:is()`, `:where()` and `:has()` are removed before the check (they can match elements of others).
+ * `o.keyframes(name)`: when given, @keyframes whose name it rejects are reported too.
+ */
+export function selectorsFailing(css, isScoped, o = {}) {
   const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const bad = [];
-  const strip = (sel) => {
-    // drop the arguments of negating / forgiving pseudo-classes (repeat for nesting)
-    let out = sel;
-    for (let i = 0; i < 5; i++) out = out.replace(/:(not|is|where)\(([^()]*)\)/g, '');
-    return out;
-  };
+  const strip = (sel) => stripPseudo(sel, ['not', 'is', 'where', 'has']);
   let i = 0;
   function block(depth) {
     let prelude = '';
@@ -57,13 +142,17 @@ export function selectorsFailing(css, isScoped) {
         if (head.startsWith('@')) {
           const name = head.slice(1).split(/[\s(]/)[0].toLowerCase();
           if (['media', 'supports', 'container', 'layer'].includes(name)) block(depth + 1);
-          else if (name.endsWith('keyframes')) skipBlock();
+          else if (name.endsWith('keyframes')) {
+            const kf = head.slice(head.indexOf(' ')).trim().replace(/^["']|["']$/g, '');
+            if (o.keyframes && !o.keyframes(kf)) bad.push(head);
+            skipBlock();
+          }
           else {
             bad.push(head);
             skipBlock();
           }
         } else {
-          for (const sel of head.split(',').map((x) => x.trim()).filter(Boolean)) {
+          for (const sel of splitTopLevel(head).map((x) => x.trim()).filter(Boolean)) {
             const plain = strip(sel);
             if (!isScoped(plain)) bad.push(sel);
           }
@@ -138,6 +227,24 @@ export const tests = {
       @font-face { font-family: X; src: url(x.woff2) }
       @import url(other.css);`;
     deepEqual(unscopedSelectors(bad, 'wifi'), ['.ui-row', 'h2', '.ui-group', 'body', ':root', '.ui-row:not(.wifi-x)', '[data-section="meals"] .x', '.wifiextra', '@font-face', '@import']);
+  },
+  'unscopedSelectors: :has(), sibling combinators and global @keyframes names do not scope (fix round 3)'() {
+    const bad = `body:has(.wifi-x) { background: red }
+      :root:has([data-section="wifi"]) { --ui-accent: red }
+      .wifi-a ~ .ui-tabbar, .ui-tabbar:has(~ .wifi-b), .wifi-a + .ui-tabbar, .wifi-a+.ui-row { display: none }
+      .ui-row:is(.wifi-x, .y) { color: red }
+      @keyframes spin { to { transform: rotate(1turn) } }
+      @layer x { .ui-btn { color: red } }`;
+    deepEqual(unscopedSelectors(bad, 'wifi'), ['body:has(.wifi-x)', ':root:has([data-section="wifi"])', '.wifi-a ~ .ui-tabbar',
+      '.ui-tabbar:has(~ .wifi-b)', '.wifi-a + .ui-tabbar', '.wifi-a+.ui-row', '.ui-row:is(.wifi-x, .y)', '@keyframes spin', '.ui-btn']);
+    const good = `.wifi-list > .ui-row ~ .ui-row { border: 0 }
+      [data-section="wifi"] .ui-row + .ui-row { margin: 0 }
+      .wifi-card:has(.ui-row) .ui-row:nth-child(2n + 1) { color: red }
+      .ui-row.wifi-row ~ .wifi-x { gap: 0 }
+      [data-section="wifi"]>.ui-page-body { gap: 0 }
+      @keyframes wifi-spin { to { opacity: 1 } }`;
+    deepEqual(unscopedSelectors(good, 'wifi'), []);
+    deepEqual(ancestorChain('.a > .b ~ .c .d + .e'), ['.a', '.c', '.e']);
   },
   async 'section stylesheets are scoped to their section (README rule 3)'(ctx) {
     for (const s of SECTIONS) {

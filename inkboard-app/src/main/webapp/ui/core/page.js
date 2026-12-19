@@ -12,9 +12,12 @@ import { toast } from '../components/toast.js';
  * @param {object} o.app app services: {i18n, api, mock, router, shell, data, session, now, timeZone}
  * @param {object} o.route resolved route ({kind, id, section, sub, path, query})
  * @param {object} [o.params] params of the matched pattern
- * @param {AbortSignal} o.signal aborted when the user navigates away
+ * @param {AbortSignal} o.signal aborted when this render is over (the user navigated away, or the page was rendered again)
+ * @param {{left: boolean, live: object|null}} [o.lineage] shared by all renders of the same page (the same hash rendered
+ *        again by rerender()): `left` turns true once the user goes to another page, `live` is the context on screen.
+ *        Without it the context counts as left as soon as its signal is aborted.
  */
-export function createPageContext({ app, route, params = {}, signal }) {
+export function createPageContext({ app, route, params = {}, signal, lineage }) {
   const { i18n, router, shell } = app;
   const cleanups = [];
   const section = route.section ?? null;
@@ -51,6 +54,16 @@ export function createPageContext({ app, route, params = {}, signal }) {
     const attrs = { class: cls, 'aria-label': a.text ? undefined : a.label, title: a.label, ...(a.attrs ?? {}) };
     return a.href ? h('a', { ...attrs, href: a.href }, content) : h('button', { ...attrs, type: 'button', on: { click: a.onClick } }, content);
   }
+
+  // Two kinds of "stale": a context whose page was rendered again (rerender of the same hash: a sheet opened by the
+  // old render may still be open and save again) keeps working through the live context of the same page; a context
+  // whose page the user has left does nothing any more.
+  const line = lineage ?? { get left() {
+    return signal.aborted;
+  }, live: null };
+  const left = () => line.left;
+  /** The live context of this page when this one was replaced by a rerender (null if this one is live or left). */
+  const successor = () => (signal.aborted && !line.left && line.live && line.live !== ctx ? line.live : null);
 
   /** The error a stale page context throws: the user has left the page, nothing of it may reach the screen. */
   const aborted = () => new DOMException('The page was left', 'AbortError');
@@ -138,7 +151,12 @@ export function createPageContext({ app, route, params = {}, signal }) {
     },
     /** Changes the title after page() (e.g. once the data is loaded). */
     setTitle(title) {
-      if (signal.aborted) return; // a late load of a page the user has left: the app bar belongs to the next page
+      if (signal.aborted) {
+        // a sheet of the previous render of this page: the title belongs to the live render; a late load of a page
+        // the user has left: the app bar belongs to the next page
+        successor()?.setTitle(title);
+        return;
+      }
       if (pageOpts) pageOpts.title = title;
       applyBar();
       const h1 = view.querySelector('.ui-large-title');
@@ -151,20 +169,26 @@ export function createPageContext({ app, route, params = {}, signal }) {
       return buildHash([s ? s.route : id, ...sub]);
     },
     // The navigation helpers of a page the user has left do nothing: a late save handler must not pull the user back
-    // to its page or redraw the page that is on screen now.
+    // to its page or redraw the page that is on screen now. After a rerender of the same page they keep working (a
+    // sheet that stays open across the refresh saves again and refreshes again).
     /** Navigates (asks the leave guards, also for the hash that is on screen). No-op once the page was left. */
-    go: (hash) => (signal.aborted ? Promise.resolve() : router.navigate(hash)),
+    go: (hash) => (left() ? Promise.resolve() : router.navigate(hash)),
     /** Goes back to `hash` (history.back() when it is the previous page). No-op once the page was left. */
-    back: (hash) => (signal.aborted ? Promise.resolve() : router.back(hash)),
+    back: (hash) => (left() ? Promise.resolve() : router.back(hash)),
     /** Renders the current route again (no guards; open sheets stay). No-op once the page was left. */
-    rerender: () => (signal.aborted ? Promise.resolve() : router.rerender()),
+    rerender: () => (left() ? Promise.resolve() : router.rerender()),
     /** Registers a leave guard: () => true when leaving needs a confirmation. saveBar() does this itself. */
-    guard: (fn) => (signal.aborted ? () => false : router.guards.add(fn)),
+    guard: (fn) => (left() ? () => false : router.guards.add(fn)),
+    /**
+     * The context of this page that is on screen now: this one, or after rerender() the new one (its view, signal and
+     * page body are current). null once the user has left the page. For sheets that stay open across a refresh.
+     */
+    current: () => (left() ? null : signal.aborted ? successor() : ctx),
     /** Runs when the page goes (navigation, re-render). */
     onCleanup: (fn) => cleanups.push(fn),
     /** Shows an error as a toast (ignores 401/403-password, which the shell handles). */
     handleError(err) {
-      if (err?.name === 'AbortError' || signal.aborted) return;
+      if (err?.name === 'AbortError' || left()) return;
       if (err?.kind === 'unauthorized' || err?.kind === 'password_change_required') return;
       if (!err?.kind) console.error(err);
       toast(errorText(err), { kind: 'error' });

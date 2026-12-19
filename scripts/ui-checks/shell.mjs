@@ -143,6 +143,7 @@ export default {
 
     await probeFlows(page, c);
     await probeFlowsRound2(page, c);
+    await probeFlowsRound3(page, c);
   },
 };
 
@@ -302,4 +303,93 @@ async function probeFlowsRound2(page, c) {
   await page.waitFor(ready);
   const colors = await page.evaluate("[...document.querySelectorAll('meta[name=theme-color]')].map((m) => m.content).join(',')");
   if (colors !== '#171614,#171614') c.fail(`theme-color metas with theme=dark: ${colors}`);
+}
+
+/** Regression flows of the foundation's fix round 3 (adversary findings: dead ctx, re-login, dirty sheet, load error). */
+async function probeFlowsRound3(page, c) {
+  const vp = c.vp.name;
+  // 1. a sheet that stays open across ctx.rerender() saves and refreshes the page every time
+  await page.send('Page.navigate', { url: c.url('#/wifi') });
+  await page.waitFor(ready);
+  await page.evaluate(js(`async () => {
+    window.__renders = 0;
+    document.addEventListener('ui-rendered', () => { window.__renders++; });
+    const ctx = window.__inkboardUi.page;
+    const { openSheet } = await import(new URL('components/sheet.js', document.baseURI).href);
+    openSheet({ title: 'Probe', content: [], onSubmit: async () => { await ctx.rerender(); return false; } });
+    return true;
+  }`));
+  await page.waitFor("!!document.querySelector('dialog.ui-sheet[open]')");
+  for (let i = 1; i <= 3; i++) {
+    await page.evaluate("document.querySelector('dialog.ui-sheet[open] form').requestSubmit(), true");
+    await page.waitFor(`window.__renders >= ${i} && document.body.dataset.ready === '1'`).catch(() => {});
+  }
+  await sleep(200);
+  const renders = await page.evaluate('window.__renders');
+  if (renders !== 3) c.fail(`[${vp}] three saves in a sheet that stays open refreshed the page ${renders} time(s), expected 3`);
+  await page.evaluate("document.querySelector('dialog.ui-sheet[open] [data-cancel]')?.click(), true");
+
+  // 2. an expired session: Back does not close the re-login dialog, the shell is not usable without a session
+  await page.send('Page.navigate', { url: c.url('#/more') });
+  await page.waitFor(ready);
+  await page.evaluate("location.hash = '#/account', true");
+  await page.waitFor(`${ready} && document.body.dataset.route === 'account'`);
+  await page.evaluate("(() => { const a = window.__inkboardUi.app; a.mock.session.authenticated = false; a.api.listPersons().catch(() => {}); return true; })()");
+  await page.waitFor("!!document.querySelector('dialog.ui-sheet[open]')");
+  await page.evaluate('history.back(), true');
+  await sleep(600);
+  const relog = JSON.parse(await page.evaluate("JSON.stringify({ route: document.body.dataset.route, dialog: !!document.querySelector('dialog.ui-sheet[data-persistent][open]'), view: document.body.dataset.view })"));
+  if (relog.view === 'shell' && !relog.dialog) c.fail(`[${vp}] the re-login dialog was closed by Back; shell on #/${relog.route} without a session`);
+  // closed anyway (the Android back gesture closes even a non-dismissible dialog): the login view takes over
+  await page.evaluate("document.querySelector('dialog.ui-sheet[data-persistent][open]')?.close(), true");
+  await sleep(300);
+  if ((await page.evaluate('document.body.dataset.view')) !== 'auth') c.fail(`[${vp}] a closed re-login dialog left the shell usable without a session`);
+
+  // 3. Back with typed input in a sheet asks first; "Bleiben" keeps page, sheet and input
+  await page.send('Page.navigate', { url: c.url('#/more') });
+  await page.waitFor(ready);
+  await page.evaluate("location.hash = '#/account', true");
+  await page.waitFor(`${ready} && document.body.dataset.route === 'account'`);
+  await page.evaluate("document.querySelector('#account-password').click(), true");
+  await page.waitFor("!!document.querySelector('dialog.ui-sheet[open] input[type=password]')");
+  await page.evaluate("(() => { const i = document.querySelector('dialog.ui-sheet[open] input[type=password]'); i.value = 'half typed'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()");
+  await page.evaluate('history.back(), true');
+  await page.waitFor("!!document.querySelector('dialog.ui-sheet.is-alert[open]')").catch(() => {});
+  const asked = await page.evaluate("!!document.querySelector('dialog.ui-sheet.is-alert[open]')");
+  if (!asked) c.fail(`[${vp}] Back with typed input in a sheet did not ask`);
+  else {
+    await page.evaluate("document.querySelector('dialog.is-alert .ui-btn.is-secondary').click(), true");
+    await sleep(400);
+    const kept = JSON.parse(await page.evaluate("JSON.stringify({ hash: location.hash, value: document.querySelector('dialog.ui-sheet[open] input[type=password]')?.value })"));
+    if (kept.hash !== '#/account' || kept.value !== 'half typed') c.fail(`[${vp}] "Bleiben" lost the sheet or its input: ${JSON.stringify(kept)}`);
+    // "Verwerfen" leaves the page and closes the sheet
+    await page.evaluate('history.back(), true');
+    await page.waitFor("!!document.querySelector('dialog.ui-sheet.is-alert[open]')");
+    await page.evaluate("document.querySelector('dialog.is-alert .ui-btn:not(.is-secondary)').click(), true");
+    // the hash is already '#/more' while the question is open (and ready is still '1' from #/account): wait for the
+    // render of #/more itself
+    await page.waitFor("document.body.dataset.route === 'more' && document.body.dataset.ready === '1'").catch(() => {});
+    await page.waitFor("!document.querySelector('dialog.ui-sheet[open]')", 3000).catch(() => {});
+    if (await page.evaluate("!!document.querySelector('dialog.ui-sheet[open]')")) c.fail(`[${vp}] "Verwerfen" left the sheet open`);
+  }
+
+  // 4. a section that fails to load: app bar and document title name that section, not the page before
+  await page.send('Network.enable', {}).catch(() => {});
+  await page.send('Network.setBlockedURLs', { urls: ['*/ui/sections/wifi.js*'] });
+  try {
+    await page.send('Page.navigate', { url: c.url('#/start') });
+    await page.waitFor(ready);
+    await page.evaluate("location.hash = '#/wifi', true");
+    await page.waitFor(`${ready} && document.body.dataset.route === 'wifi'`);
+    const st = JSON.parse(await page.evaluate(js(`async () => {
+      const { SECTIONS } = await import(new URL('sections/index.js', document.baseURI).href);
+      const want = window.__inkboardUi.app.i18n.t(SECTIONS.find((s) => s.id === 'wifi').titleKey);
+      return JSON.stringify({ want, bar: document.querySelector('#ui-appbar .ui-appbar-title')?.textContent, doc: document.title,
+        h1: document.querySelector('#ui-view h1')?.textContent, retry: !!document.querySelector('#ui-view .ui-error-state button') });
+    }`)));
+    if (st.bar !== st.want || !st.doc.startsWith(st.want) || st.h1 !== st.want) c.fail(`[${vp}] failed section load keeps the previous page's title: ${JSON.stringify(st)}`);
+    if (!st.retry) c.fail(`[${vp}] failed section load shows no error state with retry (was the module blocked?)`);
+  } finally {
+    await page.send('Network.setBlockedURLs', { urls: [] });
+  }
 }

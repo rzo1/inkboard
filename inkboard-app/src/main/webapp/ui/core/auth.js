@@ -164,13 +164,15 @@ export function renderStarting(root, { i18n, err, onRetry }) {
 /**
  * The session expired while a page is open: ask for the password in a dialog (the page and its inputs stay).
  * @param {{i18n: object, onLogin: (password: string) => Promise<void>, onLogout: () => void}} o
- * @returns {Promise<boolean>} true after a successful login
+ * @returns {Promise<'ok'|'logout'|null>} 'ok' after a successful login, 'logout' after "Abmelden", null when the
+ *          dialog was closed otherwise (e.g. the Android back gesture's CloseWatcher): the session is still lost
  */
 export async function reloginDialog(o) {
   const t = o.i18n.t;
   const r = await openSheet({
     title: t('auth.relogin.title'),
     dismissible: false,
+    persistent: true,
     submitLabel: t('auth.login.submit'),
     content: () => [
       h('p', { class: 'ui-muted', text: t('auth.login.expired') }),
@@ -192,5 +194,5 @@ export async function reloginDialog(o) {
       }
     },
   });
-  return r === 'ok';
+  return r === 'ok' || r === 'logout' ? r : null;
 }

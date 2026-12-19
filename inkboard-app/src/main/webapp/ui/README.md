@@ -75,8 +75,11 @@ Rules:
 2. Every key in `messages/<id>.*.json` starts with `<id>.` and both languages have the same keys
    (`tests/contract.test.js` checks this). Shared strings come from `common.*.json`: `common.save`,
    `common.cancel`, `common.validation.*` and so on.
-3. CSS in `sections/<id>.css` is scoped: every selector contains a class starting with `<id>-` or
-   `[data-section="<id>"]` (the content element carries the section id), outside `:not()`/`:is()`/`:where()`.
+3. CSS in `sections/<id>.css` is scoped: in every selector a class starting with `<id>-` or
+   `[data-section="<id>"]` (the content element carries the section id) is in the subject's ancestor chain: in the
+   subject or in a compound followed by a descendant or child combinator. It does not count inside
+   `:not()`/`:is()`/`:where()`/`:has()` or before `~`/`+` (`body:has(.<id>-x)` or `.<id>-a ~ .ui-tabbar` would
+   restyle the app). `@keyframes` names start with `<id>-` (they are global).
    No `:root`, `body`, bare element or shared `ui-` selectors, no `@font-face`/`@import`. The file loads when the
    section opens and stays loaded, so `tests/contract.test.js` rejects every unscoped selector. Sheets live in
    `body`, outside `[data-section]`: give them a class with `openSheet({class: '<id>-…'})` and style that.
@@ -101,10 +104,16 @@ Rules:
 10. Sheets and confirm dialogs belong to the page that opened them. Every navigation to another page (link,
     Back, iOS edge swipe, Alt+Left, typed hash) closes them as cancelled (`openSheet` resolves `null`,
     `confirmDialog` `false`), so an `onSubmit` never runs against the next page. `ctx.rerender()` and `ctx.go()` to
-    the hash on screen keep them open (an `onSubmit` may refresh the page behind its sheet).
+    the hash on screen keep them open (an `onSubmit` may refresh the page behind its sheet): the `ctx` a sheet
+    captured keeps working after such a refresh (`rerender`, `go`, `back`, `setTitle`, `guard`, `handleError` act
+    on the page on screen, any number of times), and `ctx.current()` returns the live context of the page (its
+    `view`, `signal`, `page()`) or `null` once the user has left. A sheet with typed input (an `input`/`change`
+    event in its form, cleared by a successful save) is a leave guard: Back or the edge swipe asks "Änderungen
+    verwerfen?" first. The session re-login (`openSheet({persistent: true})`) survives navigation.
 11. A page the user has left cannot reach the screen: once `ctx.signal` is aborted, `ctx.page()` throws an
-    `AbortError` (the router ignores it), and `ctx.setTitle()`, `ctx.go()`, `ctx.back()`, `ctx.rerender()` and
-    `ctx.guard()` do nothing. So a handler may `await` data before `ctx.page()`. Render into the body that
+    `AbortError` (the router ignores it; also after a rerender, so an older render cannot draw over the newer one),
+    and once the user has left, `ctx.setTitle()`, `ctx.go()`, `ctx.back()`, `ctx.rerender()` and `ctx.guard()` do
+    nothing. So a handler may `await` data before `ctx.page()`. Render into the body that
     `ctx.page()` returned, never into `ctx.view` after an `await`.
 
 ## Section module
@@ -153,7 +162,8 @@ draw over the next page; an explicit `if (ctx.signal.aborted) return;` after an 
 | `api` | `lib/api.js` client: `request(method, path, {body, query})`, `listPersons()`, `listTargets()`, … (CSRF header, error kinds) |
 | `data.persons()`, `data.targets()`, `data.invalidate(key)` | cached shared lists |
 | `params`, `sub`, `path`, `query` | route parameters, sub segments, full path, query of the hash (`#/meals?week=…`) |
-| `href(id, ...sub)`, `go(hash)`, `back(hash)`, `rerender()` | navigation. `go` asks the leave guards, also for the hash on screen (a "reload" of a dirty page asks "Änderungen verwerfen?"); `rerender` never asks. All no-ops once the page was left |
+| `href(id, ...sub)`, `go(hash)`, `back(hash)`, `rerender()` | navigation. `go` asks the leave guards, also for the hash on screen (a "reload" of a dirty page asks "Änderungen verwerfen?"); `rerender` never asks. All no-ops once the page was left; after a rerender of the same page they keep working (rule 10) |
+| `current()` | the live context of this page (itself, or the newer one after `rerender()`); `null` once the user left. For sheets that stay open across a refresh |
 | `guard(fn)` | leave guard: `fn()` returns true when leaving needs a confirmation (`saveBar` registers one itself) |
 | `onCleanup(fn)` | runs when the page goes |
 | `handleError(err)` | error toast (ignores the session errors that the shell handles) |
@@ -225,14 +235,15 @@ shown inline under the field (`aria-invalid`, `aria-describedby`) after blur or 
 label, checked})` and `help(text)` (a disclosure "Hilfe") are also available.
 
 **Sheet and dialogs.** `await openSheet({title, content, onSubmit, submitLabel?, cancelLabel?, extraActions?,
-dismissible?, size?})` is a bottom sheet on phones and a centred dialog from 768 px. It uses the native `<dialog>`
+dismissible?, size?, persistent?})` is a bottom sheet on phones and a centred dialog from 768 px. It uses the native `<dialog>`
 (the page behind it is inert), traps focus, closes on Escape or the backdrop, returns focus to the opener, and puts
 "Abbrechen" next to "Speichern". `onSubmit(form)` runs after inline validation; return `false` to stay open. A
 thrown API error is shown in the sheet. The promise resolves with the result, or `null` when the sheet was
 cancelled. `await confirmDialog({title, message, confirmLabel, danger?})` returns true or false; the message
 names the object and the consequence ("Die 12 Aufgaben von Ben werden dem Haushalt zugeordnet."), and focus starts
 on "Abbrechen". `actionSheet({title, actions: [{label, icon?, danger?, run}]})` shows a list of actions, for
-example behind a "⋯" button. Leaving the page closes every open sheet as cancelled (rule 10).
+example behind a "⋯" button. Leaving the page closes every open sheet as cancelled (rule 10); a sheet with typed
+input asks first.
 
 **Feedback.** `toast(message, {kind?: 'success'|'error'|'info', undo?: true, onUndo?, action?: {label, run}})`
 shows a short message in a polite live region. A toast with an action stays for 8 s, and pointer or focus keeps it

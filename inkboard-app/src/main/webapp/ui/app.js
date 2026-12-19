@@ -11,7 +11,7 @@ import { renderMore, renderAccount, renderNotFound } from './core/pages.js';
 import { configure } from './components/base.js';
 import { errorState } from './components/display.js';
 import { toast } from './components/toast.js';
-import { closeAllSheets } from './components/sheet.js';
+import { closeAllSheets, hasDirtySheet } from './components/sheet.js';
 import { householdTimeZone } from './core/format.js';
 import { SECTIONS, CORE_ROUTES, DEFAULT_ROUTE } from './sections/index.js';
 import { h } from './core/dom.js';
@@ -105,9 +105,12 @@ async function onUnauthorized() {
       if (s.passwordChangeRequired) showPasswordChange();
     },
     onLogout: () => logout(),
-  }).then((ok) => {
+  }).then((r) => {
     relogin = null;
-    if (ok) toast(i18n.t('auth.relogin.done'), { kind: 'success' });
+    if (r === 'ok') toast(i18n.t('auth.relogin.done'), { kind: 'success' });
+    // closed without a login (e.g. the Android back gesture closes even a non-dismissible dialog): the session is
+    // still gone, so the shell must not stay usable; the login view says the session expired
+    else if (r === null && shellShown) showLogin(true);
   });
 }
 
@@ -121,6 +124,8 @@ function onPasswordChangeRequired() {
  */
 function leaveShell() {
   shellShown = false;
+  if (lineage) lineage.left = true;
+  lineage = null;
   app.router?.stop();
   disposePage?.();
   disposePage = null;
@@ -198,6 +203,16 @@ function loadSectionCss(id) {
 let disposePage = null;
 let currentCtx = null;
 let firstRender = true;
+/** Shared by the renders of one page (see createPageContext): a rerender keeps it, going to another page replaces it. */
+let lineage = null;
+
+/** The title of a route before its page drew anything (for the app bar of a page that failed to load). */
+function routeTitle(route) {
+  if (route.kind === 'section') return i18n.t(route.section.titleKey);
+  if (route.id === 'more') return i18n.t('nav.tab.more');
+  if (route.id === 'account') return i18n.t('account.title');
+  return i18n.t('common.notFound.title');
+}
 
 async function render(route, { signal, back, scrollY, reload }) {
   disposePage?.();
@@ -205,7 +220,13 @@ async function render(route, { signal, back, scrollY, reload }) {
   // A sheet belongs to the page that opened it: leaving the page (link, Back, edge swipe, Alt+Left) closes it as
   // cancelled, so its onSubmit can never run against the next page. A rerender of the same page keeps it open (a
   // sheet's onSubmit may refresh the page behind it).
-  if (!reload) closeAllSheets(doc);
+  // The re-login dialog is persistent: an expired session cannot be navigated away.
+  if (!reload || !lineage) {
+    closeAllSheets(doc, { navigation: true });
+    if (lineage) lineage.left = true;
+    lineage = { left: false, live: null };
+  }
+  const line = lineage;
   doc.body.dataset.ready = '0';
   doc.body.dataset.route = route.path;
   app.shell.setFocusScreen(false);
@@ -216,7 +237,7 @@ async function render(route, { signal, back, scrollY, reload }) {
   let page = null;
   try {
     if (route.kind === 'core') {
-      page = createPageContext({ app, route, signal });
+      page = createPageContext({ app, route, signal, lineage: line });
       if (route.id === 'more') renderMore(page.ctx);
       else if (route.id === 'account') renderAccount(page.ctx, accountActions);
     } else if (route.kind === 'section') {
@@ -225,14 +246,14 @@ async function render(route, { signal, back, scrollY, reload }) {
       if (signal.aborted) return;
       const routes = mod.routes ?? (typeof mod.default === 'function' ? { '': mod.default } : {});
       const m = matchRoutes(routes, route.sub);
-      page = createPageContext({ app, route, params: m?.params ?? {}, signal });
+      page = createPageContext({ app, route, params: m?.params ?? {}, signal, lineage: line });
       if (!m) renderNotFound(page.ctx);
       else {
         const cleanup = await m.handler(page.ctx);
         if (typeof cleanup === 'function') page.ctx.onCleanup(cleanup);
       }
     } else {
-      page = createPageContext({ app, route, signal });
+      page = createPageContext({ app, route, signal, lineage: line });
       renderNotFound(page.ctx);
     }
   } catch (err) {
@@ -242,8 +263,10 @@ async function render(route, { signal, back, scrollY, reload }) {
       return;
     }
     console.error(err);
-    page ??= createPageContext({ app, route, signal });
-    view.replaceChildren(errorState({ error: err, onRetry: () => app.router.rerender() }));
+    page ??= createPageContext({ app, route, signal, lineage: line });
+    // the app bar and the document title name the page that failed (not the page before), with its default back link
+    const body = page.ctx.page({ title: routeTitle(route) });
+    body.append(errorState({ error: err, onRetry: () => app.router.rerender() }));
   }
   if (signal.aborted) {
     page?.dispose();
@@ -254,6 +277,7 @@ async function render(route, { signal, back, scrollY, reload }) {
     page?.dispose();
   };
   currentCtx = page?.ctx ?? null;
+  line.live = currentCtx;
   app.shell.observeTitle();
   if (back && scrollY) window.scrollTo(0, scrollY);
   else window.scrollTo(0, 0);
@@ -285,6 +309,8 @@ async function showShell() {
     app.router = createRouter({
       resolve: (hash) => resolve(hash, { sections: SECTIONS, core: CORE_ROUTES, fallback: DEFAULT_ROUTE }),
       render,
+      // a sheet with typed input counts as unsaved changes: Back / the edge swipe asks before it drops them
+      blocked: () => hasDirtySheet(doc),
       confirmLeave: async () => {
         const { confirmDialog } = await import('./components/sheet.js');
         return confirmDialog({ title: i18n.t('common.unsaved.title'), message: i18n.t('common.unsaved.message'), confirmLabel: i18n.t('common.unsaved.discard'), cancelLabel: i18n.t('common.unsaved.stay') });
