@@ -1,5 +1,21 @@
 {
-  "editor.stub.title": "Layout editor: Arrange the pages and widgets of a device, with preview.",
-  "editor.stub.text": "The layout editor stays as it is and opens as a page of its own.",
-  "editor.stub.open": "Open the layout editor"
+  "editor.intro": "Arrange the pages and widgets of a device, with a preview. The editor opens as a page of its own.",
+  "editor.open": "Edit layout",
+  "editor.openAria": "Edit layout – {device}",
+  "editor.pages.one": "{n} page",
+  "editor.pages.other": "{n} pages",
+  "editor.widgets.one": "{n} widget",
+  "editor.widgets.other": "{n} widgets",
+  "editor.pagesFailed": "The pages could not be loaded",
+  "editor.pageOff": "off in the schedule",
+  "editor.unnamed": "Untitled",
+  "editor.pageAria": "{page} – {device}",
+  "editor.schedule": "Schedule",
+  "editor.scheduleSub": "Which page shows when",
+  "editor.scheduleAria": "Schedule – {device}",
+  "editor.deviceLink": "Device",
+  "editor.hint": "The language and appearance chosen in “Account” apply in the editor as well. The editor asks before unsaved changes are left behind.",
+  "editor.empty.title": "No device yet",
+  "editor.empty.text": "Add a Kindle under “Devices” first. Then arrange its pages here.",
+  "editor.empty.action": "Add a device"
 }

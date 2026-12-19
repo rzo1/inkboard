@@ -333,9 +333,11 @@ export const tests = {
   // ---- fe-editor-no-way-back
   async 'the layout editor links back to the shell, asking first when something is unsaved'(ctx) {
     const html = await ctx.readText('editor/index.html');
-    ok(/<a id="back-link"[^>]*href="\.\.\/#\/targets"[^>]*data-i18n="editor\.back"/.test(html), 'visible back link in the header');
+    // UI refresh: "‹ <Gerät>" back to the device detail of the admin UI (href set by editor/chrome-nav.js); every
+    // link that leaves the editor (back link, breadcrumb, rail) carries data-leave and goes through the confirmation
+    ok(/<a id="back-link"[^>]*href="\.\.\/ui\/#\/devices"[^>]*data-leave/.test(html), 'visible back link in the header');
     const editor = await ctx.readText('editor/editor.js');
-    ok(/\$\('#back-link'\)\.addEventListener\('click', async \(e\) => \{\n\s+e\.preventDefault\(\);\n[^]*?if \(!\(await confirmLeave\(\)\)\) return;/.test(editor),
+    ok(/closest\('a\[data-leave\]'\)[^]*?e\.preventDefault\(\);\n[^]*?if \(!\(await confirmLeave\(\)\)\) return;/.test(editor),
       'the link goes through the discard confirmation');
     for (const lang of ['de', 'en']) {
       const bundle = JSON.parse(await ctx.readText(`editor/messages/${lang}.json`));

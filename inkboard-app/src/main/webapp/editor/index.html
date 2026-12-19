@@ -3,43 +3,66 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#222222">
-  <meta name="color-scheme" content="light">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f6f3ec" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#171614" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Inkboard">
   <link rel="manifest" href="../pwa/manifest.webmanifest">
-  <link rel="icon" href="../pwa/icons/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="../pwa/icons/apple-touch-icon.png">
-  <title>Inkboard – Layout-Editor</title>
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" sizes="180x180" href="../icons/apple-touch-icon.png">
+  <title>Layout – Inkboard</title>
+  <!-- The layout editor in the Inkboard chrome (ui/README.md "The layout editor"): light/dark before the first paint
+       (ui/theme-init.js), the design tokens (ui/tokens.css) and the header styles (ui/chrome.css). Never Bootstrap or
+       the shell CSS of /ui/: their .btn/.badge/.tabs would restyle the editor (ui/tests/contract.test.js). -->
+  <script src="../ui/theme-init.js"></script>
   <link rel="stylesheet" href="../vendor/gridstack/gridstack.min.css">
   <link rel="stylesheet" href="../pwa/pwa.css">
+  <link rel="stylesheet" href="../ui/tokens.css">
+  <link rel="stylesheet" href="../ui/chrome.css">
   <link rel="stylesheet" href="editor.css">
   <script src="../vendor/gridstack/gridstack-all.js" defer></script>
   <script type="module" src="editor.js"></script>
 </head>
-<body class="ib-safe-area">
+<body class="ib-safe-area ed-page">
   <a class="skip-link" href="#grid-region" data-i18n="editor.skipToGrid">Zum Raster springen</a>
-  <header class="app-header">
-    <a id="back-link" class="btn back-link" href="../#/targets" data-i18n="editor.back" data-i18n-attr="aria-label:editor.backLabel" aria-label="Zurück zu Inkboard">‹ Inkboard</a>
-    <h1 class="brand"><img src="../pwa/icons/icon.svg" alt="" width="28" height="28"> <span data-i18n="editor.title">Layout-Editor</span></h1>
-    <span id="mock-badge" class="badge" hidden data-i18n="editor.mockBadge">Demo (Mock)</span>
-    <div class="header-field">
-      <label for="target-select" data-i18n="editor.target">Gerät</label>
-      <select id="target-select"></select>
+  <!-- the admin UI's navigation as an icon rail (tablet and desktop), filled from ui/sections/index.js by
+       editor/chrome-nav.js; phones get no tab bar here (focus screen: the editor's own bottom bar stays) -->
+  <nav id="ed-rail" class="ed-rail" data-i18n-attr="aria-label:editor.nav"></nav>
+  <header id="ed-chrome" class="ui-chrome ed-chrome">
+    <div class="ui-chrome-row ed-chrome-row">
+      <div class="ui-chrome-start ed-start">
+        <!-- phones: "‹ <Gerät>" back to the device detail (the iOS web clip has no browser back button) -->
+        <a id="back-link" class="ui-chrome-back ed-back" href="../ui/#/devices" data-leave aria-label="Zurück zu den Geräten"><svg class="ui-chrome-icon" aria-hidden="true" focusable="false"><use href="../vendor/bootstrap-icons/sprite.svg#chevron-left"></use></svg><span id="back-label" class="ui-chrome-back-label">Geräte</span></a>
+      </div>
+      <h1 class="ui-chrome-brand ed-brand"><img class="ui-chrome-logo" src="../icons/icon.svg" alt="" width="28" height="28"><span id="ed-title" class="ui-chrome-title visually-hidden">Layout-Editor</span></h1>
+      <nav id="ed-crumbs" class="ed-crumbs" data-i18n-attr="aria-label:editor.crumbs">
+        <ol>
+          <li><a id="crumb-devices" href="../ui/#/devices" data-leave data-i18n="editor.crumb.devices">Geräte</a></li>
+          <li><a id="crumb-device" href="../ui/#/devices" data-leave>Gerät</a></li>
+          <li><span id="crumb-here" aria-current="page">Layout</span></li>
+        </ol>
+      </nav>
+      <div class="ui-chrome-end ed-tools">
+        <span id="mock-badge" class="ed-badge" hidden data-i18n="editor.mockBadge">Demo (Mock)</span>
+        <div class="ed-device">
+          <label for="target-select" class="visually-hidden" data-i18n="editor.target">Gerät</label>
+          <select id="target-select" class="ed-select"></select>
+        </div>
+        <div class="tabs ed-tabs" role="tablist" data-i18n-attr="aria-label:editor.sections">
+          <button role="tab" id="tab-layout" aria-controls="panel-layout" aria-selected="true" data-i18n="editor.tab.layout">Layout</button>
+          <button role="tab" id="tab-playlist" aria-controls="panel-playlist" aria-selected="false" tabindex="-1" data-i18n="editor.tab.playlist">Zeitplan</button>
+        </div>
+      </div>
     </div>
-    <div class="tabs" role="tablist" data-i18n-attr="aria-label:editor.sections">
-      <button role="tab" id="tab-layout" aria-controls="panel-layout" aria-selected="true" data-i18n="editor.tab.layout">Layout</button>
-      <button role="tab" id="tab-playlist" aria-controls="panel-playlist" aria-selected="false" tabindex="-1" data-i18n="editor.tab.playlist">Playlist</button>
-    </div>
-    <div class="header-field">
-      <label for="lang-select" data-i18n="editor.language">Sprache</label>
-      <select id="lang-select">
-        <option value="de">Deutsch</option>
-        <option value="en">English</option>
-      </select>
-    </div>
+    <!-- no language select any more: the language chosen in the admin UI (Konto) applies. The element stays for
+         editor.js and the browser checks, which switch the language through it. -->
+    <select id="lang-select" hidden aria-hidden="true" tabindex="-1">
+      <option value="de">Deutsch</option>
+      <option value="en">English</option>
+    </select>
   </header>
 
   <div id="banner" class="banner" role="alert" hidden></div>

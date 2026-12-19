@@ -1,5 +1,21 @@
 {
-  "editor.stub.title": "Layout-Editor: Seiten und Widgets eines Geräts anordnen, mit Vorschau.",
-  "editor.stub.text": "Der Layout-Editor bleibt, wie er ist, und öffnet sich als eigene Seite.",
-  "editor.stub.open": "Layout-Editor öffnen"
+  "editor.intro": "Seiten und Widgets eines Geräts anordnen, mit Vorschau. Der Editor öffnet sich als eigene Seite.",
+  "editor.open": "Layout bearbeiten",
+  "editor.openAria": "Layout bearbeiten – {device}",
+  "editor.pages.one": "{n} Seite",
+  "editor.pages.other": "{n} Seiten",
+  "editor.widgets.one": "{n} Widget",
+  "editor.widgets.other": "{n} Widgets",
+  "editor.pagesFailed": "Seiten konnten nicht geladen werden",
+  "editor.pageOff": "im Zeitplan aus",
+  "editor.unnamed": "Ohne Namen",
+  "editor.pageAria": "{page} – {device}",
+  "editor.schedule": "Zeitplan",
+  "editor.scheduleSub": "Wann welche Seite erscheint",
+  "editor.scheduleAria": "Zeitplan – {device}",
+  "editor.deviceLink": "Gerät",
+  "editor.hint": "Sprache und Darstellung aus „Konto“ gelten auch im Editor. Ungespeicherte Änderungen fragt der Editor vor dem Verlassen ab.",
+  "editor.empty.title": "Noch kein Gerät",
+  "editor.empty.text": "Lege zuerst unter „Geräte“ einen Kindle an. Danach ordnest du hier seine Seiten an.",
+  "editor.empty.action": "Gerät anlegen"
 }

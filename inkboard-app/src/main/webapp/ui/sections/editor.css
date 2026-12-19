@@ -1,2 +1,4 @@
-/* Section "Layout-Editor" (editor): loaded by the router when the section opens. Scope every rule to the section,
-   e.g. [data-section="editor"] .editor-… or classes prefixed "editor-". */
+/* Section "Layout-Editor" (editor): the entry list (device -> editor). Every rule is scoped to the section.
+   The editor page itself (/editor/) has its own CSS (editor/editor.css) and never loads this file. */
+[data-section="editor"] .editor-device + .editor-device { margin-top: 8px; }
+[data-section="editor"] .editor-hint { margin: 16px 4px 0; color: var(--ui-muted); font-size: 0.9375rem; max-width: 40rem; }
