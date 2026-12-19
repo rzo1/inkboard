@@ -37,6 +37,18 @@ export const tests = {
     equal(R.offlineFallback('/editor/index.html'), '/editor/index.html');
     equal(R.offlineFallback('/targets'), '/');
   },
+  'the new admin UI falls back to its own precached document offline, not to the old app'() {
+    equal(c('/ui/', { mode: 'navigate' }), 'navigation');
+    equal(R.offlineFallback('/ui/'), '/ui/index.html');
+    equal(R.offlineFallback('/ui'), '/ui/index.html');
+    equal(R.offlineFallback('/ui/index.html'), '/ui/index.html');
+    equal(R.offlineFallback('/uix'), '/');
+    for (const p of ['/ui/index.html', '/ui/app.js', '/ui/theme-init.js', '/ui/tokens.css', '/ui/theme.css', '/ui/shell.css', '/ui/components.css',
+      '/ui/sections/index.js', '/ui/messages/common.de.json', '/ui/messages/common.en.json', '/vendor/bootstrap/css/bootstrap.min.css', '/vendor/bootstrap-icons/sprite.svg']) {
+      ok(R.PRECACHE.includes(p), `precached: ${p}`);
+    }
+    ok(!R.PRECACHE.some((p) => p.startsWith('/ui/tests/') || p.startsWith('/ui/mock/') || p === '/ui/core/mock.js'), 'nothing that is not shipped');
+  },
   'non-GET, cross-origin and container endpoints bypass the worker'() {
     equal(c('/lib/api.js', { method: 'POST' }), 'bypass');
     equal(R.classify({ url: 'https://cdn.example.org/x.js', method: 'GET', origin: ORIGIN }), 'bypass');

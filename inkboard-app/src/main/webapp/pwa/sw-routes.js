@@ -6,11 +6,11 @@
 
   /** Cache generation. Files are served network-first, so a release does not need a bump to be picked up; bumping it
    *  only drops old offline copies (and changes the worker script, which triggers the update prompt). */
-  var VERSION = '2026-12-19.3';
+  var VERSION = '2026-12-19.4';
   var CACHE_PREFIX = 'inkboard-shell-';
   var CACHE_NAME = CACHE_PREFIX + VERSION;
 
-  /** Precached on install: the shell (index.html, js/, css/, messages/, i18n/) and the layout editor. Missing entries
+  /** Precached on install: the shell (index.html, js/, css/, messages/, i18n/), the layout editor and the new admin UI. Missing entries
    *  are skipped; sw-routes.test.js checks that every entry exists in the webapp. */
   var PRECACHE = [
     '/',
@@ -83,7 +83,42 @@
     '/editor/page-list.js',
     '/editor/playlist-editor.js',
     '/editor/messages/de.json',
-    '/editor/messages/en.json'
+    '/editor/messages/en.json',
+    // the new admin UI (/ui/): its shell and shared modules; sections are cached when they are opened
+    '/ui/index.html',
+    '/ui/theme-init.js',
+    '/ui/tokens.css',
+    '/ui/chrome.css',
+    '/ui/theme.css',
+    '/ui/shell.css',
+    '/ui/components.css',
+    '/ui/app.js',
+    '/ui/sections/index.js',
+    '/ui/messages/common.de.json',
+    '/ui/messages/common.en.json',
+    '/vendor/bootstrap/css/bootstrap.min.css',
+    '/vendor/bootstrap-icons/sprite.svg',
+    '/ui/core/auth.js',
+    '/ui/core/dom.js',
+    '/ui/core/format.js',
+    '/ui/core/i18n.js',
+    '/ui/core/page.js',
+    '/ui/core/pages.js',
+    '/ui/core/router.js',
+    '/ui/core/shell.js',
+    '/ui/core/theme.js',
+    '/ui/core/chrome.js',
+    '/ui/components/base.js',
+    '/ui/components/button.js',
+    '/ui/components/choice.js',
+    '/ui/components/display.js',
+    '/ui/components/fields.js',
+    '/ui/components/index.js',
+    '/ui/components/list.js',
+    '/ui/components/savebar.js',
+    '/ui/components/sheet.js',
+    '/ui/components/timefield.js',
+    '/ui/components/toast.js'
   ];
 
   var STATIC_EXT = /\.(?:js|mjs|css|json|svg|webmanifest|woff2?|ttf|html)$/i;
@@ -124,6 +159,7 @@
   /** Cached page used when a navigation fails offline. */
   function offlineFallback(pathname) {
     if (pathname.indexOf('/editor/') === 0) return '/editor/index.html';
+    if (pathname === '/ui' || pathname.indexOf('/ui/') === 0) return '/ui/index.html';
     return '/';
   }
 
