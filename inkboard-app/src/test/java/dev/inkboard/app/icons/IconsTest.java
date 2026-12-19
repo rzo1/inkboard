@@ -2,68 +2,59 @@ package dev.inkboard.app.icons;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.awt.Color;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
-import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 
 /**
- * The PNG icons of the web app (iOS {@code apple-touch-icon} 180x180, manifest 192 and 512) are drawn
- * here with Java2D from the same shapes as {@code icons/icon.svg} and committed. Regenerate with
- * {@code mvn -pl inkboard-app test -Dtest=IconsTest -Dinkboard.icons.write=true}; normally the test
- * only checks the committed files.
+ * The PNG icons of the web app (the "iB" monogram, designed assets since 2026-12-19; earlier versions were drawn by
+ * this test with Java2D). Checked here: sizes, and opacity where a platform needs it. The iOS
+ * {@code apple-touch-icon} and the maskable icons must be opaque (iOS shows transparent pixels of a touch icon as
+ * black; a maskable icon is cut by the launcher and must bleed to the edge). The manifest icons of purpose "any"
+ * may have transparent rounded corners.
  */
 class IconsTest {
 
-    static final Path ICONS = Path.of("src/main/webapp/icons");
-    static final int[] SIZES = {180, 192, 512};
+    static final Path WEBAPP = Path.of("src/main/webapp");
 
     @Test
-    void thePngIconsExistInTheirSizes() throws IOException {
-        if (Boolean.getBoolean("inkboard.icons.write")) {
-            for (int size : SIZES) {
-                ImageIO.write(draw(size), "png", ICONS.resolve(name(size)).toFile());
+    void theAppIconsExistInTheirSizes() throws IOException {
+        for (String dir : new String[] {"icons", "pwa/icons"}) {
+            assertSize(dir + "/apple-touch-icon.png", 180, true);
+            assertSize(dir + "/icon-192.png", 192, false);
+            assertSize(dir + "/icon-512.png", 512, false);
+        }
+        assertSize("pwa/icons/icon-maskable-192.png", 192, true);
+        assertSize("pwa/icons/icon-maskable-512.png", 512, true);
+    }
+
+    private static void assertSize(String file, int size, boolean opaque) throws IOException {
+        BufferedImage image;
+        try (InputStream in = Files.newInputStream(WEBAPP.resolve(file))) {
+            image = ImageIO.read(in);
+        }
+        assertThat(image).as(file).isNotNull();
+        assertThat(image.getWidth()).as(file).isEqualTo(size);
+        assertThat(image.getHeight()).as(file).isEqualTo(size);
+        if (opaque) {
+            assertThat(minAlpha(image)).as(file + ": every pixel opaque").isEqualTo(255);
+        }
+    }
+
+    private static int minAlpha(BufferedImage image) {
+        if (!image.getColorModel().hasAlpha()) {
+            return 255;
+        }
+        int min = 255;
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                min = Math.min(min, image.getRGB(x, y) >>> 24);
             }
         }
-        for (int size : SIZES) {
-            BufferedImage image = ImageIO.read(Files.newInputStream(ICONS.resolve(name(size))));
-            assertThat(image.getWidth()).as(name(size)).isEqualTo(size);
-            assertThat(image.getHeight()).as(name(size)).isEqualTo(size);
-            // opaque: iOS shows transparent touch icons on black
-            assertThat(image.getColorModel().hasAlpha()).as(name(size)).isFalse();
-        }
-    }
-
-    static String name(int size) {
-        return size == 180 ? "apple-touch-icon.png" : "icon-" + size + ".png";
-    }
-
-    /** icon.svg on a 64 unit grid, scaled; full-bleed background (iOS rounds the corners itself). */
-    static BufferedImage draw(int size) {
-        BufferedImage image = new BufferedImage(size, size, BufferedImage.TYPE_INT_RGB);
-        Graphics2D g = image.createGraphics();
-        try {
-            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            double u = size / 64.0;
-            g.setColor(new Color(0x22, 0x22, 0x22));
-            g.fillRect(0, 0, size, size);
-            g.setColor(new Color(0xee, 0xee, 0xee));
-            g.fill(new RoundRectangle2D.Double(14 * u, 10 * u, 36 * u, 44 * u, 8 * u, 8 * u));
-            g.setColor(new Color(0x44, 0x44, 0x44));
-            g.fill(new java.awt.geom.Rectangle2D.Double(19 * u, 16 * u, 26 * u, 6 * u));
-            g.setColor(new Color(0x77, 0x77, 0x77));
-            g.fill(new java.awt.geom.Rectangle2D.Double(19 * u, 26 * u, 18 * u, 3 * u));
-            g.fill(new java.awt.geom.Rectangle2D.Double(19 * u, 32 * u, 22 * u, 3 * u));
-            g.fill(new java.awt.geom.Rectangle2D.Double(19 * u, 38 * u, 14 * u, 3 * u));
-        } finally {
-            g.dispose();
-        }
-        return image;
+        return min;
     }
 }
