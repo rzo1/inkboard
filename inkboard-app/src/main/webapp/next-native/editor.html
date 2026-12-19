@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="de" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f8f8fa">
+  <meta name="color-scheme" content="light">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Inkboard">
+  <link rel="icon" href="../pwa/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../pwa/icons/apple-touch-icon.png">
+  <title>Inkboard – Layout</title>
+  <!-- The layout editor (editor/editor.js, unchanged DOM ids and APIs) inside the "Native" shell: only the header is
+       replaced by the shell's app bar (breadcrumb, device select, Layout/Zeitplan tabs) and the sidebar as icon rail.
+       Bootstrap is deliberately NOT loaded here: its .btn/.badge/.form-* would restyle the editor's internals. -->
+  <link rel="stylesheet" href="../vendor/gridstack/gridstack.min.css">
+  <link rel="stylesheet" href="../pwa/pwa.css">
+  <link rel="stylesheet" href="../editor/editor.css">
+  <link rel="stylesheet" href="shell.css">
+  <link rel="stylesheet" href="editor-chrome.css">
+  <script src="../vendor/gridstack/gridstack-all.js" defer></script>
+  <script type="module" src="../editor/editor.js"></script>
+  <script type="module" src="editor-shell.js"></script>
+</head>
+<body class="ib-safe-area nx-focus-screen">
+  <a class="skip-link" href="#grid-region" data-i18n="editor.skipToGrid">Zum Raster springen</a>
+  <nav class="nx-sidebar" aria-label="Hauptnavigation" data-nx-i18n-attr="aria-label:nx.nav.label"></nav>
+  <div class="nx-app">
+  <header class="nx-appbar nx-editor-bar no-large">
+    <div class="nx-appbar-start">
+      <a id="back-link" class="nx-back nx-editor-back" href="index.html#/devices/t1" aria-label="Zurück zum Gerät">
+        <svg class="nx-icon" aria-hidden="true" focusable="false"><use href="../vendor/bootstrap-icons/sprite.svg#chevron-left"></use></svg><span id="back-label">Gerät</span></a>
+    </div>
+    <nav class="nx-crumbs" aria-label="Breadcrumb" data-nx-i18n-attr="aria-label:nx.crumbs">
+      <a href="index.html#/devices" data-nx-i18n="nav.targets">Geräte</a>
+      <svg class="nx-icon" aria-hidden="true" focusable="false"><use href="../vendor/bootstrap-icons/sprite.svg#chevron-right"></use></svg>
+      <a href="index.html#/devices/t1" id="crumb-device">Gerät</a>
+      <svg class="nx-icon" aria-hidden="true" focusable="false"><use href="../vendor/bootstrap-icons/sprite.svg#chevron-right"></use></svg>
+      <span aria-current="page" id="crumb-tab" data-nx-i18n="nx.editor.layout">Layout</span>
+    </nav>
+    <div class="nx-appbar-end nx-editor-tools">
+      <span id="mock-badge" class="nx-chip-status" hidden data-i18n="editor.mockBadge">Demo (Mock)</span>
+      <label for="target-select" class="nx-vh" data-i18n="editor.target">Gerät</label>
+      <select id="target-select" class="nx-select"></select>
+      <div class="nx-segmented nx-editor-tabs" role="tablist" data-i18n-attr="aria-label:editor.sections">
+        <button role="tab" id="tab-layout" aria-controls="panel-layout" aria-selected="true" data-nx-i18n="nx.editor.layout">Layout</button>
+        <button role="tab" id="tab-playlist" aria-controls="panel-playlist" aria-selected="false" tabindex="-1" data-nx-i18n="nx.editor.schedule">Zeitplan</button>
+      </div>
+    </div>
+    <!-- the shell's language (Konto) applies; the editor still needs the element -->
+    <select id="lang-select" hidden aria-hidden="true" tabindex="-1"><option value="de">Deutsch</option><option value="en">English</option></select>
+  </header>
+
+  <div id="banner" class="banner" role="alert" hidden></div>
+  <div id="install-hint-slot"></div>
+
+  <main id="panel-layout" role="tabpanel" aria-labelledby="tab-layout" class="layout-panel">
+    <aside class="sidebar" aria-labelledby="pages-heading">
+      <details id="pages-details" class="pages-details" open>
+        <summary><h2 id="pages-heading" data-i18n="pages.heading">Seiten</h2></summary>
+        <div id="page-list"></div>
+      </details>
+      <section class="palette-inline" aria-labelledby="palette-heading">
+        <h2 id="palette-heading" data-i18n="palette.heading">Widgets</h2>
+        <p class="muted small" data-i18n="palette.hintDesktop">Ins Raster ziehen oder antippen zum Hinzufügen.</p>
+        <div id="palette-inline"></div>
+      </section>
+    </aside>
+
+    <section id="grid-region" class="grid-region" aria-labelledby="grid-heading" tabindex="-1">
+      <div class="grid-toolbar">
+        <h2 id="grid-heading" class="grid-heading"></h2>
+        <span id="dirty-status" class="dirty-status" role="status" aria-live="polite"></span>
+        <button id="save-btn" class="btn btn-primary" type="button" disabled data-i18n="editor.save">Speichern</button>
+      </div>
+      <p id="grid-help" class="visually-hidden" data-i18n="grid.keyboardHelp">Pfeiltasten verschieben, Umschalt und Pfeiltasten ändern die Größe, Entf entfernt das Widget.</p>
+      <p id="grid-touch-help" class="field-help touch-only" data-i18n="grid.touchHelp">Zum Verschieben den Griff ⠿ gedrückt halten, dann ziehen. Antippen wählt das Widget aus.</p>
+      <div id="grid-frame" class="grid-frame">
+        <div id="kindle-canvas" class="kindle-canvas">
+          <div id="grid" class="grid-stack"></div>
+          <div id="footer-band" class="footer-band" hidden><span data-i18n="grid.footerBand">Stand-Fußzeile (reserviert)</span></div>
+        </div>
+      </div>
+      <p id="grid-info" class="muted small"></p>
+    </section>
+
+    <aside class="side-right">
+      <section id="inspector" class="inspector" aria-labelledby="inspector-heading" tabindex="-1">
+        <h2 id="inspector-heading" data-i18n="inspector.heading">Widget</h2>
+        <details id="widget-list-details" class="widget-list-details" open>
+          <summary data-i18n="inspector.widgetList">Widgets auf dieser Seite</summary>
+          <div id="widget-list"></div>
+        </details>
+        <div id="inspector-body"></div>
+      </section>
+      <section class="preview" aria-labelledby="preview-heading">
+        <h2 id="preview-heading" data-i18n="preview.heading">Vorschau</h2>
+        <div id="preview-pane"></div>
+      </section>
+    </aside>
+  </main>
+
+  <main id="panel-playlist" role="tabpanel" aria-labelledby="tab-playlist" class="playlist-panel" hidden>
+    <div id="playlist-editor"></div>
+  </main>
+
+  <nav class="bottom-bar" data-i18n-attr="aria-label:editor.actions">
+    <button id="add-widget-btn" class="btn" type="button" aria-haspopup="dialog" data-i18n="palette.add">+ Widget</button>
+    <button id="save-btn-mobile" class="btn btn-primary" type="button" disabled data-i18n="editor.save">Speichern</button>
+  </nav>
+
+  <dialog id="palette-sheet" class="sheet" aria-labelledby="palette-sheet-heading">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="sheet-header">
+      <h2 id="palette-sheet-heading" data-i18n="palette.sheetHeading">Widget hinzufügen</h2>
+      <form method="dialog"><button class="btn" value="close" data-i18n="common.close">Schließen</button></form>
+    </div>
+    <div id="palette-sheet-body"></div>
+  </dialog>
+
+</div>
+  <noscript>Inkboard benötigt JavaScript. / Inkboard needs JavaScript.</noscript>
+</body>
+</html>
