@@ -43,6 +43,16 @@ class DistributionIT {
             assertThat(app.headers().firstValue("Cache-Control")).hasValue("no-cache");
             assertThat(app.headers().firstValue("Last-Modified")).isEmpty();
             assertThat(app.headers().firstValue("ETag")).hasValueSatisfying(etag -> assertThat(etag).matches("\"[A-Za-z0-9_-]{43}\""));
+            // conf/server.xml compresses text files for gzip clients; the content ETag then goes out weak
+            HttpResponse<byte[]> zipped = server.getBytes("/ui/app.js", "Accept-Encoding", "gzip");
+            assertThat(zipped.statusCode()).isEqualTo(200);
+            assertThat(zipped.headers().firstValue("Content-Encoding")).hasValue("gzip");
+            assertThat(zipped.headers().firstValue("ETag")).hasValueSatisfying(etag -> assertThat(etag).matches("W/\"[A-Za-z0-9_-]{43}\""));
+            assertThat(zipped.headers().allValues("Vary").toString().toLowerCase(java.util.Locale.ROOT)).contains("accept-encoding");
+            try (var in = new java.util.zip.GZIPInputStream(new java.io.ByteArrayInputStream(zipped.body()))) {
+                assertThat(new String(in.readAllBytes(), StandardCharsets.UTF_8)).contains("createRouter");
+            }
+            assertThat(server.getBytes("/icons/icon-192.png", "Accept-Encoding", "gzip").headers().firstValue("Content-Encoding")).isEmpty();
             assertThat(server.output()).containsPattern(
                     LOG4J2_PREFIX + "d\\.i\\.c\\.InkboardStartup - Data directory: " + Pattern.quote(dataDir.toString()) + "$");
             // the database comes from INKBOARD_DB_* (the session options are not logged)

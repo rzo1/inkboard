@@ -32,8 +32,16 @@ import java.util.Set;
  * <ul>
  *   <li>{@code Cache-Control: no-cache}: browsers may keep a copy but must revalidate it on every use. No URL is
  *       content-versioned, so there is nothing that could be cached for longer;</li>
- *   <li>a strong ETag from the SHA-256 of the content ({@link ContentEtags}); a matching {@code If-None-Match}
+ *   <li>an ETag from the SHA-256 of the content ({@link ContentEtags}); a matching {@code If-None-Match}
  *       is answered with 304 here, without the servlet;</li>
+ *   <li>HTTP compression (the connector's {@code compression="on"} in {@code conf/server.xml}): Tomcat never
+ *       compresses a response with a strong ETag ({@code CompressionConfig.useCompression}), because the gzip bytes
+ *       are a different representation. So for the compressible types ({@link #COMPRESSIBLE}, the connector's
+ *       {@code compressibleMimeType} list) and a request that accepts gzip, the same hash is sent as a weak ETag
+ *       {@code W/"…"} (RFC 9110 8.8.3: weak validators may stand for several encodings of the same content;
+ *       {@code If-None-Match} compares weakly), every compressible response carries {@code Vary: Accept-Encoding},
+ *       and a {@code Range} is ignored (the whole file is a valid answer; ranges of a gzip stream would be
+ *       ambiguous). Other files and clients without gzip keep the strong ETag and range support;</li>
  *   <li>Tomcat's {@code Last-Modified} and ETag are dropped, and the conditional request headers are hidden from
  *       the servlet, so it never answers 304/412 by the meaningless mtime or its weak ETag. A {@code Range} with an
  *       {@code If-Range} that does not name the current ETag gets the whole file.</li>
@@ -45,6 +53,14 @@ import java.util.Set;
 public class StaticCacheFilter implements Filter {
 
     static final String CACHE_CONTROL = "no-cache";
+
+    /**
+     * Media types the connector compresses; keep in sync with {@code compressibleMimeType} in
+     * {@code inkboard-app/src/main/tomee/conf/server.xml} and in the tests' embedded container.
+     */
+    public static final List<String> COMPRESSIBLE = List.of("text/html", "text/css", "text/javascript",
+            "application/javascript", "application/json", "application/manifest+json", "image/svg+xml",
+            "text/plain");
 
     private static final Set<String> CONDITIONAL = Set.of("if-none-match", "if-modified-since", "if-match",
             "if-unmodified-since", "if-range");
@@ -74,15 +90,63 @@ public class StaticCacheFilter implements Filter {
             chain.doFilter(req, res);
             return;
         }
+        boolean compressible = compressible(request.getServletContext().getMimeType(path));
+        boolean gzip = compressible && acceptsGzip(request.getHeaders("Accept-Encoding"));
+        String tag = gzip ? "W/" + etag.get() : etag.get();
         response.setHeader("Cache-Control", CACHE_CONTROL);
-        response.setHeader("ETag", etag.get());
+        response.setHeader("ETag", tag);
+        if (compressible) {
+            response.setHeader("Vary", "accept-encoding");
+        }
         if (ContentEtags.noneMatchHits(request.getHeader("If-None-Match"), etag.get())) {
             response.setStatus(HttpServletResponse.SC_NOT_MODIFIED);
             return;
         }
         String ifRange = request.getHeader("If-Range");
-        boolean dropRange = ifRange != null && !ifRange.trim().equals(etag.get());
+        boolean dropRange = gzip || (ifRange != null && !ifRange.trim().equals(etag.get()));
         chain.doFilter(new WithoutConditionals(request, dropRange), new WithoutTomcatValidators(response));
+    }
+
+    /** Is the media type (parameters ignored) one the connector compresses? */
+    static boolean compressible(String mimeType) {
+        if (mimeType == null) {
+            return false;
+        }
+        int semicolon = mimeType.indexOf(';');
+        String bare = (semicolon < 0 ? mimeType : mimeType.substring(0, semicolon)).trim().toLowerCase(Locale.ROOT);
+        return COMPRESSIBLE.contains(bare);
+    }
+
+    /**
+     * Does an {@code Accept-Encoding} accept gzip with a q-value above 0? The same test as Tomcat's
+     * {@code CompressionConfig} (only an explicit {@code gzip} counts, {@code *} does not), so the weak ETag goes
+     * exactly with the responses Tomcat compresses.
+     */
+    static boolean acceptsGzip(Enumeration<String> values) {
+        if (values == null) {
+            return false;
+        }
+        for (String value : Collections.list(values)) {
+            for (String part : value.split(",")) {
+                String[] tokens = part.split(";");
+                if (!tokens[0].trim().equalsIgnoreCase("gzip")) {
+                    continue;
+                }
+                double q = 1;
+                for (int i = 1; i < tokens.length; i++) {
+                    String param = tokens[i].trim().toLowerCase(Locale.ROOT);
+                    if (param.startsWith("q=")) {
+                        try {
+                            q = Double.parseDouble(param.substring(2).trim());
+                        } catch (NumberFormatException e) {
+                            q = 0;
+                        }
+                    }
+                }
+                return q > 0;
+            }
+        }
+        return false;
     }
 
     /** Tomcat's {@code DefaultServlet} (servlet name {@code default}, mapped to {@code /}). */

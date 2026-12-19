@@ -74,6 +74,8 @@ final class EmbeddedInkboard implements AutoCloseable {
             // the connector settings of conf/server.xml (tomee:run, distribution, image)
             configuration.property("connector.attributes.maxSwallowSize", "0");
             configuration.property("connector.attributes.connectionTimeout", "10000");
+            configuration.property("connector.attributes.compression", "on");
+            configuration.property("connector.attributes.compressibleMimeType", ServerXml.compressibleMimeTypes());
 
             container = new Container(configuration);
             container.deploy("", war, true);

@@ -86,9 +86,15 @@
          maxSwallowSize 0 (default 2 MiB): when a request is answered without reading its whole body
            (413/408/400 from RequestGuardFilter), Tomcat closes the connection instead of draining the
            rest on the worker thread (a trickling client would otherwise hold that thread).
-         maxThreads/maxConnections/acceptCount: Tomcat's defaults (200 / 8192 / 100). -->
+         maxThreads/maxConnections/acceptCount: Tomcat's defaults (200 / 8192 / 100).
+         compression on: gzip for text responses of at least 2 KiB (compressionMinSize default) to clients that
+           accept it; the list is StaticCacheFilter.COMPRESSIBLE (keep both in sync). Tomcat skips responses with
+           a strong ETag, so StaticCacheFilter sends its content-hash ETag weak (W/) to gzip clients for these types.
+           PNG images (the Kindle endpoint) are not in the list. -->
     <Connector port="8080" protocol="HTTP/1.1"
                connectionTimeout="10000" maxSwallowSize="0"
+               compression="on"
+               compressibleMimeType="text/html,text/css,text/javascript,application/javascript,application/json,application/manifest+json,image/svg+xml,text/plain"
                redirectPort="8443" xpoweredBy="false" server="Apache TomEE" />
     <!-- A "Connector" using the shared thread pool-->
     <!--

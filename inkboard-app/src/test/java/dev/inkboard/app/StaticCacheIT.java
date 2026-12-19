@@ -9,7 +9,11 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.Base64;
+import java.util.zip.GZIPInputStream;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -26,7 +30,8 @@ class StaticCacheIT {
 
     private static final List<String> STATIC = List.of("/", "/index.html", "/js/app.js", "/lib/api.js",
             "/css/app.css", "/i18n/de.json", "/editor/", "/editor/editor.js", "/pwa/sw-routes.js", "/sw.js",
-            "/manifest.webmanifest", "/vendor/gridstack/gridstack-all.js");
+            "/manifest.webmanifest", "/vendor/gridstack/gridstack-all.js", "/ui/", "/ui/app.js",
+            "/ui/messages/common.de.json");
 
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
@@ -120,6 +125,78 @@ class StaticCacheIT {
 
         HttpResponse<byte[]> byDate = get("/js/app.js", "Range", "bytes=0-9", "If-Range", "Fri, 01 Feb 1980 00:00:00 GMT");
         assertThat(byDate.statusCode()).isEqualTo(200);
+    }
+
+    private static byte[] gunzip(byte[] body) throws IOException {
+        try (InputStream in = new GZIPInputStream(new ByteArrayInputStream(body))) {
+            return in.readAllBytes();
+        }
+    }
+
+    @Test
+    void textFilesAreGzippedForClientsThatAcceptItAndKeepTheirContentHashAsAWeakEtag() throws Exception {
+        for (String path : List.of("/ui/app.js", "/ui/components.css", "/vendor/bootstrap/css/bootstrap.min.css",
+                "/js/app.js", "/i18n/de.json", "/vendor/bootstrap-icons/sprite.svg", "/ui/")) {
+            HttpResponse<byte[]> plain = get(path);
+            HttpResponse<byte[]> zipped = get(path, "Accept-Encoding", "gzip, deflate, br");
+            assertThat(zipped.statusCode()).as(path).isEqualTo(200);
+            assertThat(zipped.headers().firstValue("Content-Encoding")).as(path).hasValue("gzip");
+            byte[] content = gunzip(zipped.body());
+            assertThat(content).as(path).isEqualTo(plain.body());
+            assertThat(zipped.body().length).as(path + " is smaller").isLessThan(content.length);
+            String strong = sha256Etag(content);
+            // Tomcat does not compress responses with a strong ETag: the same content hash goes out weak
+            assertThat(zipped.headers().firstValue("ETag")).as(path).hasValue("W/" + strong);
+            assertThat(plain.headers().firstValue("ETag")).as(path).hasValue(strong);
+            assertThat(zipped.headers().firstValue("Cache-Control")).as(path).hasValue("no-cache");
+            assertThat(zipped.headers().firstValue("Last-Modified")).as(path).isEmpty();
+            for (HttpResponse<byte[]> r : List.of(plain, zipped)) {
+                List<String> vary = r.headers().allValues("Vary").stream()
+                        .flatMap(v -> List.of(v.split(",")).stream()).map(String::trim).map(String::toLowerCase).toList();
+                assertThat(vary).as(path + " Vary").containsOnlyOnce("accept-encoding");
+            }
+
+            // revalidation works with either validator, also across encodings (weak comparison)
+            for (String validator : List.of("W/" + strong, strong)) {
+                HttpResponse<byte[]> revalidated = get(path, "Accept-Encoding", "gzip", "If-None-Match", validator);
+                assertThat(revalidated.statusCode()).as(path + " " + validator).isEqualTo(304);
+                assertThat(revalidated.headers().firstValue("ETag")).as(path).hasValue("W/" + strong);
+                assertThat(get(path, "If-None-Match", validator).statusCode()).as(path).isEqualTo(304);
+            }
+        }
+    }
+
+    @Test
+    void filesBelowTheConnectorsMinimumSizeAreSentAsIsWithTheWeakEtag() throws Exception {
+        // a text file below Tomcat's compressionMinSize (2048 bytes) is not compressed and still revalidates
+        String path = "/ui/theme-init.js";
+        HttpResponse<byte[]> small = get(path, "Accept-Encoding", "gzip");
+        assertThat(small.statusCode()).isEqualTo(200);
+        assertThat(small.body().length).as(path + " must stay a small file for this test").isLessThan(2048);
+        assertThat(small.headers().firstValue("Content-Encoding")).isEmpty();
+        String strong = sha256Etag(small.body());
+        assertThat(small.headers().firstValue("ETag")).hasValue("W/" + strong);
+        assertThat(get(path, "Accept-Encoding", "gzip", "If-None-Match", strong).statusCode()).isEqualTo(304);
+    }
+
+    @Test
+    void binaryFilesAndClientsWithoutGzipStayUncompressedWithStrongEtags() throws Exception {
+        HttpResponse<byte[]> png = get("/icons/icon-192.png", "Accept-Encoding", "gzip");
+        assertThat(png.headers().firstValue("Content-Encoding")).isEmpty();
+        assertThat(png.headers().firstValue("ETag").orElseThrow()).doesNotStartWith("W/").isEqualTo(sha256Etag(png.body()));
+
+        HttpResponse<byte[]> refused = get("/ui/app.js", "Accept-Encoding", "gzip;q=0, identity");
+        assertThat(refused.headers().firstValue("Content-Encoding")).isEmpty();
+        assertThat(refused.headers().firstValue("ETag").orElseThrow()).doesNotStartWith("W/");
+    }
+
+    @Test
+    void aRangeOfACompressedTypeIsAnsweredWithTheWholeFileWhenGzipIsAccepted() throws Exception {
+        HttpResponse<byte[]> full = get("/js/app.js");
+        HttpResponse<byte[]> ranged = get("/js/app.js", "Accept-Encoding", "gzip", "Range", "bytes=0-9");
+        assertThat(ranged.statusCode()).isEqualTo(200);
+        assertThat(ranged.headers().firstValue("Content-Range")).isEmpty();
+        assertThat(gunzip(ranged.body())).isEqualTo(full.body());
     }
 
     @Test
