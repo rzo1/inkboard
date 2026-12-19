@@ -126,11 +126,12 @@ Update procedure: download the new tarball, verify the npm integrity value, copy
 - Downloaded on 2026-12-19 from the npm registry: `https://registry.npmjs.org/bootstrap/-/bootstrap-5.3.8.tgz` and
   `https://registry.npmjs.org/bootstrap-icons/-/bootstrap-icons-1.13.1.tgz`.
 - `bootstrap.min.css` and `bootstrap.bundle.min.js` are the files from `package/dist/`, with only the trailing
-  `sourceMappingURL` comment removed (the maps are not vendored). `sprite.svg` is generated from 62 files of
-  `package/icons/` (each `<svg>` becomes a `<symbol id="name">`, paths unchanged); the symbol ids name the icons. Tarball SHA-256: bootstrap `06bdf78289c3c12ea99d40df84eedf6278c724c73eebf38f11f3a65b44ec8c94`, bootstrap-icons `7b5960145e1ab14a49a117f96a9e5a54a94fdf07f21e302d9e4f88d73dd19f9c`.
+  `sourceMappingURL` comment removed (the maps are not vendored). `sprite.svg` is generated from 228 files of
+  `package/icons/` by `scripts/build-icon-sprite.mjs` (each `<svg>` becomes a `<symbol id="name">`, paths
+  unchanged; the list of icons is in the script); the symbol ids name the icons. Tarball SHA-256: bootstrap `06bdf78289c3c12ea99d40df84eedf6278c724c73eebf38f11f3a65b44ec8c94`, bootstrap-icons `5ec2a52a7de279ac2f26d193dd5748343ec00ba613413bd5ab9202b36d06a8e2` (npm integrity `sha512-ijombt4v6bv5CLeXvRWKy7CuM3TRTuPEuGaGKvTV5cz65rQSY8RQ2JcHt6b90cBBAC7s8fsf2EkQDldzCoXUjw==`).
 
 | File | SHA-256 |
 |---|---|
 | `bootstrap/css/bootstrap.min.css` | `06395d93f5adbc0593ed84544eb043fa32ab8619c6b7195e803e119f5b9f3672` |
 | `bootstrap/js/bootstrap.bundle.min.js` (includes Popper, MIT) | `ba6170d422f7d715ae9ae061f879fb73752f3eeec8108fb75069dcbc0bac30c2` |
-| `bootstrap-icons/sprite.svg` | `f47dabdaf66b44975f196091e1a7ad8a37d20149dcc0424007ea8b35bdbc9f0e` |
+| `bootstrap-icons/sprite.svg` | `d8069adebeb7220c32c775642cb699e2d5852c363950250077885b1988e1be24` |
