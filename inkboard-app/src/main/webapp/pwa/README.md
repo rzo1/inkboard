@@ -86,7 +86,8 @@ Rules (`sw-routes.js`):
 
 ## Icons
 
-Drawn for this project (simple Kindle with board tiles, grays only), no third-party artwork. `icon.svg` and
-`icon-maskable.svg` are the sources; the PNGs were rasterized from the same shapes (Pillow, 4× supersampling).
+The logo is an "iB" monogram in grays (the dot of the i is an ink drop), provided by the maintainer for this
+project. `icon.svg` and `icon-maskable.svg` are the sources; the PNGs and `/favicon.ico` (16, 32 and 48 px) are
+rasterized from the same shapes. `icon.svg` switches to a simplified glyph below 24 px for the browser tab.
 The maskable variants keep the artwork inside the 80 % safe zone; `apple-touch-icon.png` is opaque and full bleed
 because iOS rounds the corners itself.

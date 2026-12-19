@@ -1,8 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="12" fill="#222"/>
-  <rect x="14" y="10" width="36" height="44" rx="4" fill="#eee"/>
-  <rect x="19" y="16" width="26" height="6" fill="#444"/>
-  <rect x="19" y="26" width="18" height="3" fill="#777"/>
-  <rect x="19" y="32" width="22" height="3" fill="#777"/>
-  <rect x="19" y="38" width="14" height="3" fill="#777"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128">
+  <title>Inkboard</title>
+  <style>
+    @media (max-width: 23px) {
+      #board { display: none }
+      #tab { display: inline }
+    }
+  </style>
+  <path fill="#222222" d="M32 0H96C107.5 0 113.1 1.4 118.4 5.4C125.1 10.4 128 17 128 32V96C128 111 125.1 117.6 118.4 122.6C113.1 126.6 107.5 128 96 128H32C20.5 128 14.9 126.6 9.6 122.6C2.9 117.6 0 111 0 96V32C0 17 2.9 10.4 9.6 5.4C14.9 1.4 20.5 0 32 0Z"/>
+  <g fill="#f4f4f2" id="board">
+    <path d="M49 18C45.5 25.5 48 28.5 48 34a14 14 0 1 1-14-14c5.5 0 8.5 2.4 15-2Z"/>
+    <rect x="20" y="54" width="28" height="54" rx="3"/>
+    <path d="M57 20h29.5a19.5 19.5 0 0 1 0 39H57a3 3 0 0 1-3-3V23a3 3 0 0 1 3-3Z"/>
+    <path d="M57 65h31.5a21.5 21.5 0 0 1 0 43H57a3 3 0 0 1-3-3V68a3 3 0 0 1 3-3Z"/>
+  </g>
+  <g fill="#f4f4f2" id="tab" transform="scale(8)" display="none">
+    <path d="M6 1.875C5.625 2.875 6 3.25 6 4a2 2 0 1 1-2-2c.75 0 1.125.375 2-.125Z"/>
+    <rect x="2" y="7" width="4" height="7" rx=".5"/>
+    <path d="M7.5 2h3.25a2.5 2.5 0 0 1 0 5H7.5a.5 .5 0 0 1-.5-.5v-4a.5 .5 0 0 1 .5 -.5Z"/>
+    <path d="M7.5 8H11a3 3 0 0 1 0 6H7.5a.5 .5 0 0 1-.5-.5v-5a.5 .5 0 0 1 .5 -.5Z"/>
+  </g>
 </svg>

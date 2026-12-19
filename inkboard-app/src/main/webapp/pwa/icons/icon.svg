@@ -1,19 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128">
   <title>Inkboard</title>
-  <rect width="512" height="512" rx="96" fill="#3a3a3a"/>
-  <!-- device bezel -->
-  <rect x="120" y="56" width="272" height="400" rx="28" fill="#1e1e1e"/>
-  <!-- e-ink panel -->
-  <rect x="144" y="84" width="224" height="312" rx="6" fill="#e6e6e2"/>
-  <!-- board tiles in gray tones -->
-  <rect x="160" y="100" width="192" height="44" rx="4" fill="#2b2b2b"/>
-  <rect x="160" y="156" width="88" height="104" rx="4" fill="#8a8a8a"/>
-  <rect x="260" y="156" width="92" height="48" rx="4" fill="#b4b4b4"/>
-  <rect x="260" y="212" width="92" height="48" rx="4" fill="#5c5c5c"/>
-  <rect x="160" y="272" width="192" height="12" rx="3" fill="#6e6e6e"/>
-  <rect x="160" y="294" width="150" height="12" rx="3" fill="#9a9a9a"/>
-  <rect x="160" y="316" width="170" height="12" rx="3" fill="#9a9a9a"/>
-  <rect x="160" y="338" width="120" height="12" rx="3" fill="#b4b4b4"/>
-  <!-- home button hint -->
-  <rect x="236" y="414" width="40" height="8" rx="4" fill="#4a4a4a"/>
+  <style>
+    @media (max-width: 23px) {
+      #board { display: none }
+      #tab { display: inline }
+    }
+  </style>
+  <path fill="#222222" d="M32 0H96C107.5 0 113.1 1.4 118.4 5.4C125.1 10.4 128 17 128 32V96C128 111 125.1 117.6 118.4 122.6C113.1 126.6 107.5 128 96 128H32C20.5 128 14.9 126.6 9.6 122.6C2.9 117.6 0 111 0 96V32C0 17 2.9 10.4 9.6 5.4C14.9 1.4 20.5 0 32 0Z"/>
+  <g fill="#f4f4f2" id="board">
+    <path d="M49 18C45.5 25.5 48 28.5 48 34a14 14 0 1 1-14-14c5.5 0 8.5 2.4 15-2Z"/>
+    <rect x="20" y="54" width="28" height="54" rx="3"/>
+    <path d="M57 20h29.5a19.5 19.5 0 0 1 0 39H57a3 3 0 0 1-3-3V23a3 3 0 0 1 3-3Z"/>
+    <path d="M57 65h31.5a21.5 21.5 0 0 1 0 43H57a3 3 0 0 1-3-3V68a3 3 0 0 1 3-3Z"/>
+  </g>
+  <g fill="#f4f4f2" id="tab" transform="scale(8)" display="none">
+    <path d="M6 1.875C5.625 2.875 6 3.25 6 4a2 2 0 1 1-2-2c.75 0 1.125.375 2-.125Z"/>
+    <rect x="2" y="7" width="4" height="7" rx=".5"/>
+    <path d="M7.5 2h3.25a2.5 2.5 0 0 1 0 5H7.5a.5 .5 0 0 1-.5-.5v-4a.5 .5 0 0 1 .5 -.5Z"/>
+    <path d="M7.5 8H11a3 3 0 0 1 0 6H7.5a.5 .5 0 0 1-.5-.5v-5a.5 .5 0 0 1 .5 -.5Z"/>
+  </g>
 </svg>
