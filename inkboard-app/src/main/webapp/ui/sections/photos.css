@@ -1,2 +1,176 @@
-/* Section "Fotos" (photos): loaded by the router when the section opens. Scope every rule to the section,
-   e.g. [data-section="photos"] .photos-… or classes prefixed "photos-". */
+/* Section "Fotos" (photos): grid, upload progress, photo detail, upload limits. Every rule is scoped to the section
+   ([data-section="photos"] or a class starting with "photos-"). */
+
+/* ------------------------------------------------------------------ grid */
+.photos-list { position: relative; }
+.photos-list.photos-dropping { outline: 3px dashed var(--ui-accent); outline-offset: 6px; border-radius: var(--ui-radius); }
+
+.photos-chips { margin: 0 0 8px; }
+.photos-count { margin: 4px 4px 10px; font-size: 0.9375rem; color: var(--ui-muted); }
+
+.photos-grid {
+  list-style: none; margin: 0 0 16px; padding: 0;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px;
+}
+@media (min-width: 768px) { .photos-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; } }
+@media (min-width: 1024px) { .photos-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (min-width: 1400px) { .photos-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+.photos-tile {
+  position: relative; display: block; aspect-ratio: 1; overflow: hidden; border-radius: var(--ui-radius-sm);
+  background: var(--ui-surface-2); color: var(--ui-ink); text-decoration: none;
+}
+.photos-tile img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.photos-tile:focus-visible { outline: 3px solid var(--ui-focus); outline-offset: 2px; }
+.photos-tile.is-hidden img { filter: grayscale(1); opacity: 0.55; }
+.photos-badge {
+  position: absolute; left: 6px; top: 6px; display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 8px; border-radius: 999px; background: rgba(0, 0, 0, 0.78); color: #fff;
+  font-size: 0.75rem; font-weight: 600; line-height: 1.5;
+}
+.photos-badge .ui-icon { width: 14px; height: 14px; }
+.photos-caption { display: none; }
+@media (min-width: 1024px) {
+  .photos-caption {
+    display: block; position: absolute; inset: auto 0 0 0; padding: 4px 8px;
+    background: rgba(0, 0, 0, 0.75); color: #fff;
+    font-size: 0.8125rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+}
+.photos-none { grid-column: 1 / -1; padding: 24px 8px; color: var(--ui-muted); text-align: center; }
+
+.photos-hint { margin: 4px 8px 24px; font-size: 0.875rem; color: var(--ui-muted); }
+.photos-hint .ui-icon { width: 16px; height: 16px; vertical-align: -3px; }
+.photos-hint a { display: inline-flex; align-items: center; min-height: var(--ui-tap); font-weight: 600; text-decoration: none; }
+
+.photos-pick {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+  margin: 0 0 16px; padding: 12px 16px; border-radius: var(--ui-radius);
+  background: var(--ui-accent-soft); box-shadow: 0 0 0 1px var(--ui-line);
+}
+.photos-pick p { margin: 0; }
+
+/* ------------------------------------------------------------------ upload progress */
+.photos-progress {
+  margin: 0 0 16px; padding: 12px 16px; border-radius: var(--ui-radius);
+  background: var(--ui-surface); box-shadow: 0 0 0 1px var(--ui-line);
+}
+.photos-progress.is-failed { background: var(--ui-warn-soft); box-shadow: 0 0 0 1px var(--ui-warn-line); }
+.photos-progress-head { display: flex; align-items: center; gap: 8px; }
+.photos-progress-head > .ui-icon { width: 20px; height: 20px; color: var(--ui-accent); flex: none; }
+.photos-progress.is-failed .photos-progress-head > .ui-icon { color: var(--ui-warn); }
+.photos-progress-head h2 { flex: 1; margin: 0; font-size: 1.0625rem; font-weight: 700; }
+.photos-progress-line { margin: 4px 0 8px; overflow-wrap: anywhere; }
+.photos-progress-bar {
+  display: block; width: 100%; height: 8px; border: 0; border-radius: 999px; overflow: hidden;
+  background: var(--ui-surface-3); accent-color: var(--ui-accent); appearance: none;
+}
+.photos-progress-bar::-webkit-progress-bar { background: var(--ui-surface-3); border-radius: 999px; }
+.photos-progress-bar::-webkit-progress-value { background: var(--ui-accent); border-radius: 999px; }
+.photos-progress-bar::-moz-progress-bar { background: var(--ui-accent); border-radius: 999px; }
+@media (prefers-reduced-motion: no-preference) {
+  .photos-progress-bar::-webkit-progress-value { transition: width 0.2s ease; }
+}
+.photos-progress-errors { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.photos-progress-errors li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.photos-progress-error { display: grid; gap: 2px; min-width: 0; flex: 1 1 14rem; overflow-wrap: anywhere; }
+.photos-progress-error span { font-size: 0.9375rem; }
+
+/* ------------------------------------------------------------------ detail */
+.photos-subtitle { margin: -4px 4px 16px; }
+.photos-detail { display: grid; gap: 8px; align-items: start; }
+@media (min-width: 1024px) {
+  .photos-detail { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 32px; }
+  .photos-picture { position: sticky; top: calc(var(--ui-bar-h, 56px) + 16px); }
+}
+.photos-picture { margin: 0 0 20px; }
+.photos-focal {
+  position: relative; display: block; width: 100%; border-radius: var(--ui-radius); overflow: hidden;
+  background: var(--ui-surface-2); cursor: crosshair; touch-action: manipulation;
+  box-shadow: 0 0 0 1px var(--ui-line);
+}
+.photos-focal:focus-visible { outline: 3px solid var(--ui-focus); outline-offset: 3px; }
+.photos-focal-img { display: block; width: 100%; height: auto; max-height: 70vh; object-fit: contain; user-select: none; -webkit-user-select: none; }
+.photos-focal-mark {
+  position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; pointer-events: none;
+  border: 3px solid #fff; box-shadow: 0 0 0 2px #000, inset 0 0 0 2px #000;
+}
+.photos-focal-mark::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px;
+  border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px #000;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .photos-focal-mark { transition: left 0.12s ease, top 0.12s ease; }
+}
+.photos-focal-help { margin: 8px 4px 12px; font-size: 0.875rem; color: var(--ui-muted); }
+.photos-focal-help .ui-icon { width: 16px; height: 16px; vertical-align: -3px; }
+.photos-turn { display: flex; flex-wrap: wrap; gap: 8px; }
+.photos-turn .ui-btn { flex: 1 1 9rem; max-width: 14rem; }
+
+.photos-card {
+  display: grid; gap: 18px; padding: 16px; border-radius: var(--ui-radius);
+  background: var(--ui-surface); box-shadow: 0 0 0 1px var(--ui-line);
+}
+.photos-two { display: grid; gap: 18px; }
+@media (min-width: 480px) { .photos-two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+
+/* tags */
+.photos-tags { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.photos-tag {
+  display: inline-flex; align-items: center; gap: 6px; min-height: var(--ui-tap); padding: 0 12px 0 14px;
+  border-radius: 999px; border: 1px solid transparent; background: var(--ui-accent-soft); color: var(--ui-ink);
+  font: inherit; font-size: 0.9375rem; font-weight: 600; cursor: pointer;
+}
+.photos-tag:hover { border-color: var(--ui-accent); }
+.photos-tag:focus-visible { outline: 3px solid var(--ui-focus); outline-offset: 2px; }
+.photos-tag .ui-icon { width: 14px; height: 14px; color: var(--ui-muted); }
+.photos-tag-entry { display: flex; gap: 8px; }
+.photos-tag-entry .ui-input { flex: 1; min-width: 0; }
+.photos-tag-add { flex: none; }
+
+/* persons */
+.photos-persons { border: 0; margin: 0; padding: 0; min-width: 0; }
+.photos-persons legend { padding: 0; margin-bottom: 6px; }
+.photos-person-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.photos-person-chip {
+  position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: var(--ui-tap);
+  padding: 0 14px 0 10px; border-radius: 999px; border: 1px solid var(--ui-line); background: var(--ui-surface);
+  color: var(--ui-ink); font-weight: 500; cursor: pointer;
+}
+.photos-person-chip:hover { background: var(--ui-surface-2); }
+.photos-person-chip:has(input:checked) { border-color: var(--ui-ink); box-shadow: inset 0 0 0 1px var(--ui-ink); font-weight: 650; }
+.photos-person-chip:has(input:focus-visible) { outline: 3px solid var(--ui-focus); outline-offset: 2px; }
+.photos-person-check { width: 16px; height: 16px; display: none; }
+.photos-person-chip:has(input:checked) .photos-person-check { display: inline-block; }
+
+/* device preview (collapsed) */
+.photos-preview { background: var(--ui-surface); border-radius: var(--ui-radius); box-shadow: 0 0 0 1px var(--ui-line); overflow: hidden; }
+.photos-preview-summary {
+  display: flex; align-items: center; gap: 12px; min-height: var(--ui-row, 52px); padding: 8px 16px; cursor: pointer; list-style: none;
+}
+.photos-preview-summary::-webkit-details-marker { display: none; }
+.photos-preview-summary:hover { background: var(--ui-surface-2); }
+.photos-preview-summary:focus-visible { outline: 3px solid var(--ui-focus); outline-offset: -3px; }
+.photos-preview-title { flex: 1; font-weight: 500; }
+.photos-preview-chev { width: 16px; height: 16px; color: var(--ui-muted); }
+@media (prefers-reduced-motion: no-preference) { .photos-preview-chev { transition: transform 0.15s ease; } }
+.photos-preview[open] .photos-preview-chev { transform: rotate(180deg); }
+.photos-preview-body { display: grid; gap: 14px; padding: 4px 16px 16px; }
+.photos-preview-fields { display: grid; gap: 14px; }
+@media (min-width: 480px) { .photos-preview-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.photos-preview-img {
+  display: block; width: 100%; height: auto; border-radius: var(--ui-radius-sm);
+  background: #fff; box-shadow: 0 0 0 1px var(--ui-line);
+}
+.photos-preview-state .ui-hint, .photos-preview-dirty { margin: 0; }
+
+.photos-conflict {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 20px; padding: 12px 16px;
+  border-radius: var(--ui-radius); background: var(--ui-warn-soft); box-shadow: 0 0 0 1px var(--ui-warn-line);
+}
+.photos-conflict[hidden] { display: none; }
+.photos-conflict > .ui-icon { width: 20px; height: 20px; color: var(--ui-warn); flex: none; }
+.photos-conflict > span { flex: 1 1 14rem; }
+
+/* ------------------------------------------------------------------ upload limits */
+.photos-limits { max-width: 36rem; }
