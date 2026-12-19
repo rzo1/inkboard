@@ -16,12 +16,14 @@ problems, system font, 17 px base size, light and dark mode.
 ui/
 ├── index.html              shell document (no inline script or style: the CSP has no 'unsafe-inline')
 ├── theme-init.js           sets light/dark before the first paint (localStorage 'inkboard.theme')
-├── theme.css               tokens (--ui-*), Bootstrap variable mapping, overrides of Bootstrap's blue
+├── tokens.css              design tokens (--ui-*) in light and dark; custom properties only
+├── theme.css               Bootstrap variable mapping, base rules, overrides of Bootstrap's blue (needs tokens.css)
+├── chrome.css              the Inkboard header for pages outside the shell (layout editor), scoped to .ui-chrome
 ├── shell.css               app bar, tab bar, rail, sidebar, auth screens
 ├── components.css          all components (prefix ui-)
 ├── app.js                  boot: i18n, API client or mock, session, shell, router
 ├── core/                   dom.js (h(), icon()), i18n.js, format.js, router.js, shell.js, page.js, auth.js,
-│                           pages.js ("Mehr", "Konto", not found), theme.js, mock.js
+│                           pages.js ("Mehr", "Konto", not found), theme.js, chrome.js (header factory), mock.js
 ├── components/             component library (import from components/index.js)
 ├── sections/index.js       the section registry (static)
 ├── sections/<id>.js        one module per section            ┐
@@ -66,15 +68,18 @@ appearance, password change, sign out; linked from Einstellungen and the start p
 Rules:
 
 1. A section owns exactly its six files (module, CSS, two message files, mock, test) plus
-   `scripts/ui-checks/<id>.mjs`. Shared files (`core/`, `components/`, `common.*.json`, `sections/index.js`,
+   `scripts/ui-checks/<id>.mjs`. The `editor` section additionally owns the layout editor's own document,
+   `editor/**` and `scripts/browser-check-editor.*` (see "The layout editor" below). Shared files (`core/`, `components/`, `common.*.json`, `sections/index.js`,
    `theme.css`, `shell.css`, `components.css`) change only in the foundation. If a section needs a shared
    component, it builds it inside its own module first; it can be promoted later.
 2. Every key in `messages/<id>.*.json` starts with `<id>.` and both languages have the same keys
    (`tests/contract.test.js` checks this). Shared strings come from `common.*.json`: `common.save`,
    `common.cancel`, `common.validation.*` and so on.
-3. CSS in `sections/<id>.css` is scoped: classes start with `<id>-`, or rules are scoped by
-   `[data-section="<id>"]` (the content element carries the section id). The file loads when the section opens
-   and stays loaded.
+3. CSS in `sections/<id>.css` is scoped: every selector contains a class starting with `<id>-` or
+   `[data-section="<id>"]` (the content element carries the section id), outside `:not()`/`:is()`/`:where()`.
+   No `:root`, `body`, bare element or shared `ui-` selectors, no `@font-face`/`@import`. The file loads when the
+   section opens and stays loaded, so `tests/contract.test.js` rejects every unscoped selector. Sheets live in
+   `body`, outside `[data-section]`: give them a class with `openSheet({class: '<id>-…'})` and style that.
 4. Nothing writes HTML strings into the DOM (`innerHTML`, `insertAdjacentHTML`, `outerHTML`; the contract test
    rejects them). Build DOM with `h()`; user strings go in as `text`. Inline `style` attributes are blocked by the
    CSP; `h()` sets `style` through the CSSOM (allowed), e.g. `h('div', { style: { '--tone': c } })`.
@@ -92,7 +97,15 @@ Rules:
    (`node scripts/build-icon-sprite.mjs <unpacked bootstrap-icons package>`). Sections never edit the sprite.
 9. Everything a page starts (intervals, pollers, listeners on `window`/`document`, nodes appended to `body`) is
    stopped or removed in `ctx.onCleanup`. The cleanups run on every navigation and also when the app leaves the
-   shell (sign out, expired session, forced password change); open sheets are closed then too.
+   shell (sign out, expired session, forced password change).
+10. Sheets and confirm dialogs belong to the page that opened them. Every navigation to another page (link,
+    Back, iOS edge swipe, Alt+Left, typed hash) closes them as cancelled (`openSheet` resolves `null`,
+    `confirmDialog` `false`), so an `onSubmit` never runs against the next page. `ctx.rerender()` and `ctx.go()` to
+    the hash on screen keep them open (an `onSubmit` may refresh the page behind its sheet).
+11. A page the user has left cannot reach the screen: once `ctx.signal` is aborted, `ctx.page()` throws an
+    `AbortError` (the router ignores it), and `ctx.setTitle()`, `ctx.go()`, `ctx.back()`, `ctx.rerender()` and
+    `ctx.guard()` do nothing. So a handler may `await` data before `ctx.page()`. Render into the body that
+    `ctx.page()` returned, never into `ctx.view` after an `await`.
 
 ## Section module
 
@@ -125,20 +138,22 @@ export const routes = {
 
 A handler may return a cleanup function. The router calls it, and everything registered with `ctx.onCleanup`,
 when the user leaves the page or the page is rendered again. The previous render's `ctx.signal` is aborted when
-the user navigates away: pass it to long operations and check it after `await`.
+the user navigates away (or the page is rendered again): pass it to fetches and `loadInto`. After the abort,
+`ctx.page()` throws `AbortError` and the other page-level calls do nothing (rule 11), so a late handler cannot
+draw over the next page; an explicit `if (ctx.signal.aborted) return;` after an `await` still saves work.
 
 ### Page context (`ctx`)
 
 | member | meaning |
 |---|---|
 | `page({title, subtitle?, eyebrow?, back?, actions?, large?})` | sets the app bar and renders the large title; returns the body element to fill. `back` undefined = default (parent path for sub pages; "Mehr" on phones for sections outside the tab bar), `null` = none, `{href, label}` = explicit. `actions`: `{icon, label, href or onClick, text?, kind?}` or nodes. `large: false` = no large title |
-| `setTitle(text)` | changes the title once data has loaded |
+| `setTitle(text)` | changes the title once data has loaded (no-op after the user left the page) |
 | `t(key, params)`, `tn(key, n, params)`, `lang` | strings; `tn` uses `<key>.one` / `<key>.other` |
 | `fmt.date(v, style)`, `fmt.time`, `fmt.dateTime`, `fmt.relative`, `fmt.weekday(code)`, `fmt.weekdays(codes)`, `fmt.number`, `fmt.percent`, `fmt.today()` | Intl formatting in the UI language and the household's time zone. Date styles: `short` (19.12.2026), `medium`, `long`, `dayShort` (Sa, 19.12.), `dayLong` (Samstag, 19. Dezember), `weekday`, `month` |
 | `api` | `lib/api.js` client: `request(method, path, {body, query})`, `listPersons()`, `listTargets()`, … (CSRF header, error kinds) |
 | `data.persons()`, `data.targets()`, `data.invalidate(key)` | cached shared lists |
 | `params`, `sub`, `path`, `query` | route parameters, sub segments, full path, query of the hash (`#/meals?week=…`) |
-| `href(id, ...sub)`, `go(hash)`, `back(hash)`, `rerender()` | navigation |
+| `href(id, ...sub)`, `go(hash)`, `back(hash)`, `rerender()` | navigation. `go` asks the leave guards, also for the hash on screen (a "reload" of a dirty page asks "Änderungen verwerfen?"); `rerender` never asks. All no-ops once the page was left |
 | `guard(fn)` | leave guard: `fn()` returns true when leaving needs a confirmation (`saveBar` registers one itself) |
 | `onCleanup(fn)` | runs when the page goes |
 | `handleError(err)` | error toast (ignores the session errors that the shell handles) |
@@ -154,6 +169,26 @@ the user navigates away: pass it to long operations and check it after `await`.
 3. Add the page to `scripts/ui-checks/<id>.mjs` and its strings to both message files.
 
 Sheets are for short edits (a few fields); longer forms are pages with a save bar.
+
+## The layout editor
+
+The layout editor stays its own document at `/editor/` (gridstack, its DOM and behaviour unchanged). It is never
+loaded inside `/ui/`: Bootstrap (loaded by `ui/index.html`) and the editor's own `.btn`, `.badge`, `.tabs` would
+restyle each other. The `#/editor` section is the entry point (device list → editor), and the editor gets the
+Inkboard look through files that work in any document:
+
+- `ui/theme-init.js` (light/dark before the first paint) and `ui/tokens.css` (custom properties only; `editor.css`
+  switches its colours to the `--ui-*` tokens),
+- `ui/chrome.css` plus `ui/core/chrome.js`: `createChromeHeader({title, back: {href, label, ariaLabel?}, actions,
+  id?})` returns `{element, setTitle, setActions, setBack}`, a header with back link, the iB logo, an `h1` title and
+  an actions slot (the editor's device select, tabs, language). It does not use `ui/index.html`'s DOM, the shell,
+  Bootstrap or the admin UI's i18n; the caller passes translated labels (the editor keeps
+  `editor/messages/*.json`). Every rule of `chrome.css` is scoped to `.ui-chrome`.
+
+The editor page never links Bootstrap, `ui/theme.css`, `ui/shell.css` or `ui/components.css`, and nothing in `ui/`
+references `editor.css` (`tests/contract.test.js` checks both). The `editor` section builder owns `editor/**`
+(index.html, editor.css, the modules, messages, tests, mock) and `scripts/browser-check-editor.*` in addition to
+its six files; `ui/tokens.css`, `ui/chrome.css` and `ui/core/chrome.js` stay foundation files.
 
 ## Components (`components/index.js`)
 
@@ -197,7 +232,7 @@ thrown API error is shown in the sheet. The promise resolves with the result, or
 cancelled. `await confirmDialog({title, message, confirmLabel, danger?})` returns true or false; the message
 names the object and the consequence ("Die 12 Aufgaben von Ben werden dem Haushalt zugeordnet."), and focus starts
 on "Abbrechen". `actionSheet({title, actions: [{label, icon?, danger?, run}]})` shows a list of actions, for
-example behind a "⋯" button.
+example behind a "⋯" button. Leaving the page closes every open sheet as cancelled (rule 10).
 
 **Feedback.** `toast(message, {kind?: 'success'|'error'|'info', undo?: true, onUndo?, action?: {label, run}})`
 shows a short message in a polite live region. A toast with an action stays for 8 s, and pointer or focus keeps it
@@ -239,6 +274,14 @@ normalises the input to `07:30` on blur. With `allow24` (for the end of a time w
 **Formatting** without `ctx`: `formatDate(v, {lang, timeZone, style})`, `formatTime`, `formatRelative(v, now,
 {lang})`, `formatWeekdays(['MON', …], {lang})` (gives "Mo–Fr" or "Mo, Mi, Fr–So"), `isoDay(v, timeZone)` and
 `addDays(isoDay, n)`.
+
+## Offline (optional, HTTPS only)
+
+In a secure context the one service worker (`/sw.js`, `pwa/sw-routes.js`) precaches the shell of `/ui/`
+(`index.html`, the CSS, `app.js`, `core/`, `components/`, `sections/index.js`, `messages/common.*.json`, the
+Bootstrap CSS and the icon sprite; a contract test keeps the list complete) and caches every section module when
+it is opened. A navigation to `/ui/…` without network falls back to `/ui/index.html`, never to the old app at `/`.
+A new file in `core/` or `components/` needs an entry in `PRECACHE`.
 
 ## Strings
 

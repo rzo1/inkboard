@@ -1,0 +1,45 @@
+/*
+ * The Inkboard header for pages outside the /ui/ shell document, first of all the layout editor (/editor/). Built by
+ * core/chrome.js (createChromeHeader). Needs tokens.css (and theme-init.js for dark mode); no Bootstrap, no
+ * theme.css, no shell.css. Every selector starts with .ui-chrome, so it cannot restyle the editor's own .btn,
+ * .badge, .tabs or form controls (tests/contract.test.js checks the scoping).
+ */
+
+.ui-chrome {
+  position: sticky; top: 0; z-index: 1010;
+  padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
+  background: var(--ui-bar);
+  -webkit-backdrop-filter: saturate(160%) blur(18px); backdrop-filter: saturate(160%) blur(18px);
+  border-bottom: 1px solid var(--ui-line);
+  color: var(--ui-ink);
+  font-family: var(--ui-font);
+  font-size: 1.0625rem;
+  line-height: 1.45;
+}
+.ui-chrome .ui-chrome-row {
+  display: flex; align-items: center; gap: 6px;
+  min-height: var(--ui-bar-h); padding: 4px 8px;
+}
+.ui-chrome .ui-chrome-icon { width: 1.25em; height: 1.25em; fill: currentColor; flex: none; }
+.ui-chrome .ui-chrome-back {
+  display: inline-flex; align-items: center; gap: 2px; min-height: var(--ui-tap); min-width: var(--ui-tap); padding: 0 10px 0 2px;
+  border-radius: var(--ui-radius-sm); color: var(--ui-accent); text-decoration: none; font-weight: 500; max-width: 42vw;
+}
+.ui-chrome .ui-chrome-back:hover { background: var(--ui-surface-2); color: var(--ui-accent-hover); }
+.ui-chrome .ui-chrome-back .ui-chrome-icon { width: 22px; height: 22px; }
+.ui-chrome .ui-chrome-back-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-chrome .ui-chrome-brand {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  font-size: 1.0625rem; font-weight: 650; letter-spacing: -0.01em; color: var(--ui-ink);
+}
+.ui-chrome .ui-chrome-logo { width: 28px; height: 28px; border-radius: 7px; flex: none; }
+.ui-chrome .ui-chrome-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-chrome .ui-chrome-end { display: flex; align-items: center; gap: 6px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+.ui-chrome :focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
+@media (max-width: 767.98px) {
+  /* phones: the back label shrinks to the chevron plus a short label; the title stays visible */
+  .ui-chrome .ui-chrome-back { max-width: 34vw; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-chrome, .ui-chrome * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}

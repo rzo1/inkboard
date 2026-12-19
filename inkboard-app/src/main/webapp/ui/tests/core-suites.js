@@ -11,4 +11,6 @@ export const coreSuites = [
   'components-dom.test.js',
   'mock.test.js',
   'sheet.test.js',
+  'page.test.js',
+  'chrome.test.js',
 ];

@@ -1,6 +1,7 @@
 // Section "Layout-Editor" (editor). STUB from the UI foundation: the layout editor stays its own page
 // (editor/index.html, unchanged behaviour); the section builder turns this page into the entry point (device list ->
-// editor) and moves the editor into the shell's chrome.
+// editor) and gives /editor/ the Inkboard header through ui/core/chrome.js + ui/chrome.css + ui/tokens.css
+// (ui/README.md "The layout editor"; never Bootstrap or the shell CSS on the editor page).
 import { emptyState } from '../components/index.js';
 
 export const routes = {
