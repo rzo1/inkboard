@@ -50,12 +50,7 @@ export function createDirtyTracker(read) {
 /** The current values of the named controls of a form/container as {name: string} (checkbox groups joined). */
 export function readForm(root) {
   const out = {};
-  const groups = new Map();
-  for (const c of root.querySelectorAll('input[name], select[name], textarea[name]')) {
-    if (c.disabled || c.dataset.untracked !== undefined) continue;
-    if (!groups.has(c.name)) groups.set(c.name, []);
-    groups.get(c.name).push(c);
-  }
+  const groups = trackedGroups(root);
   for (const [name, els] of groups) {
     const first = els[0];
     if (first.type === 'radio') out[name] = (els.find((e) => e.checked)?.value) ?? '';
@@ -66,17 +61,43 @@ export function readForm(root) {
   return out;
 }
 
-function restoreForm(root, snapshot) {
+/** The tracked controls of a form grouped by name, in document order (the same selection as readForm). */
+function trackedGroups(root) {
+  const groups = new Map();
   for (const c of root.querySelectorAll('input[name], select[name], textarea[name]')) {
-    if (!(c.name in snapshot)) continue;
-    const v = snapshot[c.name];
-    if (c.type === 'radio') c.checked = c.value === v;
-    else if (c.type === 'checkbox') {
-      const group = root.querySelectorAll(`input[type="checkbox"][name="${CSS.escape(c.name)}"]`);
-      c.checked = group.length === 1 ? v === 'true' : v.split(',').includes(c.value);
-    } else if (c.tagName === 'SELECT' && c.multiple) for (const o of c.options) o.selected = v.split(',').includes(o.value);
-    else c.value = v;
-    c.dispatchEvent(new Event('ui-reset', { bubbles: true }));
+    if (c.disabled || c.dataset.untracked !== undefined) continue;
+    if (!groups.has(c.name)) groups.set(c.name, []);
+    groups.get(c.name).push(c);
+  }
+  return groups;
+}
+
+/**
+ * Writes a snapshot of readForm() back into the form. Text controls (and single selects) that share a name were
+ * joined with U+0000 in document order, so each one gets its own part back by index.
+ */
+export function restoreForm(root, snapshot) {
+  for (const [name, els] of trackedGroups(root)) {
+    if (!(name in snapshot)) continue;
+    const v = snapshot[name] ?? '';
+    const first = els[0];
+    if (first.type === 'radio') for (const c of els) c.checked = c.value === v;
+    else if (first.type === 'checkbox') {
+      if (els.length === 1) first.checked = v === 'true';
+      else {
+        const on = v.split(',');
+        for (const c of els) c.checked = on.includes(c.value);
+      }
+    } else if (first.tagName === 'SELECT' && first.multiple) {
+      const on = v.split(',');
+      for (const o of first.options) o.selected = on.includes(o.value);
+    } else {
+      const parts = v.split('\u0000');
+      els.forEach((c, i) => {
+        c.value = parts[i] ?? '';
+      });
+    }
+    for (const c of els) c.dispatchEvent(new Event('ui-reset', { bubbles: true }));
   }
 }
 

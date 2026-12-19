@@ -1,8 +1,48 @@
 import { ok, equal, deepEqual, skip } from './assert.js';
-import { createDirtyTracker, readForm, saveBar } from '../components/savebar.js';
+import { createDirtyTracker, readForm, restoreForm, saveBar } from '../components/savebar.js';
 import { createGuards } from '../core/router.js';
 
+/** A form double for readForm/restoreForm under node: named controls with value/checked and events. */
+function fakeForm(controls) {
+  const els = controls.map((c) => ({ type: 'text', tagName: 'INPUT', disabled: false, dataset: {}, checked: false, value: '', events: 0, ...c,
+    dispatchEvent() {
+      this.events += 1;
+      return true;
+    } }));
+  return { els, querySelectorAll: () => els };
+}
+
 export const tests = {
+  'restoreForm: text fields that share a name get their own value back (discard of repeated names)'() {
+    const f = fakeForm([{ name: 'title', value: 'A' }, { name: 'slot', value: 'Frühstück' }, { name: 'slot', value: 'Mittag' }, { name: 'slot', value: '', disabled: true }]);
+    const t = createDirtyTracker(() => readForm(f));
+    f.els[1].value = 'Brunch';
+    f.els[2].value = 'Abend';
+    ok(t.isDirty());
+    restoreForm(f, t.snapshot);
+    t.reset();
+    deepEqual(f.els.map((e) => e.value), ['A', 'Frühstück', 'Mittag', ''], 'each field by index, the disabled one untouched');
+    ok(!t.isDirty());
+    deepEqual(readForm(f), { title: 'A', slot: 'Frühstück\u0000Mittag' });
+    ok(f.els[1].events >= 1, 'ui-reset fired');
+  },
+  'restoreForm: checkbox groups, single checkbox, radios'() {
+    const f = fakeForm([
+      { name: 'on', type: 'checkbox', checked: true },
+      { name: 'days', type: 'checkbox', value: 'MON', checked: true },
+      { name: 'days', type: 'checkbox', value: 'TUE' },
+      { name: 'mode', type: 'radio', value: 'a', checked: true },
+      { name: 'mode', type: 'radio', value: 'b' },
+    ]);
+    const snap = readForm(f);
+    f.els[0].checked = false;
+    f.els[1].checked = false;
+    f.els[2].checked = true;
+    f.els[3].checked = false;
+    f.els[4].checked = true;
+    restoreForm(f, snap);
+    deepEqual(readForm(f), snap);
+  },
   'tracker: clean after reset, dirty on any changed key, clean again when changed back'() {
     const values = { name: 'Küche', rotation: '0' };
     const t = createDirtyTracker(() => ({ ...values }));
