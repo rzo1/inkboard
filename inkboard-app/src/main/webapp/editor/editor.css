@@ -110,19 +110,25 @@ textarea { resize: vertical; }
 a { color: var(--ui-accent); }
 
 /* ---------- header: ui/chrome.css plus the editor's breadcrumb, device select and Layout / Zeitplan tabs ---------- */
-.ui-chrome .ed-chrome-row { flex-wrap: wrap; gap: 6px 10px; padding: 6px calc(10px + var(--safe-right)) 6px calc(8px + var(--safe-left)); }
+/* the header itself pads the safe areas (ui/chrome.css); the row adds only its own spacing */
+.ui-chrome .ed-chrome-row { flex-wrap: wrap; gap: 6px 10px; padding: 6px 10px 6px 8px; }
 .ui-chrome .ed-brand { order: 1; }
-.ui-chrome .ed-crumbs { order: 2; display: none; min-width: 0; }
-.ui-chrome .ed-crumbs ol { display: flex; align-items: center; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
-.ui-chrome .ed-crumbs li { display: inline-flex; align-items: center; min-width: 0; }
-.ui-chrome .ed-crumbs li + li::before { content: "›"; padding: 0 6px; color: var(--ui-muted); }
+.ui-chrome .ed-crumbs { order: 2; display: none; flex: 1 1 0; min-width: 0; overflow: hidden; }
+/* one line: a long device name (up to 100 characters, no spaces) is cut with an ellipsis instead of wrapping into a
+   staircase or running under the device select (scripts/ui-checks/editor.mjs checks that they never intersect) */
+.ui-chrome .ed-crumbs ol { display: flex; align-items: center; flex-wrap: nowrap; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.ui-chrome .ed-crumbs li { display: flex; align-items: center; flex: none; min-width: 0; white-space: nowrap; }
+.ui-chrome .ed-crumbs li.ed-crumb-device { flex: 0 1 auto; min-width: calc(3.5rem + 1.25rem); }
+.ui-chrome .ed-crumbs li + li::before { content: "›"; flex: none; padding: 0 6px; color: var(--ui-muted); }
 .ui-chrome .ed-crumbs a {
-  display: inline-flex; align-items: center; min-height: var(--ui-tap); padding: 0 4px;
+  display: block; min-width: 0; max-width: 100%; min-height: var(--ui-tap); line-height: var(--ui-tap); padding: 0 4px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   color: var(--ui-accent); text-decoration: none; font-weight: 500; border-radius: var(--ui-radius-sm);
 }
+.ui-chrome .ed-crumbs li.ed-crumb-device a { flex: 0 1 auto; }
 .ui-chrome .ed-crumbs a:hover { background: var(--ui-surface-2); color: var(--ui-accent-hover); }
 .ui-chrome .ed-crumbs [aria-current="page"] { font-weight: 650; color: var(--ui-ink); }
-.ui-chrome .ed-tools { order: 3; gap: 10px; flex-wrap: nowrap; }
+.ui-chrome .ed-tools { order: 3; gap: 10px; flex-wrap: nowrap; flex: none; }
 .ui-chrome .ed-badge {
   display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px;
   background: var(--ui-warn-soft); color: var(--ui-warn); font-size: 0.8125rem; font-weight: 700; white-space: nowrap;
@@ -149,8 +155,11 @@ a { color: var(--ui-accent); }
 .ui-chrome .ed-tabs [role="tab"].is-dirty::after { content: " •"; color: var(--ui-warn); }
 .ed-icon { width: 22px; height: 22px; fill: currentColor; flex: none; }
 
-/* phones: "‹ Küche" back link, logo, device select; the tabs below in their own row; no breadcrumb */
+/* phones: "‹ Küche" back link, logo, device select; the tabs below in their own row; no breadcrumb. The header is
+   not sticky here: two rows would keep a quarter of the screen pinned while dragging, and a banner or the inspector
+   scrolled into view would land under it (their buttons covered). It scrolls away like the old editor header. */
 @media (max-width: 767.98px) {
+  .ui-chrome.ed-chrome { position: relative; }
   .ui-chrome .ed-start { order: 0; }
   .ui-chrome .ed-back { max-width: 40vw; }
   .ui-chrome .ed-tools { display: contents; }
@@ -164,8 +173,20 @@ a { color: var(--ui-accent); }
   .ui-chrome .ed-brand .ui-chrome-logo { display: none; }
   .ui-chrome .ed-crumbs { display: block; }
   .ui-chrome .ed-chrome-row { flex-wrap: nowrap; padding-left: 20px; }
+  /* the body already pads the rail plus the left safe area (iPhone landscape): no second inset in the header */
+  .ui-chrome.ed-chrome { padding-left: 0; }
   .ui-chrome .ed-tools { margin-left: auto; }
   .ui-chrome .ed-device { width: 12rem; }
+}
+/* tablets, iPhone landscape and small windows: a compact toolbar and no "Geräte ›" crumb (the rail leads there), so
+   the device crumb keeps its room next to the select */
+@media (min-width: 768px) and (max-width: 1199.98px) {
+  .ui-chrome .ed-crumbs li:first-child { display: none; }
+  .ui-chrome .ed-crumbs li.ed-crumb-device { min-width: 3.5rem; }
+  .ui-chrome .ed-crumbs li.ed-crumb-device::before { content: none; }
+  .ui-chrome .ed-tools { gap: 8px; }
+  .ui-chrome .ed-device { width: 9rem; }
+  .ui-chrome .ed-tabs [role="tab"] { min-width: 0; padding: 0 12px; }
 }
 
 /* ---------- the admin UI's navigation as an icon rail (>= 768 px; phones: focus screen without tab bar) ---------- */
@@ -192,6 +213,11 @@ a { color: var(--ui-accent); }
   .ed-rail-link[aria-current="page"] { background: var(--ui-accent-soft); color: var(--ui-accent); }
 }
 
+/* everything scrolled into view (error/conflict banner, inspector, focused fields) lands below the sticky header;
+   --ed-header-h is the header's measured height (editor.js), 0 on phones where the header is not sticky */
+html { scroll-padding-top: calc(var(--ed-header-h, 0px) + 8px); }
+@media (max-width: 767.98px) { html { scroll-padding-top: 8px; } }
+
 /* ---------- banner ---------- */
 .banner {
   margin: 8px 16px;
@@ -210,7 +236,9 @@ a { color: var(--ui-accent); }
 /* ---------- main layout ---------- */
 .layout-panel {
   display: grid;
-  grid-template-columns: minmax(210px, 260px) minmax(0, 1fr) minmax(280px, 360px);
+  /* fixed side columns (210 + 300 px, the old ones were 260 + 360 at every width) pay for the 64 px icon rail: the
+     Kindle canvas is at least as wide as before the rail at every window width (scripts/ui-checks/editor.mjs) */
+  grid-template-columns: 210px minmax(0, 1fr) 300px;
   gap: 20px;
   padding: 16px 20px 32px;
   align-items: start;
@@ -556,7 +584,7 @@ body > .palette-item.ui-draggable-dragging { width: 180px; opacity: 0.85; z-inde
 /* bottom bar (phones only) */
 .bottom-bar { display: none; }
 
-@media (max-width: 899px) {
+@media (max-width: 999.98px) {
   .layout-panel { grid-template-columns: minmax(0, 1fr); padding: 8px 12px 96px; gap: 12px; }
   .sidebar { order: 1; }
   .grid-region { order: 2; }
@@ -584,8 +612,9 @@ body > .palette-item.ui-draggable-dragging { width: 180px; opacity: 0.85; z-inde
   .playlist-panel { padding: 8px 12px 24px; }
   .geo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-/* tablets in the single-column layout: the fixed bottom bar starts right of the rail */
-@media (min-width: 768px) and (max-width: 899px) {
+/* tablets and small windows in the single-column layout (three columns only from 1000 px, so the rail does not
+   squeeze the canvas): the fixed bottom bar starts right of the rail */
+@media (min-width: 768px) and (max-width: 999.98px) {
   .bottom-bar { left: calc(var(--ui-rail-w) + var(--safe-left)); }
 }
 

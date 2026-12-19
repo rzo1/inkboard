@@ -166,6 +166,7 @@
   "playlist.removeWindow": "Zeitfenster entfernen",
   "playlist.from": "Von",
   "playlist.to": "Bis",
+  "playlist.timePlaceholder": "hh:mm",
   "playlist.overnight": "Über Mitternacht: die Wochentage gelten für den Beginn.",
   "playlist.weekdays": "Wochentage",
   "playlist.weekdaysPreset": "Mo–Fr",

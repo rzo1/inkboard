@@ -1,6 +1,7 @@
 import { equal, deepEqual, ok } from './assert.js';
 import {
   parseTime,
+  normalizeTimeInput,
   validateWindow,
   validatePlaylist,
   isWindowActive,
@@ -168,5 +169,20 @@ export const tests = {
     deepEqual(moveItem([1, 2, 3], 0, 2), [2, 3, 1]);
     deepEqual(moveItem([1, 2, 3], 2, 0), [3, 1, 2]);
     deepEqual(moveItem([1, 2, 3], 0, 5), [1, 2, 3]);
+  },
+  'the schedule time field normalizes typed times and keeps 24:00 for end times only'() {
+    equal(normalizeTimeInput('7'), '07:00');
+    equal(normalizeTimeInput('730'), '07:30');
+    equal(normalizeTimeInput('7:30'), '07:30');
+    equal(normalizeTimeInput(' 07.30 '), '07:30');
+    equal(normalizeTimeInput('1830'), '18:30');
+    equal(normalizeTimeInput('24', { allow24: true }), '24:00');
+    equal(normalizeTimeInput('24:00', { allow24: true }), '24:00');
+    equal(normalizeTimeInput('24:00'), null, 'not as a start time');
+    equal(normalizeTimeInput('24:30', { allow24: true }), null);
+    equal(normalizeTimeInput('25:00'), null);
+    equal(normalizeTimeInput('7:60'), null);
+    equal(normalizeTimeInput(''), null);
+    equal(normalizeTimeInput('abc'), null);
   },
 };

@@ -13,6 +13,7 @@ import {
   isOvernight,
   isAllDay,
   isExpired,
+  normalizeTimeInput,
   todayIn,
   MIN_REFRESH,
   MAX_REFRESH,
@@ -293,20 +294,28 @@ export function createPlaylistEditor(container, o) {
     const allDay = isAllDay(win);
     const timeField = (field, label) => {
       const e = err(field);
-      // <input type="time"> cannot show 24:00: an all-day window (P3) shows read-only 00:00 / 24:00 text fields
+      // own time field (text, numeric keyboard, 24 h in every browser language): <input type="time"> cannot show the
+      // end of day 24:00 (it showed 18:00–00:00). An all-day window (P3) shows read-only 00:00 / 24:00.
       const input = allDay
         ? h('input', { id: `${wid}-${field}`, type: 'text', disabled: true, value: win[field], 'aria-describedby': `${wid}-allday-label` })
         : h('input', {
           id: `${wid}-${field}`,
-          type: 'time',
-          step: 60,
+          class: 'time-input',
+          type: 'text',
+          inputmode: 'numeric',
+          autocomplete: 'off',
+          spellcheck: 'false',
+          maxlength: 5,
+          placeholder: t('playlist.timePlaceholder'),
           required: true,
-          // 24:00 only occurs together with a start other than 00:00; there 00:00 means the same (end of day)
-          value: win[field] === '24:00' ? '00:00' : win[field],
+          value: win[field],
           'aria-invalid': e ? 'true' : null,
           'aria-describedby': e ? `${wid}-${field}-err` : null,
           onchange: (ev) => {
-            win[field] = ev.target.value;
+            const norm = normalizeTimeInput(ev.target.value, { allow24: field === 'end' });
+            // an invalid entry stays as typed, so validation names it (playlist.error.invalidTime)
+            win[field] = norm ?? ev.target.value.trim();
+            if (norm) ev.target.value = norm;
             changed();
           },
         });

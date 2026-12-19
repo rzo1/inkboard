@@ -27,6 +27,14 @@ Bootstrap or the shell CSS. Phones get "‹ <Gerät>" back to the device detail 
 "Geräte › <Gerät> › Layout|Zeitplan". Every link that leaves the page carries `data-leave` and asks before unsaved
 changes are dropped. The language is the admin UI's (Konto); there is no language select any more.
 
+Layout: the header scrolls away on phones and is sticky from 768 px; `editor.js` keeps `--ed-header-h` at its
+height, which `editor.css` turns into `scroll-padding-top`, so the error/conflict banner and the revealed inspector
+never land under it. Three columns (pages and palette 210 px, canvas, inspector 300 px) only from 1000 px, so the
+64 px icon rail never makes the Kindle canvas narrower than before the rail; below that a single column with the
+bottom bar. From 768 to 1199 px the breadcrumb drops "Geräte ›" (the rail leads there) and the toolbar is compact;
+a long device name is cut with an ellipsis. `scripts/ui-checks/editor.mjs` checks all of this (`headerGeometry`).
+The schedule's time fields are text fields (numeric keyboard, "7" → "07:00"), so an end of day shows as 24:00.
+
 URL flags: `target=<id>`, `page=<id>`, `tab=playlist` (opens the Zeitplan tab), `lang=de|en` (this visit only),
 `theme=light|dark`, `mock=1`. Links into `/ui/` carry `mock`, `theme` and `lang`.
 

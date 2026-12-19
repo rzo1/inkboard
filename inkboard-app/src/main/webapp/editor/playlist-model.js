@@ -23,6 +23,25 @@ export function parseTime(s, { allow24 = false } = {}) {
   return hh * 60 + mm;
 }
 
+/**
+ * Normalizes a time typed into the schedule's own time field (a text field: <input type="time"> cannot show 24:00 and
+ * follows the browser's language). Accepts "7", "730", "7:30", "07.30", "24" and returns "07:30" / "24:00", or null
+ * when it is not a time (`allow24`: end times only).
+ */
+export function normalizeTimeInput(input, { allow24 = false } = {}) {
+  const s = String(input ?? '').trim().replace(/\s+/g, '').replace(/[.,h]/gi, ':');
+  let m;
+  let hh;
+  let mm;
+  if ((m = /^(\d{1,2}):(\d{2})$/.exec(s))) [hh, mm] = [Number(m[1]), Number(m[2])];
+  else if ((m = /^(\d{1,2}):?$/.exec(s))) [hh, mm] = [Number(m[1]), 0];
+  else if ((m = /^(\d{1,2})(\d{2})$/.exec(s))) [hh, mm] = [Number(m[1]), Number(m[2])];
+  else return null;
+  if (hh === 24 && mm === 0) return allow24 ? '24:00' : null;
+  if (hh > 23 || mm > 59) return null;
+  return formatTime(hh * 60 + mm);
+}
+
 export function formatTime(minutes) {
   const hh = Math.floor(minutes / 60);
   const mm = minutes % 60;

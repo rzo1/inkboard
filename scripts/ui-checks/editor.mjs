@@ -288,6 +288,84 @@ export default {
       await page.waitFor("location.pathname === '/editor/' && document.body.dataset.ready === '1'", 20000);
       const opened = await page.evaluate('[inkboardEditor.state.target.id, inkboardEditor.state.pageId, document.getElementById("mock-badge").hidden]');
       if (opened[0] !== 't1' || opened[1] !== 'pg2' || opened[2] !== false) c.fail(`${where}: the page link opened ${JSON.stringify(opened)}`);
+
+      await headerGeometry(page, c);
     }
   },
 };
+
+/** Is the centre of every button of `sel` hit by itself (not covered by the sticky header or anything else)? */
+const COVERED = (sel) => js(`() => [...document.querySelectorAll('${sel}')].filter((b) => b.getBoundingClientRect().width > 0).map((b) => {
+  const r = b.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  return b.contains(hit) ? null : (b.textContent.trim() + ' covered by ' + (hit ? hit.tagName + '.' + hit.className : 'nothing') + ' at y=' + Math.round(r.top));
+}).filter(Boolean)`);
+
+/**
+ * Regressions of the header in the editor (UI refresh, fix round 1):
+ *  - a save conflict while scrolled down: the banner and its buttons land below the header, never under it (phones:
+ *    the header scrolls away; tablet/desktop: scroll-padding-top = header height);
+ *  - the inspector revealed in the single-column layout starts below the sticky header;
+ *  - the icon rail does not squeeze the Kindle canvas: three columns only from 1000 px, at least as wide as before;
+ *  - a long device name in the breadcrumb is cut with an ellipsis and never runs under the device select or the badge.
+ */
+async function headerGeometry(page, c) {
+  const where = 'editor/header';
+  await openEditor(page, c, { lang: 'de', target: 't1', page: 'pg1' });
+  const conflict = await page.evaluate(js(`async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    scrollTo(0, 1500); await sleep(100);
+    inkboardEditor.mock.simulateConcurrentEdit(inkboardEditor.state.pageId);
+    const w = inkboardEditor.state.widgets[0]; w.config = { ...w.config, showDate: !w.config.showDate }; inkboardEditor.changed();
+    await inkboardEditor.save(); await sleep(400);
+    return !document.getElementById('banner').hidden;
+  }`));
+  if (!conflict) c.fail(`${where}: no conflict banner`);
+  for (const x of await page.evaluate(COVERED('#banner button'))) c.fail(`${where}: conflict banner button ${x}`);
+  if (c.vp.mobile) return;
+
+  const restore = { width: c.vp.width, height: c.vp.height, deviceScaleFactor: c.vp.dpr ?? 1, mobile: !!c.vp.mobile };
+  const size = async (width, height) => {
+    await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    await sleep(350);
+  };
+  // the same state as the old measurement: no banner, scrolled to the top (the desktop canvas is fitted to the height
+  // left below the grid's top edge)
+  await page.evaluate(js(`() => { [...document.querySelectorAll('#banner button')].pop()?.click(); scrollTo(0, 0); return true; }`));
+  try {
+    // the canvas before the rail (3 columns from 900 px, 260 + 360 px sides, 674 px chrome in total) was W - 674 wide
+    for (const w of [900, 956, 1000, 1024, 1100]) {
+      await size(w, 800);
+      const cw = await page.evaluate("Math.round(document.getElementById('kindle-canvas').getBoundingClientRect().width)");
+      const old = Math.min(w - 674, 483);
+      if (cw < old) c.fail(`${where}: at ${w} px the Kindle canvas is ${cw} px wide, before the icon rail it was ${old} px`);
+    }
+    // single column with a sticky header: the revealed inspector and the banner start below the header
+    await size(820, 1180);
+    await page.evaluate(js(`() => { scrollTo(0, 0); const w = inkboardEditor.state.widgets[0]; inkboardEditor.select(w.cid, { reveal: true }); return true; }`));
+    await sleep(900);
+    const ins = await page.evaluate(js(`() => [Math.round(document.getElementById('inspector').getBoundingClientRect().top), Math.round(document.getElementById('ed-chrome').getBoundingClientRect().bottom)]`));
+    if (ins[0] < ins[1]) c.fail(`${where}: at 820 px the revealed inspector starts at y=${ins[0]}, under the header (bottom ${ins[1]})`);
+    await page.evaluate(js(`() => { scrollTo(0, document.body.scrollHeight); document.getElementById('banner').hidden = true; document.getElementById('banner').scrollIntoView({ block: 'nearest' }); return true; }`));
+    await page.evaluate(js(`async () => { const w = inkboardEditor.state.widgets[0]; inkboardEditor.mock.simulateConcurrentEdit(inkboardEditor.state.pageId); w.config = { ...w.config, showDate: !w.config.showDate }; inkboardEditor.changed(); await inkboardEditor.save(); await new Promise((r) => setTimeout(r, 400)); return true; }`));
+    for (const x of await page.evaluate(COVERED('#banner button'))) c.fail(`${where}: at 820 px conflict banner button ${x}`);
+    // a long device name (no spaces) next to the device select and the mock badge
+    for (const [w, h] of [[820, 1180], [956, 440], [1024, 768], [1280, 900]]) {
+      await size(w, h);
+      const r = await page.evaluate(js(`() => {
+        document.getElementById('crumb-device').textContent = 'Schlafzimmerdisplay';
+        const a = document.getElementById('crumb-device').getBoundingClientRect();
+        const hit = (b) => b.width > 0 && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        const over = [...document.querySelectorAll('.ed-tools, #target-select, #mock-badge, #crumb-here')].filter((el) => hit(el.getBoundingClientRect())).map((el) => el.id || el.className);
+        return { over, width: Math.round(a.width), height: Math.round(document.getElementById('ed-chrome').getBoundingClientRect().height),
+          ellipsis: getComputedStyle(document.getElementById('crumb-device')).textOverflow };
+      }`));
+      if (r.over.length) c.fail(`${where}: at ${w} px the device crumb overlaps ${r.over.join(', ')}`);
+      if (r.width < 44) c.fail(`${where}: at ${w} px the device crumb is ${r.width} px wide`);
+      if (r.ellipsis !== 'ellipsis') c.fail(`${where}: the device crumb is not cut with an ellipsis`);
+      if (r.height > 80) c.fail(`${where}: at ${w} px the header is ${r.height} px tall (breadcrumb wraps)`);
+    }
+  } finally {
+    await page.send('Emulation.setDeviceMetricsOverride', restore);
+    await sleep(200);
+  }
+}

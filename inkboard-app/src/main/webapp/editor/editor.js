@@ -19,7 +19,7 @@ import { createEditorChrome, visitLanguageStorage } from './chrome-nav.js';
 const params = new URLSearchParams(location.search);
 const MOCK = params.get('mock') === '1';
 const LAST_KEY = 'inkboard.editor.last';
-const DESKTOP = '(min-width: 900px)';
+const DESKTOP = '(min-width: 1000px)'; // editor.css: three columns from 1000 px (room for the icon rail)
 
 function safeStorage() {
   try {
@@ -103,6 +103,23 @@ function showBanner(text, { kind = 'error', actions = [] } = {}, { scroll = true
   banner.setAttribute('role', kind === 'ok' ? 'status' : 'alert');
   banner.hidden = false;
   if (kind !== 'ok') banner.scrollIntoView({ block: 'nearest' });
+}
+
+/**
+ * Keeps `--ed-header-h` on <html> at the height of the header while it is sticky (tablet/desktop), 0 otherwise (phones,
+ * where it scrolls away). editor.css turns it into `scroll-padding-top`, so scrollIntoView() of the banner, the
+ * inspector or a focused field never puts them under the header, where a tap would hit the header's back link.
+ */
+function trackHeaderHeight() {
+  const header = $('#ed-chrome');
+  if (!header) return;
+  const update = () => {
+    const sticky = getComputedStyle(header).position === 'sticky';
+    document.documentElement.style.setProperty('--ed-header-h', `${sticky ? Math.ceil(header.getBoundingClientRect().height) : 0}px`);
+  };
+  update();
+  if (typeof ResizeObserver === 'function') new ResizeObserver(update).observe(header);
+  addEventListener('resize', update);
 }
 
 function hideBanner() {
@@ -963,6 +980,7 @@ async function boot() {
     },
   });
   wireUi();
+  trackHeaderHeight();
   setTab('layout');
   // phones: the page list starts collapsed so the grid is visible without scrolling
   if (!matchMedia(DESKTOP).matches) $('#pages-details').open = false;
