@@ -2,6 +2,7 @@ package dev.inkboard.photo.web;
 
 import dev.inkboard.photo.convert.PhotoConversionService;
 import dev.inkboard.photo.image.PhotoNormalizer;
+import dev.inkboard.photo.image.QuarterTurn;
 import dev.inkboard.photo.store.Photo;
 import dev.inkboard.photo.store.PhotoService;
 import dev.inkboard.photo.store.PhotoSettings;
@@ -65,5 +66,40 @@ public class PhotoUploads {
                 TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
         conversions.conversions().precompute(created, photos);
         return created;
+    }
+
+    /**
+     * Turns a stored photo clockwise by {@code degrees} (90, 180, 270) in the same single processing slot as uploads
+     * (decoding and encoding the master takes about as much heap as an upload): decoding and encoding run outside any
+     * database transaction, then one transaction replaces the bytes and the metadata if {@code version} is still the
+     * current one. The converted pictures of the photo are dropped and precomputed again.
+     *
+     * @throws ApiError 503 {@code busy} while another photo is processed
+     * @throws PhotoService.NotFoundException if there is no such photo
+     * @throws PhotoService.ConflictException if the photo changed meanwhile
+     */
+    public Photo rotate(String id, int version, int degrees) {
+        Photo current = photos.photo(id).orElseThrow(() -> ApiError.notFound("Photo"));
+        if (current.version() != version) {
+            throw new PhotoService.ConflictException(current);
+        }
+        if (!slot.tryAcquire()) {
+            throw new ApiError(503, "busy", "Another photo is being processed, please retry", List.of(), 2);
+        }
+        QuarterTurn.Turned turned;
+        long started = System.nanoTime();
+        try {
+            byte[] master = photos.master(id).orElseThrow(() -> ApiError.notFound("Photo"));
+            turned = QuarterTurn.turn(master, degrees);
+        } finally {
+            slot.release();
+        }
+        double[] focal = QuarterTurn.focal(current.focalX(), current.focalY(), degrees);
+        Photo updated = photos.replaceImage(id, version, turned, focal[0], focal[1]);
+        conversions.conversions().evict(id);
+        LOG.info("Photo {} turned by {}°: {} x {}, {} ms", id, degrees, updated.width(), updated.height(),
+                TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
+        conversions.conversions().precompute(updated, photos);
+        return updated;
     }
 }

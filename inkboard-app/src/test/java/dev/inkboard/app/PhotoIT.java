@@ -240,6 +240,44 @@ class PhotoIT {
     }
 
     @Test
+    @Order(15)
+    void aPhotoIsTurnedOverHttpWithCsrfAndGetsANewThumbnailUrl() throws Exception {
+        JsonObject photo = object(admin.get(PHOTOS + "/" + photoId).body());
+        String oldThumb = photo.getString("thumbUrl");
+        assertThat(oldThumb).isEqualTo(PHOTOS + "/" + photoId + "/thumb.jpg?v=" + photo.getInt("version"));
+        JsonObject rotate = Json.createObjectBuilder().add("version", photo.getInt("version")).add("degrees", 90)
+                .build();
+        // mutating: session and CSRF header like every admin call
+        assertThat(server.client().post(PHOTOS + "/" + photoId + "/rotate", rotate).statusCode()).isEqualTo(401);
+        assertThat(admin.postWithoutCsrf(PHOTOS + "/" + photoId + "/rotate", rotate).statusCode()).isEqualTo(403);
+
+        HttpResponse<String> turned = admin.post(PHOTOS + "/" + photoId + "/rotate", rotate);
+        assertThat(turned.statusCode()).as(turned.body()).isEqualTo(200);
+        JsonObject after = ApiClient.json(turned);
+        assertThat(after.getInt("width")).isEqualTo(400);
+        assertThat(after.getInt("height")).isEqualTo(200);
+        assertThat(after.getString("thumbUrl")).isNotEqualTo(oldThumb);
+        HttpResponse<byte[]> thumb = admin.getBytes(after.getString("thumbUrl"));
+        assertThat(thumb.statusCode()).isEqualTo(200);
+        BufferedImage picture = ImageIO.read(new ByteArrayInputStream(thumb.body()));
+        assertThat(picture.getWidth()).isEqualTo(400);
+        assertThat(picture.getHeight()).isEqualTo(200);
+
+        // the same request again is stale: 409 with the current photo
+        HttpResponse<String> stale = admin.post(PHOTOS + "/" + photoId + "/rotate", rotate);
+        assertThat(stale.statusCode()).isEqualTo(409);
+        assertThat(ApiClient.json(stale).getJsonObject("current").getInt("version")).isEqualTo(after.getInt("version"));
+        HttpResponse<String> invalid = admin.post(PHOTOS + "/" + photoId + "/rotate", Json.createObjectBuilder()
+                .add("version", after.getInt("version")).add("degrees", 45).build());
+        assertThat(invalid.statusCode()).isEqualTo(400);
+
+        HttpResponse<String> back = admin.post(PHOTOS + "/" + photoId + "/rotate", Json.createObjectBuilder()
+                .add("version", after.getInt("version")).add("degrees", 270).build());
+        assertThat(back.statusCode()).as(back.body()).isEqualTo(200);
+        assertThat(ApiClient.json(back).getInt("width")).isEqualTo(200);
+    }
+
+    @Test
     @Order(20)
     void thePreviewAndDeleteWork() throws Exception {
         HttpResponse<byte[]> preview = admin.getBytes(PHOTOS + "/" + photoId + "/preview.png?w=6&h=4&targetId="

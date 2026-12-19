@@ -2,6 +2,7 @@ package dev.inkboard.photo.web;
 
 import dev.inkboard.photo.convert.PhotoConversionService;
 import dev.inkboard.photo.image.PhotoRejectedException;
+import dev.inkboard.photo.image.QuarterTurn;
 import dev.inkboard.photo.store.Photo;
 import dev.inkboard.photo.store.PhotoService;
 import dev.inkboard.photo.store.PhotoSettings;
@@ -53,7 +54,10 @@ import java.util.function.Supplier;
  *                                                  -> Photo / 409 {current}
  * PATCH  /api/admin/photo/photos/{id}             {enabled} -> Photo
  * DELETE /api/admin/photo/photos/{id}             204 (the image bytes go with it)
- * GET    /api/admin/photo/photos/{id}/thumb.jpg   JPEG thumbnail (long edge 480 px, no metadata)
+ * POST   /api/admin/photo/photos/{id}/rotate      {version, degrees: 90|180|270 clockwise} -> Photo (new size,
+ *                                                  focal point turned along) / 409 {current} / 503 busy
+ * GET    /api/admin/photo/photos/{id}/thumb.jpg   JPEG thumbnail (long edge 480 px, no metadata); thumbUrl carries
+ *                                                  ?v={version} so a turned photo is not served from the cache
  * GET    /api/admin/photo/photos/{id}/preview.png ?w&amp;h&amp;targetId&amp;locale&amp;at + widget options: the photo converted
  *                                                  for that target and widget size, through the render pipeline
  * GET    /api/admin/photo/albums                  string[]
@@ -199,12 +203,55 @@ public class PhotoResource {
         });
     }
 
+    /** Turns the photo clockwise by a quarter, half or three quarter turn; the focal point turns with it. */
+    @POST
+    @Path("/photos/{id}/rotate")
+    @Consumes("application/json")
+    public Response rotate(@PathParam("id") String id, byte[] body) {
+        return respond(() -> {
+            JsonObject json = JsonRequests.object(body, MAX_JSON_BYTES);
+            List<String> problems = new ArrayList<>();
+            for (String key : json.keySet()) {
+                if (!Set.of("version", "degrees").contains(key)) {
+                    problems.add(PhotoJson.safe(key) + ": unknown key");
+                }
+            }
+            int version = wholeNumber(json.get("version"), 0, Integer.MAX_VALUE);
+            if (version < 0) {
+                problems.add("version: required, a whole number from 0 to " + Integer.MAX_VALUE);
+            }
+            int degrees = wholeNumber(json.get("degrees"), 0, 360);
+            if (!QuarterTurn.valid(degrees)) {
+                problems.add("degrees: required, 90, 180 or 270 (clockwise)");
+            }
+            if (!problems.isEmpty()) {
+                throw ApiError.invalid(problems);
+            }
+            require(id);
+            try {
+                return ApiResponses.json(200, PhotoJson.photo(uploads.rotate(id, version, degrees)).build());
+            } catch (RuntimeException e) {
+                throw conflictOr(e, id);
+            }
+        });
+    }
+
+    /** A whole number in {@code min..max}, else -1. */
+    private static int wholeNumber(JsonValue value, int min, int max) {
+        if (value instanceof JsonNumber number && number.isIntegral()
+                && number.bigDecimalValue().compareTo(java.math.BigDecimal.valueOf(min)) >= 0
+                && number.bigDecimalValue().compareTo(java.math.BigDecimal.valueOf(max)) <= 0) {
+            return number.intValue();
+        }
+        return -1;
+    }
+
     @GET
     @Path("/photos/{id}/thumb.jpg")
     public Response thumb(@PathParam("id") String id) {
         return respond(() -> {
             byte[] jpeg = photos.thumb(id).orElseThrow(() -> ApiError.notFound("Photo"));
-            // a photo's thumbnail never changes (a new upload is a new id)
+            // the URL carries the photo's version (PhotoJson.photo): a turned photo gets a new thumbnail URL
             return Response.ok(jpeg, "image/jpeg").header("Cache-Control", "private, max-age=86400")
                     .header("Content-Length", jpeg.length).build();
         });

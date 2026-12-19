@@ -51,7 +51,7 @@ final class PhotoJson {
                 .add("version", photo.version())
                 .add("createdAt", photo.created().toString())
                 .add("updatedAt", photo.updated().toString())
-                .add("thumbUrl", "/api" + PhotoResource.PATH + "/" + photo.id() + "/thumb.jpg");
+                .add("thumbUrl", "/api" + PhotoResource.PATH + "/" + photo.id() + "/thumb.jpg?v=" + photo.version());
         if (photo.takenOn() == null) {
             json.addNull("takenOn");
         } else {
