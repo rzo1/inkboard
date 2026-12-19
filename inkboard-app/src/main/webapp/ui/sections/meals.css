@@ -1,2 +1,112 @@
-/* Section "Essensplan" (meals): loaded by the router when the section opens. Scope every rule to the section,
-   e.g. [data-section="meals"] .meals-… or classes prefixed "meals-". */
+/* Section "Essensplan" (meals). Every rule is scoped to [data-section="meals"] or a class "meals-…" (README rule 3);
+   the sheets live in <body> and carry the classes meals-sheet, meals-copy-sheet and meals-slot-sheet. */
+
+/* ------------------------------------------------------------------ week bar (sticky under the app bar) */
+[data-section="meals"] .meals-weekbar {
+  position: sticky; top: calc(var(--safe-top) + var(--ui-bar-h)); z-index: 5;
+  display: flex; align-items: center; gap: 8px;
+  margin: 0 -16px 12px; padding: 8px 16px;
+  background: var(--ui-paper); border-bottom: 1px solid var(--ui-line);
+}
+[data-section="meals"] .meals-weeklabel { flex: 1; min-width: 0; display: grid; text-align: center; line-height: 1.25; }
+[data-section="meals"] .meals-weeklabel strong { font-size: 1.0625rem; font-weight: 700; }
+[data-section="meals"] .meals-weeklabel span { font-size: 0.9375rem; color: var(--ui-muted); overflow-wrap: anywhere; }
+[data-section="meals"] .meals-weektoday { flex: none; padding: 0 14px; }
+
+/* ------------------------------------------------------------------ days */
+[data-section="meals"] .meals-days { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
+[data-section="meals"] .meals-day {
+  /* lands below the app bar and the sticky week bar when scrolled into view */
+  scroll-margin-top: calc(var(--safe-top) + var(--ui-bar-h) + 76px);
+}
+[data-section="meals"] .meals-dayhead {
+  display: flex; align-items: center; gap: 8px; margin: 0 4px 6px 16px; min-height: 28px;
+  font-size: 0.9375rem; font-weight: 650; color: var(--ui-muted);
+}
+[data-section="meals"] .meals-day.is-today .meals-dayhead { color: var(--ui-ink); }
+[data-section="meals"] .meals-todaybadge {
+  display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 0.8125rem; font-weight: 700;
+  background: var(--ui-accent); color: var(--ui-on-accent);
+}
+[data-section="meals"] .meals-day.is-today .meals-list { box-shadow: 0 0 0 2px var(--ui-accent); }
+
+[data-section="meals"] .meals-slot { min-height: 52px; align-items: center; gap: 12px; }
+[data-section="meals"] .meals-slotname {
+  flex: 0 0 7.25rem; min-width: 0; display: grid; gap: 2px;
+  font-size: 0.9375rem; color: var(--ui-muted); overflow-wrap: anywhere;
+}
+[data-section="meals"] .meals-slotmain { flex: 1; min-width: 0; display: grid; gap: 1px; }
+[data-section="meals"] .meals-slottext { font-weight: 500; overflow-wrap: anywhere; }
+[data-section="meals"] .meals-slotnote {
+  font-size: 0.9375rem; color: var(--ui-muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+[data-section="meals"] .meals-slotadd { display: inline-flex; align-items: center; gap: 6px; color: var(--ui-accent); font-weight: 500; }
+[data-section="meals"] .meals-slotadd .ui-icon { width: 16px; height: 16px; vertical-align: 0; }
+[data-section="meals"] .meals-inactive {
+  justify-self: start; display: inline-block; margin-left: 0; padding: 0 6px; border-radius: 999px;
+  font-size: 0.8125rem; font-weight: 600; background: var(--ui-surface-2); color: var(--ui-muted);
+}
+[data-section="meals"] .meals-slotlist .meals-inactive { margin-left: 8px; vertical-align: 1px; }
+
+@media (min-width: 768px) {
+  [data-section="meals"] .meals-weekbar { margin: 0 -32px 16px; padding: 8px 32px; }
+  [data-section="meals"] .meals-days { grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr)); align-items: start; }
+  [data-section="meals"] .meals-slotname { flex-basis: 8rem; }
+}
+
+/* ------------------------------------------------------------------ slots page */
+[data-section="meals"] .meals-intro { margin: 0 0 20px; color: var(--ui-muted); max-width: 40rem; }
+[data-section="meals"] .meals-slotrow { display: flex; align-items: center; padding-right: 6px; }
+[data-section="meals"] .meals-slotrow .meals-slotedit { flex: 1; min-width: 0; }
+[data-section="meals"] .meals-slotlist > li + li > .meals-slotrow { box-shadow: inset 16px 1px 0 0 var(--ui-surface), inset 0 1px 0 0 var(--ui-line); }
+[data-section="meals"] .meals-move { flex: none; }
+[data-section="meals"] .meals-move:disabled { visibility: hidden; }
+[data-section="meals"] .meals-slotfoot { margin: -8px 0 0; }
+
+/* ------------------------------------------------------------------ meal sheet */
+.meals-sheet .meals-suggest { display: grid; gap: 8px; }
+.meals-sheet .meals-suggest[hidden] { display: none; }
+.meals-sheet .meals-suggesthead { font-weight: 600; font-size: 0.9375rem; }
+.meals-sheet .meals-chips { gap: 8px; }
+.meals-sheet .meals-chip { max-width: 100%; }
+.meals-sheet .meals-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meals-sheet .meals-note summary {
+  display: inline-flex; align-items: center; gap: 8px; min-height: var(--ui-tap); padding: 0 4px;
+  color: var(--ui-accent); font-weight: 600; cursor: pointer; list-style: none;
+}
+.meals-sheet .meals-note summary::-webkit-details-marker { display: none; }
+.meals-sheet .meals-note[open] summary { margin-bottom: 8px; }
+.meals-sheet .meals-conflict {
+  display: grid; gap: 10px; padding: 12px 14px; border-radius: var(--ui-radius-sm);
+  background: var(--ui-warn-soft); box-shadow: inset 0 0 0 1px var(--ui-warn-line); color: var(--ui-ink);
+}
+.meals-sheet .meals-conflict[hidden] { display: none; }
+.meals-sheet .meals-conflict p { margin: 0; font-weight: 500; }
+.meals-sheet .meals-conflict-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.meals-sheet .meals-conflict-actions .ui-btn { flex: 1 1 9rem; }
+.meals-sheet .meals-inactive-text { margin: 0; font-size: 1.125rem; font-weight: 600; overflow-wrap: anywhere; }
+.meals-sheet .meals-inactive-note { margin: 0; color: var(--ui-muted); white-space: pre-line; overflow-wrap: anywhere; }
+.meals-sheet .meals-hint { margin: 0; color: var(--ui-muted); }
+.meals-sheet .meals-link {
+  display: inline-flex; align-items: center; min-height: var(--ui-tap); justify-self: start;
+  color: var(--ui-accent); font-weight: 600; text-decoration: none;
+}
+.meals-sheet .meals-link:hover { text-decoration: underline; }
+
+/* ------------------------------------------------------------------ copy sheet */
+.meals-copy-sheet .meals-hint { margin: 0; color: var(--ui-muted); }
+.meals-copy-sheet .meals-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 8px; }
+.meals-copy-sheet .meals-fieldset legend { padding: 0; margin-bottom: 8px; }
+.meals-copy-sheet .meals-radio { cursor: pointer; align-items: center; }
+.meals-copy-sheet .meals-radio:hover { background: var(--ui-surface-2); }
+.meals-copy-sheet .meals-radioinput { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--ui-accent); }
+.meals-copy-sheet .meals-radioinput:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
+.meals-copy-sheet .meals-copyconflicts {
+  padding: 12px 14px; border-radius: var(--ui-radius-sm);
+  background: var(--ui-warn-soft); box-shadow: inset 0 0 0 1px var(--ui-warn-line); color: var(--ui-ink);
+}
+.meals-copy-sheet .meals-copyconflicts[hidden] { display: none; }
+.meals-copy-sheet .meals-copyconflicts-head { margin: 0 0 6px; font-weight: 600; }
+.meals-copy-sheet .meals-copyconflicts ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 4px; }
+.meals-copy-sheet .meals-copyconflicts li { overflow-wrap: anywhere; }
