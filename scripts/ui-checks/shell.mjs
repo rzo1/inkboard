@@ -142,6 +142,7 @@ export default {
     await page.waitFor("document.body.dataset.view === 'auth' && !!document.querySelector('#ui-auth input[type=password]')");
 
     await probeFlows(page, c);
+    await probeFlowsRound2(page, c);
   },
 };
 
@@ -236,4 +237,69 @@ async function probeFlows(page, c) {
   if (st.sheets) c.fail('a sheet stayed open over the login screen');
   if (st.ticks > t1) c.fail(`page timers keep running after sign-out (${t1} -> ${st.ticks})`);
   if (!st.same || st.pw !== 'halb') c.fail('a later 401 re-rendered the login form and cleared the typed password');
+}
+
+/** Regression flows of the foundation's fix round 2 (adversary probes A, B, C). */
+async function probeFlowsRound2(page, c) {
+  // A. a sheet belongs to its page: Back closes it as cancelled, its onSubmit never runs on the next page
+  await page.send('Page.navigate', { url: c.url('#/settings') });
+  await page.waitFor(ready);
+  await page.evaluate("location.hash = '#/wifi', true");
+  await page.waitFor("location.hash === '#/wifi' && document.body.dataset.ready === '1'");
+  await page.evaluate(js(`async () => {
+    const { openSheet, field } = await import(new URL('components/index.js', document.baseURI).href);
+    window.__probeSheet = { submitted: null, result: 'pending' };
+    openSheet({ title: 'Probe', content: [field({ name: 'x', label: 'X', value: 'v' })],
+      onSubmit: () => { window.__probeSheet.submitted = location.hash; return true; } })
+      .then((r) => { window.__probeSheet.result = r; });
+    return true;
+  }`));
+  await page.waitFor("!!document.querySelector('dialog.ui-sheet[open]')");
+  await page.evaluate('history.back(), true');
+  await page.waitFor("location.hash === '#/settings' && document.body.dataset.ready === '1'");
+  await sleep(200);
+  const sheetState = JSON.parse(await page.evaluate(js(`() => {
+    const open = document.querySelectorAll('dialog.ui-sheet[open]').length;
+    document.querySelector('dialog.ui-sheet form')?.requestSubmit();
+    return JSON.stringify({ open, left: document.querySelectorAll('dialog.ui-sheet').length, ...window.__probeSheet });
+  }`)));
+  await sleep(100);
+  const submitted = await page.evaluate('window.__probeSheet.submitted');
+  if (sheetState.open || sheetState.left) c.fail(`a sheet stayed open after Back: ${JSON.stringify(sheetState)}`);
+  if (sheetState.result !== null) c.fail(`the sheet's promise did not resolve as cancelled: ${JSON.stringify(sheetState.result)}`);
+  if (submitted) c.fail(`the sheet of the left page submitted on ${submitted}`);
+
+  // B. ctx.go() to the page on screen asks the leave guard; "Bleiben" keeps the input
+  await page.send('Page.navigate', { url: c.url('#/wifi') });
+  await page.waitFor(ready);
+  await page.evaluate(attachProbe);
+  await page.evaluate(typeInto('#probe-slot1', 'dirty'));
+  await page.evaluate('window.__inkboardUi.page.go(location.hash), true');
+  await page.waitFor("!!document.querySelector('dialog.ui-sheet.is-alert[open]')");
+  await page.evaluate("document.querySelector('dialog.is-alert .ui-btn.is-secondary').click(), true");
+  await sleep(300);
+  if ((await page.evaluate("document.querySelector('#probe-slot1')?.value")) !== 'dirty') c.fail('ctx.go() to the same hash dropped unsaved input');
+  await page.evaluate('window.__probeBar.reset(), true');
+
+  // C. a handler that finishes after the user left cannot draw over the next page (title, h1, app bar)
+  await page.send('Page.navigate', { url: c.url('#/wifi') });
+  await page.waitFor(ready);
+  await page.evaluate('window.__staleCtx = window.__inkboardUi.page, true');
+  await page.evaluate("location.hash = '#/account', true");
+  await page.waitFor("location.hash === '#/account' && document.body.dataset.ready === '1'");
+  const late = JSON.parse(await page.evaluate(js(`() => {
+    let thrown = null;
+    try { window.__staleCtx.page({ title: 'LATE' }); } catch (e) { thrown = e.name; }
+    window.__staleCtx.setTitle('LATE');
+    return JSON.stringify({ thrown, h1: document.querySelector('#ui-view h1')?.textContent,
+      bar: document.querySelector('#ui-appbar .ui-appbar-title')?.textContent, section: document.querySelector('#ui-view').dataset.section });
+  }`)));
+  if (late.thrown !== 'AbortError') c.fail(`a stale ctx.page() did not throw AbortError: ${late.thrown}`);
+  if (late.h1 === 'LATE' || late.bar === 'LATE' || late.section !== 'core-account') c.fail(`a late handler drew over the next page: ${JSON.stringify(late)}`);
+
+  // the browser/status bar colour follows a manual theme choice, not only prefers-color-scheme
+  await page.send('Page.navigate', { url: c.url('#/start', 'theme=dark') });
+  await page.waitFor(ready);
+  const colors = await page.evaluate("[...document.querySelectorAll('meta[name=theme-color]')].map((m) => m.content).join(',')");
+  if (colors !== '#171614,#171614') c.fail(`theme-color metas with theme=dark: ${colors}`);
 }

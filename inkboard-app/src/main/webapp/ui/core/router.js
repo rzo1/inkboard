@@ -151,7 +151,8 @@ export const HISTORY_KEY = 'inkboardEntry';
  *
  * @param {object} o
  * @param {(hash: string) => object} o.resolve hash -> route (see {@link resolve})
- * @param {(route: object, info: {signal: AbortSignal, back: boolean}) => Promise<void>} o.render
+ * @param {(route: object, info: {signal: AbortSignal, back: boolean, scrollY: number, reload: boolean}) => Promise<void>} o.render
+ *        `reload`: the same hash is rendered again (rerender); otherwise the user moved to another page
  * @param {() => Promise<boolean>} o.confirmLeave asks the user whether to discard changes
  * @param {Window} [o.window]
  */
@@ -163,6 +164,7 @@ export function createRouter(o) {
   let controller = null;
   let started = false;
   let asking = false;
+  let rendered = null; // the hash of the last render (null after start/stop)
   const scroll = new Map();
 
   // Every entry this router accepted carries its position in history.state, so a declined navigation can return to
@@ -209,6 +211,8 @@ export function createRouter(o) {
       if (hash === current) return;
     }
     if (current) scroll.set(current, win.scrollY);
+    const reload = rendered !== null && hash === rendered; // rerender() / navigate() to the page on screen
+    rendered = hash;
     const idx = entryIndex();
     const wasBack = back || (idx !== null && idx < index) || history.canGoBackTo(hash);
     index = idx ?? index + 1;
@@ -218,7 +222,7 @@ export function createRouter(o) {
     guards.clear();
     controller?.abort();
     controller = new AbortController();
-    await o.render(o.resolve(hash), { signal: controller.signal, back: wasBack, scrollY: wasBack ? scroll.get(hash) ?? 0 : 0 });
+    await o.render(o.resolve(hash), { signal: controller.signal, back: wasBack, scrollY: wasBack ? scroll.get(hash) ?? 0 : 0, reload });
   }
 
   const onHash = () => {
@@ -253,12 +257,29 @@ export function createRouter(o) {
       controller?.abort();
       guards.clear();
       started = false;
+      rendered = null;
     },
-    /** Navigates (pushes a history entry). The guards are asked through the hashchange. */
-    navigate(hash) {
-      if (win.location.hash === hash) return go(true);
-      win.location.hash = hash;
-      return Promise.resolve();
+    /**
+     * Navigates (pushes a history entry). The guards are asked through the hashchange; for the hash that is already
+     * on screen (no hashchange) they are asked here, so a "reload" link of a dirty page does not drop the input.
+     */
+    async navigate(hash) {
+      if ((win.location.hash || '') !== hash) {
+        win.location.hash = hash;
+        return;
+      }
+      if (guards.blocked()) {
+        if (asking) return;
+        asking = true;
+        let ok;
+        try {
+          ok = await o.confirmLeave();
+        } finally {
+          asking = false;
+        }
+        if (!ok || !started || (win.location.hash || '') !== hash) return;
+      }
+      await go(true);
     },
     /** Goes back to `hash`: history.back() if it is the previous entry of this tab, else a navigation. */
     back(hash) {
@@ -268,7 +289,7 @@ export function createRouter(o) {
       }
       return this.navigate(hash);
     },
-    /** Renders the current hash again (after a language switch, a login, …), without asking the guards. */
+    /** Renders the current hash again (after a language switch, a save, …), without asking the guards. */
     rerender() {
       return go(true);
     },

@@ -52,9 +52,12 @@ export function createPageContext({ app, route, params = {}, signal }) {
     return a.href ? h('a', { ...attrs, href: a.href }, content) : h('button', { ...attrs, type: 'button', on: { click: a.onClick } }, content);
   }
 
+  /** The error a stale page context throws: the user has left the page, nothing of it may reach the screen. */
+  const aborted = () => new DOMException('The page was left', 'AbortError');
+
   let pageOpts = null;
   function applyBar() {
-    if (!pageOpts) return;
+    if (!pageOpts || signal.aborted) return;
     const back = pageOpts.back === undefined ? defaultBack() : pageOpts.back;
     shell.setBar({ title: pageOpts.title, back: backLink(back), actions: (pageOpts.actions ?? []).map(actionNode), large: pageOpts.large !== false });
   }
@@ -116,8 +119,11 @@ export function createPageContext({ app, route, params = {}, signal }) {
      * @param {{href: string, label: string}|null} [p.back] undefined = default (parent / "Mehr" on phones), null = none
      * @param {Array<object|Node>} [p.actions] app bar actions: {icon, label, href|onClick, text?, kind?} or nodes
      * @param {boolean} [p.large] false: no large title, the app bar shows the title (forms, sheets-as-pages)
+     * @throws {DOMException} AbortError when the user has already left the page (ctx.signal aborted): a handler that
+     *         awaited something first cannot draw over the next page. The router ignores this error.
      */
     page(p) {
+      if (signal.aborted) throw aborted();
       pageOpts = p;
       applyBar();
       const h1 = h('h1', { class: ['ui-large-title', p.large === false && 'visually-hidden'], tabindex: '-1', text: p.title });
@@ -132,6 +138,7 @@ export function createPageContext({ app, route, params = {}, signal }) {
     },
     /** Changes the title after page() (e.g. once the data is loaded). */
     setTitle(title) {
+      if (signal.aborted) return; // a late load of a page the user has left: the app bar belongs to the next page
       if (pageOpts) pageOpts.title = title;
       applyBar();
       const h1 = view.querySelector('.ui-large-title');
@@ -143,14 +150,16 @@ export function createPageContext({ app, route, params = {}, signal }) {
       const s = sectionById(id);
       return buildHash([s ? s.route : id, ...sub]);
     },
-    /** Navigates (asks the leave guards). */
-    go: (hash) => router.navigate(hash),
-    /** Goes back to `hash` (history.back() when it is the previous page). */
-    back: (hash) => router.back(hash),
-    /** Renders the current route again. */
-    rerender: () => router.rerender(),
+    // The navigation helpers of a page the user has left do nothing: a late save handler must not pull the user back
+    // to its page or redraw the page that is on screen now.
+    /** Navigates (asks the leave guards, also for the hash that is on screen). No-op once the page was left. */
+    go: (hash) => (signal.aborted ? Promise.resolve() : router.navigate(hash)),
+    /** Goes back to `hash` (history.back() when it is the previous page). No-op once the page was left. */
+    back: (hash) => (signal.aborted ? Promise.resolve() : router.back(hash)),
+    /** Renders the current route again (no guards; open sheets stay). No-op once the page was left. */
+    rerender: () => (signal.aborted ? Promise.resolve() : router.rerender()),
     /** Registers a leave guard: () => true when leaving needs a confirmation. saveBar() does this itself. */
-    guard: (fn) => router.guards.add(fn),
+    guard: (fn) => (signal.aborted ? () => false : router.guards.add(fn)),
     /** Runs when the page goes (navigation, re-render). */
     onCleanup: (fn) => cleanups.push(fn),
     /** Shows an error as a toast (ignores 401/403-password, which the shell handles). */

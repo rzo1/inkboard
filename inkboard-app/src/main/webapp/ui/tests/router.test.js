@@ -288,4 +288,46 @@ export const tests = {
     ok(!signals[1].aborted);
     r.stop();
   },
+  async 'router: navigate() to the hash on screen asks the guards before re-rendering (adversary probe B)'() {
+    const win = fakeWindow('#/wifi');
+    const seen = [];
+    let asked = 0;
+    let answer = false;
+    const r = createRouter({ window: win, resolve: (h) => resolve(h, opts), render: async (route) => seen.push(route.path), confirmLeave: async () => {
+      asked += 1;
+      return answer;
+    } });
+    await r.start();
+    r.guards.add(() => true);
+    await r.navigate('#/wifi');
+    equal(asked, 1, 'the dirty page asks');
+    deepEqual(seen, ['wifi'], '"stay" keeps the page and its input');
+    equal(r.guards.size, 1, 'the guard is still registered');
+    answer = true;
+    await r.navigate('#/wifi');
+    equal(asked, 2);
+    deepEqual(seen, ['wifi', 'wifi'], '"discard" renders it again');
+    // a clean page re-renders without a dialog; rerender() never asks
+    await r.navigate('#/wifi');
+    r.guards.add(() => true);
+    await r.rerender();
+    equal(asked, 2);
+    deepEqual(seen, ['wifi', 'wifi', 'wifi', 'wifi']);
+    r.stop();
+  },
+  async 'router: render() learns whether it is a reload of the same hash or a new page'() {
+    const win = fakeWindow('#/start');
+    const infos = [];
+    const r = createRouter({ window: win, resolve: (h) => resolve(h, opts), render: async (route, info) => infos.push([route.path, info.reload]), confirmLeave: async () => true });
+    await r.start();
+    await r.rerender();
+    await win.go('#/wifi');
+    await r.navigate('#/wifi');
+    await win.back();
+    deepEqual(infos, [['start', false], ['start', true], ['wifi', false], ['wifi', true], ['start', false]]);
+    r.stop();
+    await r.start();
+    deepEqual(infos.at(-1), ['start', false], 'the first render after a restart is not a reload');
+    r.stop();
+  },
 };

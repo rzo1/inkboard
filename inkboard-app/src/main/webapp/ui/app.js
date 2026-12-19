@@ -199,9 +199,13 @@ let disposePage = null;
 let currentCtx = null;
 let firstRender = true;
 
-async function render(route, { signal, back, scrollY }) {
+async function render(route, { signal, back, scrollY, reload }) {
   disposePage?.();
   disposePage = null;
+  // A sheet belongs to the page that opened it: leaving the page (link, Back, edge swipe, Alt+Left) closes it as
+  // cancelled, so its onSubmit can never run against the next page. A rerender of the same page keeps it open (a
+  // sheet's onSubmit may refresh the page behind it).
+  if (!reload) closeAllSheets(doc);
   doc.body.dataset.ready = '0';
   doc.body.dataset.route = route.path;
   app.shell.setFocusScreen(false);
@@ -232,7 +236,11 @@ async function render(route, { signal, back, scrollY }) {
       renderNotFound(page.ctx);
     }
   } catch (err) {
-    if (signal.aborted) return;
+    if (signal.aborted) {
+      // includes the AbortError of ctx.page() in a handler that finished after the user had left
+      page?.dispose();
+      return;
+    }
     console.error(err);
     page ??= createPageContext({ app, route, signal });
     view.replaceChildren(errorState({ error: err, onRetry: () => app.router.rerender() }));
