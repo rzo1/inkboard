@@ -117,6 +117,26 @@ export default {
       if (!(await count(page, 'dialog[open] [data-use-ics]'))) c.fail('no "Als ICS-Adresse verwenden" action');
     } },
     { label: 'add-test-501-en', hash: '#/calendar', query: 'lang=en', mockOnly: true, schemes: ['dark'], act: testInSheet('https://cal.example.org/team/basic.ics', 'caldav'), wait: 300 },
+    // round 1: a REPORT answered with a plain file (NOT_CALDAV, HTTP 200) also offers ICS and shows no "(HTTP 200)"
+    { label: 'add-test-file', hash: '#/calendar', mockOnly: true, schemes: ['light'], act: testInSheet('https://cal.example.org/export/team.ical', 'caldav'), wait: 300, expect: async (page, c) => {
+      const t = await text(page, 'dialog[open] .calendar-test-fail .calendar-test-title');
+      if (!t || t.includes('HTTP 200')) c.fail(`title of the file case: ${t}`);
+      if (!(await count(page, 'dialog[open] [data-use-ics]'))) c.fail('no "Als ICS-Adresse verwenden" action for HTTP 200');
+    } },
+    // round 1: a user:password@ address is refused with the reason, not "Dieser Wert ist ungültig."
+    { label: 'add-url-credentials', hash: '#/calendar', mockOnly: true, schemes: ['light'],
+      act: `(async () => {
+        document.querySelector('#calendar-add').click();
+        for (let i = 0; i < 50 && !document.querySelector('dialog.calendar-sheet[open]'); i++) await new Promise((r) => setTimeout(r, 30));
+        const d = document.querySelector('dialog.calendar-sheet[open]');
+        d.querySelector('input[name="url"]').value = 'https://anna:secret@calendar.example.org/a.ics';
+        d.querySelector('input[name="name"]').value = 'Testkalender';
+        d.querySelector('button[type=submit]').click();
+        return true;
+      })()`, wait: 300, expect: async (page, c) => {
+      const t = await text(page, 'dialog[open] input[name="url"] ~ .ui-error, dialog[open] .ui-field:has(input[name="url"]) .ui-error');
+      if (!t.includes('Anmeldung')) c.fail(`reason missing: ${t}`);
+    } },
     { label: 'add-insecure', hash: '#/calendar', mockOnly: true, schemes: ['light'],
       act: `(async () => {
         document.querySelector('#calendar-add').click();

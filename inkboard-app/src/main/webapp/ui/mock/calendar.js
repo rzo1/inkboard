@@ -2,11 +2,17 @@
 // (inkboard-module-calendar CalendarResource) on synthetic data. Persons come from the editor mock (p1 Anna, p2 Ben,
 // p3 Clara, p4 Opa Karl). The connection test answers by address so every result can be shown:
 //   …501… or a CalDAV test of a .ics address  -> NOT_CALDAV, HTTP 501 (the hint case)
+//   a CalDAV test of …/export… or a .ical one -> NOT_CALDAV, HTTP 200 (the server answered the REPORT with a file)
 //   …unauthorized… or user "wrong"            -> UNAUTHORIZED, HTTP 401
 //   …missing…                                 -> NOT_FOUND, HTTP 404
 //   …timeout…                                 -> TIMEOUT
 //   localhost / 127.* / 192.168.* / 10.*       -> BLOCKED_URL
 //   anything else                             -> ok, 17 events
+// Rules of the real server that change what the UI must show are mirrored: the origin rule for a kept password
+// (SubscriptionService.update), no user:password@ in the URL, the tone derived from the colour. Person ids are
+// compared as strings (the editor mock uses 'p1', the server numbers; the UI sends ids as strings either way).
+
+import { effectiveTone, sameOrigin } from '../sections/calendar/model.js';
 
 const API = '/api/admin/calendar';
 
@@ -89,10 +95,11 @@ export default function install(mock) {
     if (!base || has('url')) {
       const u = typeof body.url === 'string' ? body.url.trim() : '';
       if (!u) fields.url = 'required';
+      else if (/^[a-z]+:\/\/[^/?#]*@/i.test(u)) fields.url = 'must not contain a user name or password; use the credential fields';
       else if (!/^(https?|webcal):\/\/[^/\s:@]+(:\d+)?(\/\S*)?$/i.test(u)) fields.url = 'must be an http, https or webcal URL';
     }
     if (has('username') && body.username && String(body.username).includes(':')) fields.username = "must not contain ':'";
-    if (has('ownerPersonId') && body.ownerPersonId !== null && !mock.persons.some((p) => p.id === body.ownerPersonId)) fields.ownerPersonId = 'unknown_person';
+    if (has('ownerPersonId') && body.ownerPersonId !== null && !mock.persons.some((p) => String(p.id) === String(body.ownerPersonId))) fields.ownerPersonId = 'unknown_person';
     if (has('grayTone') && body.grayTone !== null && !(Number.isInteger(body.grayTone) && body.grayTone >= 0 && body.grayTone <= 15)) fields.grayTone = 'must be between 0 and 15';
     if (has('refreshMinutes') && body.refreshMinutes !== null && !(Number.isInteger(body.refreshMinutes) && body.refreshMinutes >= 5 && body.refreshMinutes <= 1440)) {
       fields.refreshMinutes = 'must be between 5 and 1440';
@@ -106,7 +113,7 @@ export default function install(mock) {
     }
     if (target.url) target.url = target.url.replace(/^webcal:/i, 'https:');
     if (Object.prototype.hasOwnProperty.call(body, 'password')) target.hasPassword = Boolean(body.password);
-    target.tone = target.grayTone ?? 5;
+    target.tone = effectiveTone(target.grayTone, target.color); // like Subscription.effectiveTone
   }
 
   mock.route('GET', `${API}/subscriptions`, () => [...subs].sort((a, b) => a.name.localeCompare(b.name, 'de')));
@@ -126,6 +133,12 @@ export default function install(mock) {
     if (!s) return notFound();
     const invalid = validate(body ?? {}, s);
     if (invalid) return invalid;
+    // SubscriptionService.update: a kept password is never sent to another server
+    const b = body ?? {};
+    const keepsPassword = !Object.prototype.hasOwnProperty.call(b, 'password');
+    if (keepsPassword && s.hasPassword && typeof b.url === 'string' && !sameOrigin(s.url, b.url)) {
+      return mock.error(400, 'validation_failed', { fields: { password: 'enter the password again (the server of the URL changed)' } });
+    }
     const fetchBefore = `${s.kind} ${s.url} ${s.username} ${s.hasPassword}`;
     apply(s, body ?? {});
     if (`${s.kind} ${s.url} ${s.username} ${s.hasPassword}` !== fetchBefore) s.status = status();
@@ -161,6 +174,9 @@ export default function install(mock) {
     if (host === 'localhost' || /^(127\.|10\.|192\.168\.)/.test(host)) {
       return { ok: false, code: 'BLOCKED_URL', httpStatus: null, message: `The address ${url} is not allowed (private or loopback address)` };
     }
+    if (kind === 'caldav' && (u.includes('/export') || /\.ical(\?|$)/.test(u))) {
+      return { ok: false, code: 'NOT_CALDAV', httpStatus: 200, message: `The server answered the CalDAV REPORT at ${url} with HTTP 200 but no multistatus; is this a calendar collection?` };
+    }
     if (u.includes('501') || (kind === 'caldav' && /\.ics(\?|$)/.test(u))) {
       return { ok: false, code: 'NOT_CALDAV', httpStatus: 501, message: `The server does not accept a CalDAV REPORT at ${url} (HTTP 501); is this the URL of a calendar collection?` };
     }
@@ -176,6 +192,7 @@ export default function install(mock) {
     if (!['ics', 'caldav'].includes(b.kind)) fields.kind = 'must be caldav or ics';
     const u = typeof b.url === 'string' ? b.url.trim() : '';
     if (!u) fields.url = 'required';
+    else if (/^[a-z]+:\/\/[^/?#]*@/i.test(u)) fields.url = 'must not contain a user name or password; use the credential fields';
     else if (!/^(https?|webcal):\/\/[^/\s:@]+(:\d+)?(\/\S*)?$/i.test(u)) fields.url = 'must be an http, https or webcal URL';
     if (Object.keys(fields).length) return mock.error(400, 'validation_failed', { fields });
     const r = probe(b.kind, u, b.username);

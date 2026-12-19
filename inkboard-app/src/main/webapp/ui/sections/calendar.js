@@ -13,12 +13,13 @@
 
 import {
   h, icon, uid, button, busy, group, list, row, card, field, checkbox, help, openSheet, toast, saveBar, readForm,
-  segmented, personMarker, toneColor, emptyState, loadInto, dangerZone, applyServerErrors, errorText, errorState,
+  segmented, personMarker, toneColor, emptyState, loadInto, dangerZone, applyServerErrors, errorState, wireValidation,
 } from '../components/index.js';
 import { isTimeZone } from '../core/format.js';
 import {
   API, LIMITS, subscriptionState, STATE_TONE, failureText, failureKey, insecureBasicAuth, effectiveTone, subscriptionBody,
-  testBody, testOutcome, refreshKey, refreshKind, sortSubscriptions, ownerOf, nextEvents,
+  testBody, testOutcome, refreshKey, refreshKind, sortSubscriptions, ownerOf, nextEvents, needsPasswordAgain, urlHasCredentials,
+  serverFieldMessage,
 } from './calendar/model.js';
 
 const STATE_ICON = { ok: 'check-circle-fill', problems: 'exclamation-circle-fill', failing: 'exclamation-triangle-fill', never: 'clock', disabled: 'dash-circle' };
@@ -38,6 +39,33 @@ function swatch(tone, cls = 'calendar-swatch') {
 
 function kindLabel(ctx, kind) {
   return ctx.t(kind === 'caldav' ? 'calendar.kind.caldav' : 'calendar.kind.ics');
+}
+
+/**
+ * Shows a validation answer of the calendar API in the form. Its field problems are English sentences, not codes:
+ * each known one is mapped to a localized text (serverFieldMessage), so "enter the password again" or "no user:pw@ in
+ * the URL" reach the user instead of the generic "Dieser Wert ist ungültig.". A field inside the collapsed
+ * "Anmeldung" is revealed and focused.
+ */
+export function showServerErrors(ctx, form, err) {
+  const messages = {};
+  for (const raw of Object.values(err?.fields ?? {})) {
+    const text = typeof raw === 'string' ? raw : null;
+    const m = text ? serverFieldMessage(text) : null;
+    if (m) messages[text] = ctx.t(m.key, m.params ?? {});
+  }
+  applyServerErrors(form, err, { messages });
+  revealInvalid(form);
+}
+
+/** Opens a collapsed <details> that holds the first invalid control and focuses it. */
+function revealInvalid(form) {
+  const first = form.querySelector('[aria-invalid="true"]');
+  const details = first?.closest('details');
+  if (details && !details.open) {
+    details.open = true;
+    first.focus();
+  }
 }
 
 /** One line about the fetch state for the list (the chip next to it names the state). */
@@ -216,6 +244,8 @@ function sourceFields(ctx, form, sub) {
   const url = field({
     name: 'url', label: ctx.t('calendar.url.label'), type: 'url', value: s.url ?? '', required: true, hint: ' ',
     attrs: { maxlength: LIMITS.url, autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false', inputmode: 'url', placeholder: 'https://…' },
+    // the server refuses user:password@ in the address (SubscriptionInput.url); say why before sending
+    validate: (v) => (urlHasCredentials(v) ? ctx.t('calendar.error.urlCredentials') : null),
   });
   const urlHint = url.querySelector('.ui-hint');
   const username = field({
@@ -228,8 +258,18 @@ function sourceFields(ctx, form, sub) {
     hint: s.hasPassword ? ctx.t('calendar.auth.passwordKept') : ctx.t('calendar.auth.passwordHint'),
     attrs: { maxlength: LIMITS.password, autocomplete: 'new-password', autocapitalize: 'off', spellcheck: 'false',
       placeholder: s.hasPassword ? ctx.t('calendar.auth.passwordStored') : undefined },
+    // the server's origin rule (SubscriptionService.update): a stored password is never sent to another server, so a
+    // URL on another server needs it typed again. Checked here so the reason is shown before saving; the collapsed
+    // "Anmeldung" opens so the field can take the focus.
+    validate: (v) => {
+      if (!sub || !needsPasswordAgain(s, { ...values(), password: v })) return null;
+      auth.open = true;
+      return ctx.t('calendar.error.passwordAgain');
+    },
   });
-  const clear = s.hasPassword ? checkbox({ name: 'clearPassword', label: ctx.t('calendar.auth.clear') }) : null;
+  // always present (hidden while nothing is stored), so it appears as soon as a first password was saved
+  const clear = sub ? checkbox({ name: 'clearPassword', label: ctx.t('calendar.auth.clear') }) : null;
+  if (clear) clear.hidden = !s.hasPassword;
   const insecure = h('p', { class: 'calendar-insecure', role: 'alert', hidden: true },
     icon('exclamation-triangle-fill'), h('span', { text: ctx.t('calendar.auth.insecure') }));
   const authSummaryText = h('span', { class: 'calendar-auth-sub' });
@@ -280,7 +320,7 @@ function sourceFields(ctx, form, sub) {
     } catch (err) {
       if (err?.name === 'AbortError' || !form.isConnected) return;
       if (err?.kind === 'validation') {
-        applyServerErrors(form, err);
+        showServerErrors(ctx, form, err);
         result.replaceChildren();
         return;
       }
@@ -317,6 +357,10 @@ function sourceFields(ctx, form, sub) {
     /** After a save: the stored password state may have changed. */
     setStored(hasPassword) {
       s.hasPassword = hasPassword;
+      if (clear) {
+        clear.control.checked = false;
+        clear.hidden = !hasPassword;
+      }
       password.control.placeholder = hasPassword ? ctx.t('calendar.auth.passwordStored') : '';
       const hint = password.querySelector('.ui-hint');
       if (hint) hint.textContent = hasPassword ? ctx.t('calendar.auth.passwordKept') : ctx.t('calendar.auth.passwordHint');
@@ -331,7 +375,7 @@ function showTestResult(ctx, box, outcome, onUseIcs) {
     box.replaceChildren(h('div', { class: 'calendar-test-ok' },
       icon('check-circle-fill'),
       h('div', {},
-        h('p', { class: 'calendar-test-title', text: ctx.t(outcome.textKey, { count: outcome.params.count }) }),
+        h('p', { class: 'calendar-test-title', text: ctx.tn(outcome.textKey, outcome.params.count) }),
         outcome.hintKey ? h('p', { class: 'calendar-test-hint', text: ctx.tn('calendar.problems', outcome.params.problems) }) : null)));
     return;
   }
@@ -374,7 +418,13 @@ async function addFlow(ctx) {
     onOpen: () => source?.init(),
     onSubmit: async (form) => {
       const v = readForm(form);
-      return ctx.api.request('POST', `${API}/subscriptions`, { body: subscriptionBody({ ...v, enabled: 'true' }, { create: true }) });
+      try {
+        return await ctx.api.request('POST', `${API}/subscriptions`, { body: subscriptionBody({ ...v, enabled: 'true' }, { create: true }) });
+      } catch (err) {
+        if (err?.kind !== 'validation') throw err;
+        showServerErrors(ctx, form, err);
+        return false; // the sheet stays open with the reasons under the fields
+      }
     },
   });
   if (!created || !created.id) return;
@@ -436,15 +486,19 @@ function renderDetail(ctx, body, sub, persons) {
     ctx,
     onSave: async () => {
       const v = readForm(form);
-      const updated = await ctx.api.request('PUT', `${API}/subscriptions/${encodeURIComponent(sub.id)}`, { body: subscriptionBody(v) });
+      let updated;
+      try {
+        updated = await ctx.api.request('PUT', `${API}/subscriptions/${encodeURIComponent(sub.id)}`, { body: subscriptionBody(v) });
+      } catch (err) {
+        if (err?.kind !== 'validation') throw err;
+        showServerErrors(ctx, form, err);
+        return false; // stays dirty, the reasons are under the fields
+      }
       Object.assign(sub, updated);
       // the password is stored (or removed) now: clear the typed one and the "remove" box before the bar takes the clean state
       const pw = form.querySelector('input[name="password"]');
       if (pw) pw.value = '';
-      const clr = form.querySelector('input[name="clearPassword"]');
-      if (clr) clr.checked = false;
       source.setStored(Boolean(updated.hasPassword));
-      if (clr) clr.closest('.ui-field').hidden = !updated.hasPassword;
       ctx.setTitle(updated.name);
       renderStatus();
       return true;
@@ -453,12 +507,14 @@ function renderDetail(ctx, body, sub, persons) {
 
   const eventsSlot = h('div', { class: 'calendar-events-slot' });
 
-  function renderStatus() {
+  function renderStatus({ focusRefresh = false } = {}) {
     statusSlot.replaceChildren(statusCard(ctx, sub, (updated) => {
       Object.assign(sub, updated);
-      renderStatus();
+      // the card (with the button the user just pressed) is replaced: keep the focus on the new button (WCAG 2.4.3)
+      renderStatus({ focusRefresh: true });
       loadEvents();
     }));
+    if (focusRefresh) statusSlot.querySelector('#calendar-refresh')?.focus({ preventScroll: true });
   }
 
   function loadEvents() {
@@ -481,6 +537,8 @@ function renderDetail(ctx, body, sub, persons) {
       },
     }] }),
   );
+  // errors clear while typing (as in the sheets), e.g. "enter the password again" once it is typed
+  wireValidation(form);
   source.init();
   renderStatus();
   loadEvents();

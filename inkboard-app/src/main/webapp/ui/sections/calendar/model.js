@@ -130,7 +130,8 @@ export function testBody(v, existing) {
  * Interpretation of a connection test answer ({ok, code, message, httpStatus, eventCount, problemCount}).
  * @returns {{ok: boolean, textKey: string, params: object, hintKey: string|null, detail: string|null, suggestIcs: boolean}}
  *   textKey: the main sentence; hintKey: what to do next; suggestIcs: offer "use as ICS address" (a CalDAV REPORT
- *   was refused with HTTP 405/501, typical for a plain .ics address entered as CalDAV).
+ *   was refused with HTTP 405/501 or answered with a plain file (HTTP 200), typical for a .ics address entered as
+ *   CalDAV). params.status is 0 when there is no error status to show.
  */
 export function testOutcome(result, kind) {
   const r = result ?? {};
@@ -142,16 +143,23 @@ export function testOutcome(result, kind) {
   const status = Number(r.httpStatus) || 0;
   let hintKey = null;
   let suggestIcs = false;
+  let shownStatus = status;
   if (code === 'NOT_CALDAV' && (status === 405 || status === 501)) {
     hintKey = 'calendar.hint.notCaldavStatus';
     suggestIcs = kind === 'caldav';
+  } else if (code === 'NOT_CALDAV' && status === 200) {
+    // the REPORT was answered with a plain file (CalDavClient: HTTP 200 but no multistatus): the typical .ics address
+    // entered as CalDAV. 200 is no error status, so it is not shown as "(HTTP 200)".
+    hintKey = 'calendar.hint.notCaldavFile';
+    suggestIcs = kind === 'caldav';
+    shownStatus = 0;
   } else if (FAILURE_CODES.includes(code) && code !== 'INTERNAL' && code !== 'INTERRUPTED') {
     hintKey = `calendar.hint.${code}`;
   }
   return {
     ok: false,
     textKey: failureKey(code) ?? 'calendar.failure.INTERNAL',
-    params: { status },
+    params: { status: shownStatus },
     hintKey,
     detail: r.message ? String(r.message) : null,
     suggestIcs,
@@ -198,4 +206,84 @@ export function nextEvents(events, max = 5) {
 
 function e2day(e) {
   return String(e.start ?? '').slice(0, 10);
+}
+
+/** Origin (scheme, lower-case host, effective port) of a feed URL like the server sees it (webcal -> https), or null. */
+export function originOf(url) {
+  const raw = String(url ?? '').trim().replace(/^webcals?:\/\//i, 'https://');
+  let u;
+  try {
+    u = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+  if (!u.hostname) return null;
+  const port = u.port || (u.protocol === 'https:' ? '443' : '80');
+  return `${u.protocol}//${u.hostname.toLowerCase()}:${port}`;
+}
+
+/** Subscription.sameOrigin: same scheme, host and effective port (false if either URL cannot be read). */
+export function sameOrigin(a, b) {
+  const oa = originOf(a);
+  return oa !== null && oa === originOf(b);
+}
+
+/**
+ * The server's rule on update (SubscriptionService.update): a stored password is never sent to another server, so a
+ * URL change to another origin needs the password typed again (or "remove stored password"). True when the form would
+ * be refused for that reason. A URL that cannot be read is left to the URL check.
+ * @param {{url: string, hasPassword?: boolean}|null} existing the stored subscription
+ * @param {Record<string, string>} v form values (url, password, clearPassword)
+ */
+export function needsPasswordAgain(existing, v) {
+  if (!existing || !existing.hasPassword) return false;
+  if (v.password) return false;
+  if (v.clearPassword === 'true' || v.clearPassword === true) return false;
+  if (originOf(v.url) === null) return false;
+  return !sameOrigin(existing.url, v.url);
+}
+
+/** True when a URL carries "user:password@" (or "user@") before the host; the server refuses it (SubscriptionInput.url). */
+export function urlHasCredentials(url) {
+  return /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*@/i.test(String(url ?? '').trim());
+}
+
+/**
+ * The field problems of the calendar API are English sentences (SubscriptionInput, SubscriptionService,
+ * CalendarResource), not codes. This maps each known sentence to a message key (+ params) of the UI, so the user sees
+ * the reason in DE/EN instead of "Dieser Wert ist ungültig."; null for an unknown sentence.
+ * @param {string} text the server's text of one field
+ * @returns {{key: string, params?: object}|null}
+ */
+export function serverFieldMessage(text) {
+  const s = String(text ?? '').trim();
+  const exact = {
+    'enter the password again (the server of the URL changed)': 'calendar.error.passwordAgain',
+    'must not contain a user name or password; use the credential fields': 'calendar.error.urlCredentials',
+    'must be an http, https or webcal URL': 'calendar.error.urlScheme',
+    'not a valid URL': 'calendar.error.urlInvalid',
+    'has no valid host name': 'calendar.error.urlHost',
+    'must not contain control characters': 'calendar.error.characters',
+    'must not contain control characters or line breaks': 'calendar.error.characters',
+    'contains an invalid character': 'calendar.error.characters',
+    'must not contain bidirectional control characters': 'calendar.error.characters',
+    "must not contain ':'": 'calendar.auth.usernameColon',
+    'must be caldav or ics': 'calendar.error.kind',
+    'no such person': 'calendar.error.owner',
+    'must be a person id or null': 'calendar.error.owner',
+    unknown_person: 'calendar.error.owner',
+    'must be a whole number': 'calendar.error.number',
+    'must be a number': 'calendar.error.number',
+    'must be a string': 'calendar.error.invalid',
+    required: 'calendar.error.required',
+  };
+  if (exact[s]) return { key: exact[s] };
+  let m = /^must have at most (\d+) characters and must not contain ':'$/.exec(s);
+  if (m) return { key: 'calendar.error.username', params: { max: Number(m[1]) } };
+  m = /^must have at most (\d+) characters$/.exec(s);
+  if (m) return { key: 'calendar.error.tooLong', params: { max: Number(m[1]) } };
+  m = /^must be between (\d+) and (\d+)$/.exec(s);
+  if (m) return { key: 'calendar.error.range', params: { min: Number(m[1]), max: Number(m[2]) } };
+  return null;
 }

@@ -5,7 +5,8 @@ import { ok, equal, deepEqual, skip } from './assert.js';
 import { routes } from '../sections/calendar.js';
 import {
   subscriptionState, failureText, insecureBasicAuth, effectiveTone, subscriptionBody, testBody, testOutcome, refreshKey,
-  refreshKind, sortSubscriptions, ownerOf, nextEvents, FAILURE_CODES,
+  refreshKind, sortSubscriptions, ownerOf, nextEvents, FAILURE_CODES, originOf, sameOrigin, needsPasswordAgain, urlHasCredentials,
+  serverFieldMessage,
 } from '../sections/calendar/model.js';
 import { createUiMock } from '../core/mock.js';
 import installCalendarMock from '../mock/calendar.js';
@@ -167,9 +168,14 @@ export const tests = {
     equal(r501.detail, 'REPORT refused');
     equal(testOutcome({ ok: false, code: 'NOT_CALDAV', httpStatus: 405 }, 'caldav').suggestIcs, true);
     equal(testOutcome({ ok: false, code: 'NOT_CALDAV', httpStatus: 501 }, 'ics').suggestIcs, false);
+    // round 1: a REPORT answered with a plain file (HTTP 200, CalDavClient) is the ".ics entered as CalDAV" case too;
+    // 200 is no error status and is not shown
     const plain = testOutcome({ ok: false, code: 'NOT_CALDAV', httpStatus: 200 }, 'caldav');
-    equal(plain.hintKey, 'calendar.hint.NOT_CALDAV');
-    equal(plain.suggestIcs, false);
+    equal(plain.hintKey, 'calendar.hint.notCaldavFile');
+    equal(plain.suggestIcs, true);
+    equal(plain.params.status, 0);
+    equal(testOutcome({ ok: false, code: 'NOT_CALDAV', httpStatus: 200 }, 'ics').suggestIcs, false);
+    equal(testOutcome({ ok: false, code: 'NOT_CALDAV', httpStatus: null }, 'caldav').hintKey, 'calendar.hint.NOT_CALDAV');
     equal(testOutcome({ ok: false, code: 'UNAUTHORIZED', httpStatus: 401 }, 'caldav').hintKey, 'calendar.hint.UNAUTHORIZED');
     const unknown = testOutcome({ ok: false, code: 'SOMETHING' }, 'ics');
     equal(unknown.textKey, 'calendar.failure.INTERNAL');
@@ -188,6 +194,81 @@ export const tests = {
       for (const s of ['ok', 'problems', 'failing', 'never', 'disabled']) ok(m[`calendar.state.${s}`], `${lang}: state ${s}`);
       for (const r of ['updated', 'unchanged', 'failed', 'busy', 'skipped']) ok(m[refreshKey(r)], `${lang}: ${refreshKey(r)}`);
     }
+  },
+
+  'origin rule: like Subscription.sameOrigin, a URL on another server needs the password typed again'() {
+    equal(originOf('webcal://Cal.Example.org/a.ics'), 'https://cal.example.org:443');
+    equal(originOf('http://x.org:8080/a'), 'http://x.org:8080');
+    equal(originOf('nope'), null);
+    equal(originOf('ftp://x.org/a'), null);
+    ok(sameOrigin('https://x.org/a', 'https://X.org:443/b'));
+    ok(!sameOrigin('https://x.org/a', 'http://x.org/a'), 'scheme counts');
+    ok(!sameOrigin('https://x.org/a', 'https://y.org/a'));
+    ok(!sameOrigin('https://x.org/a', 'https://x.org:8443/a'), 'port counts');
+    const stored = { url: 'https://mail.example.org/SOGo/dav/anna/Calendar/personal/', hasPassword: true };
+    const v = { url: 'https://cal.example.org/team/basic.ics', password: '', clearPassword: 'false' };
+    ok(needsPasswordAgain(stored, v));
+    ok(!needsPasswordAgain(stored, { ...v, password: 'neu' }), 'typed again');
+    ok(!needsPasswordAgain(stored, { ...v, clearPassword: 'true' }), 'removed');
+    ok(!needsPasswordAgain(stored, { ...v, url: 'https://mail.example.org/other/' }), 'same server');
+    ok(!needsPasswordAgain({ ...stored, hasPassword: false }, v), 'nothing stored');
+    ok(!needsPasswordAgain(null, v), 'new calendar');
+    ok(!needsPasswordAgain(stored, { ...v, url: 'kaputt' }), 'an unreadable URL is left to the URL check');
+  },
+
+  'URLs with user:password@ are recognized'() {
+    ok(urlHasCredentials('https://anna:secret@calendar.example.org/a.ics'));
+    ok(urlHasCredentials(' webcal://anna@calendar.example.org/a.ics'));
+    ok(!urlHasCredentials('https://calendar.example.org/a.ics?mail=anna@example.org'), 'an @ in the query is fine');
+    ok(!urlHasCredentials('https://calendar.example.org/u/anna@example.org/a.ics'), 'an @ in the path is fine');
+    ok(!urlHasCredentials(''));
+  },
+
+  async 'every field sentence of the calendar API maps to a message in de and en'(env) {
+    const sentences = [
+      'enter the password again (the server of the URL changed)', 'must not contain a user name or password; use the credential fields',
+      'must be an http, https or webcal URL', 'not a valid URL', 'has no valid host name', 'must not contain control characters',
+      'must not contain control characters or line breaks', 'contains an invalid character', 'must not contain bidirectional control characters',
+      "must not contain ':'", 'must be caldav or ics', 'no such person', 'must be a person id or null', 'unknown_person', 'must be a whole number',
+      'must be a number', 'must be a string', 'required', 'must have at most 2048 characters', 'must have at most 200 characters and must not contain \':\'',
+      'must be between 5 and 1440',
+    ];
+    for (const lang of ['de', 'en']) {
+      const m = JSON.parse(await env.readText(`ui/messages/calendar.${lang}.json`));
+      for (const text of sentences) {
+        const r = serverFieldMessage(text);
+        ok(r, `mapped: ${text}`);
+        ok(m[r.key], `${lang}: ${r.key}`);
+        for (const p of Object.keys(r.params ?? {})) ok(m[r.key].includes(`{${p}}`), `${lang}: ${r.key} uses {${p}}`);
+      }
+      ok(m['calendar.test.ok.one'] && m['calendar.test.ok.other'] && !m['calendar.test.ok'], `${lang}: test result has plural forms`);
+      ok(m['calendar.hint.notCaldavFile'], `${lang}: hint for a file answered to a REPORT`);
+    }
+    deepEqual(serverFieldMessage('must be between 5 and 1440'), { key: 'calendar.error.range', params: { min: 5, max: 1440 } });
+    deepEqual(serverFieldMessage('must have at most 100 characters'), { key: 'calendar.error.tooLong', params: { max: 100 } });
+    equal(serverFieldMessage('something new'), null);
+  },
+
+  async 'mock: the origin rule, user:pw@ URLs, the derived tone and the HTTP 200 NOT_CALDAV case match the server'() {
+    const { call } = await calendarMock();
+    let r = await call('PUT', '/api/admin/calendar/subscriptions/2', { url: 'https://cal.example.org/team/basic.ics' });
+    equal(r.status, 400);
+    equal(r.json.fields.password, 'enter the password again (the server of the URL changed)');
+    r = await call('PUT', '/api/admin/calendar/subscriptions/2', { url: 'https://mail.example.org/SOGo/dav/anna/Calendar/other/' });
+    equal(r.status, 200, 'same server keeps the password');
+    r = await call('PUT', '/api/admin/calendar/subscriptions/2', { url: 'https://cal.example.org/team/basic.ics', password: 'neu' });
+    equal(r.status, 200, 'typed again');
+    r = await call('PUT', '/api/admin/calendar/subscriptions/1', { url: 'https://anna:secret@calendar.example.org/a.ics' });
+    equal(r.status, 400);
+    equal(r.json.fields.url, 'must not contain a user name or password; use the credential fields');
+    r = await call('PUT', '/api/admin/calendar/subscriptions/1', { color: '#ffffff', grayTone: null });
+    equal(r.json.tone, effectiveTone(null, '#ffffff'));
+    equal(r.json.tone, 11);
+    r = await call('POST', '/api/admin/calendar/subscriptions', { name: 'N', kind: 'ics', url: 'https://x.org/a.ics', ownerPersonId: 'p1', password: null });
+    equal(r.status, 201);
+    r = await call('POST', '/api/admin/calendar/test', { kind: 'caldav', url: 'https://cal.example.org/export/plan.ical' });
+    equal(r.json.code, 'NOT_CALDAV');
+    equal(r.json.httpStatus, 200);
   },
 
   'refresh results map to messages and toast kinds'() {
@@ -388,6 +469,240 @@ export const tests = {
     try {
       await routes[':id'](f.ctx);
       ok(f.view.querySelector('.ui-empty'), 'not found state');
+    } finally {
+      f.dispose();
+    }
+  },
+  // ---- adversary (round 1): the server's field problems must reach the user, not only "Dieser Wert ist ungültig."
+  async 'DOM adversary: a URL to another server without re-typing the stored password tells the user to type it again'(env) {
+    needDom();
+    const { ApiError } = await import('../../lib/api.js');
+    const f = await fakeCtx(env, { params: { id: '2' } });
+    try {
+      await routes[':id'](f.ctx);
+      await tick(20);
+      const real = f.ctx.api.request.bind(f.ctx.api);
+      // what the real server (SubscriptionService.update) answers when the origin changes and the password is kept
+      f.ctx.api.request = async (method, path, o) => {
+        if (method === 'PUT' && path.includes('/subscriptions/')) {
+          throw new ApiError({ kind: 'validation', status: 400, code: 'validation_failed', message: 'The request is not valid',
+            fields: { password: 'enter the password again (the server of the URL changed)' } });
+        }
+        return real(method, path, o);
+      };
+      const form = f.view.querySelector('form.calendar-form');
+      const url = form.querySelector('input[name=url]');
+      url.value = 'https://cal.example.org/team/basic.ics';
+      url.dispatchEvent(new Event('input', { bubbles: true }));
+      document.querySelector('.ui-savebar.is-visible .is-primary').click();
+      await tick(40);
+      const err = form.querySelector('.ui-error');
+      ok(err, 'an error is shown');
+      ok(!/Dieser Wert ist ungültig/.test(err.textContent), `only the generic text is shown: "${err.textContent}"`);
+    } finally {
+      f.dispose();
+    }
+  },
+
+  async 'DOM adversary: a URL with user:password@ says why it is refused'(env) {
+    needDom();
+    const { ApiError } = await import('../../lib/api.js');
+    const f = await fakeCtx(env, { params: { id: '1' } });
+    try {
+      await routes[':id'](f.ctx);
+      await tick(20);
+      const real = f.ctx.api.request.bind(f.ctx.api);
+      f.ctx.api.request = async (method, path, o) => {
+        if (method === 'PUT' && path.includes('/subscriptions/')) {
+          throw new ApiError({ kind: 'validation', status: 400, code: 'validation_failed', message: 'The request is not valid',
+            fields: { url: 'must not contain a user name or password; use the credential fields' } });
+        }
+        return real(method, path, o);
+      };
+      const form = f.view.querySelector('form.calendar-form');
+      const url = form.querySelector('input[name=url]');
+      url.value = 'https://anna:secret@calendar.example.org/family/basic.ics';
+      url.dispatchEvent(new Event('input', { bubbles: true }));
+      document.querySelector('.ui-savebar.is-visible .is-primary').click();
+      await tick(40);
+      const err = form.querySelector('.ui-error');
+      ok(err, 'an error is shown');
+      ok(!/Dieser Wert ist ungültig/.test(err.textContent), `only the generic text is shown: "${err.textContent}"`);
+    } finally {
+      f.dispose();
+    }
+  },
+
+  // ---- round 1 fixes
+  async 'DOM: a server field sentence that the client does not check itself is shown in German, not as the generic text'(env) {
+    needDom();
+    const { ApiError } = await import('../../lib/api.js');
+    const f = await fakeCtx(env, { params: { id: '2' } });
+    try {
+      await routes[':id'](f.ctx);
+      await tick(20);
+      const real = f.ctx.api.request.bind(f.ctx.api);
+      f.ctx.api.request = async (method, path, o) => {
+        if (method === 'PUT') {
+          throw new ApiError({ kind: 'validation', status: 400, code: 'validation_failed', message: 'The request is not valid',
+            fields: { password: 'enter the password again (the server of the URL changed)', refreshMinutes: 'must be between 5 and 1440' } });
+        }
+        return real(method, path, o);
+      };
+      const form = f.view.querySelector('form.calendar-form');
+      const name = form.querySelector('input[name=name]');
+      name.value = 'Anna Büro';
+      name.dispatchEvent(new Event('input', { bubbles: true }));
+      document.querySelector('.ui-savebar.is-visible .is-primary').click();
+      await tick(40);
+      const pw = form.querySelector('input[name=password]');
+      equal(pw.getAttribute('aria-invalid'), 'true');
+      const err = pw.closest('.ui-field').querySelector('.ui-error');
+      ok(err.textContent.includes('erneut eingeben'), err.textContent);
+      ok(form.querySelector('details.calendar-auth').open, 'the collapsed sign-in opens');
+      equal(document.activeElement, pw, 'focus on the password');
+      const ref = form.querySelector('input[name=refreshMinutes]').closest('.ui-field').querySelector('.ui-error');
+      ok(ref.textContent.includes('5 bis 1440'), ref.textContent);
+      ok(document.querySelector('.ui-savebar.is-visible'), 'still unsaved');
+    } finally {
+      f.dispose();
+    }
+  },
+
+  async 'DOM: against the mock, a URL on another server is refused with the reason (client check) and saves once the password is typed'(env) {
+    needDom();
+    const f = await fakeCtx(env, { params: { id: '2' } });
+    try {
+      await routes[':id'](f.ctx);
+      await tick(20);
+      const form = f.view.querySelector('form.calendar-form');
+      const url = form.querySelector('input[name=url]');
+      url.value = 'https://cal.example.org/team/plan.ics';
+      url.dispatchEvent(new Event('input', { bubbles: true }));
+      const puts = () => f.mock.log.filter((e) => e.method === 'PUT').length;
+      const before = puts();
+      document.querySelector('.ui-savebar.is-visible .is-primary').click();
+      await tick(40);
+      equal(puts(), before, 'not sent: the reason is known before');
+      ok(form.querySelector('details.calendar-auth').open);
+      const pw = form.querySelector('input[name=password]');
+      ok(pw.closest('.ui-field').querySelector('.ui-error').textContent.includes('anderen Server'));
+      pw.value = 'app-passwort';
+      pw.dispatchEvent(new Event('input', { bubbles: true }));
+      ok(!pw.closest('.ui-field').querySelector('.ui-error'), 'the error goes once typed');
+      document.querySelector('.ui-savebar.is-visible .is-primary').click();
+      await tick(40);
+      equal(puts(), before + 1);
+      equal(f.mock.state.calendar.subscriptions.find((s) => s.id === '2').url, 'https://cal.example.org/team/plan.ics');
+    } finally {
+      f.dispose();
+    }
+  },
+
+  async 'DOM: the add sheet stays open and shows the server reason under the field'(env) {
+    needDom();
+    const { ApiError } = await import('../../lib/api.js');
+    const f = await fakeCtx(env);
+    try {
+      await routes[''](f.ctx);
+      const real = f.ctx.api.request.bind(f.ctx.api);
+      f.ctx.api.request = async (method, path, o) => {
+        if (method === 'POST' && path.endsWith('/subscriptions')) {
+          throw new ApiError({ kind: 'validation', status: 400, code: 'validation_failed', message: 'The request is not valid',
+            fields: { url: 'has no valid host name' } });
+        }
+        return real(method, path, o);
+      };
+      f.view.querySelector('.calendar-add-row').click();
+      await tick(30);
+      const dialog = document.querySelector('dialog.ui-sheet[open]');
+      ok(dialog, 'sheet open');
+      const form = dialog.querySelector('form');
+      form.querySelector('input[name=url]').value = 'https://calendar.example.org/a.ics';
+      form.querySelector('input[name=name]').value = 'Neu';
+      form.requestSubmit();
+      await tick(40);
+      ok(dialog.open, 'still open');
+      const err = form.querySelector('input[name=url]').closest('.ui-field').querySelector('.ui-error');
+      ok(err && err.textContent.includes('Servernamen'), err?.textContent);
+      // and the user:pw@ address is explained before anything is sent
+      form.querySelector('input[name=url]').value = 'https://anna:pw@calendar.example.org/a.ics';
+      form.requestSubmit();
+      await tick(20);
+      ok(form.querySelector('input[name=url]').closest('.ui-field').querySelector('.ui-error').textContent.includes('Anmeldung'));
+    } finally {
+      f.dispose();
+    }
+  },
+
+  async 'DOM: "Gespeichertes Passwort entfernen" appears after the first password is saved'(env) {
+    needDom();
+    const f = await fakeCtx(env, { params: { id: '1' } });
+    try {
+      await routes[':id'](f.ctx);
+      await tick(20);
+      const form = f.view.querySelector('form.calendar-form');
+      const clear = () => form.querySelector('input[name=clearPassword]');
+      ok(!clear() || clear().closest('[hidden]'), 'nothing stored: no remove box');
+      const pw = form.querySelector('input[name=password]');
+      pw.value = 'geheim';
+      pw.dispatchEvent(new Event('input', { bubbles: true }));
+      document.querySelector('.ui-savebar.is-visible .is-primary').click();
+      await tick(40);
+      equal(f.mock.state.calendar.subscriptions.find((s) => s.id === '1').hasPassword, true);
+      ok(clear() && !clear().closest('[hidden]'), 'the remove box is offered now');
+      clear().checked = true;
+      clear().dispatchEvent(new Event('change', { bubbles: true }));
+      document.querySelector('.ui-savebar.is-visible .is-primary').click();
+      await tick(40);
+      equal(f.mock.state.calendar.subscriptions.find((s) => s.id === '1').hasPassword, false);
+      ok(clear().closest('[hidden]'), 'hidden again');
+    } finally {
+      f.dispose();
+    }
+  },
+
+  async 'DOM: focus stays on "Jetzt abrufen" after the status card is replaced'(env) {
+    needDom();
+    const f = await fakeCtx(env, { params: { id: '1' } });
+    try {
+      await routes[':id'](f.ctx);
+      await tick(20);
+      const btn = f.view.querySelector('#calendar-refresh');
+      btn.focus();
+      btn.click();
+      await tick(60);
+      const now = f.view.querySelector('#calendar-refresh');
+      ok(now && now !== btn, 'the card was rendered again');
+      equal(document.activeElement, now);
+    } finally {
+      f.dispose();
+    }
+  },
+
+  async 'DOM: the connection test result is pluralized; a file answered to a REPORT offers ICS without "(HTTP 200)"'(env) {
+    needDom();
+    const f = await fakeCtx(env, { params: { id: '1' } });
+    try {
+      await routes[':id'](f.ctx);
+      await tick(20);
+      const real = f.ctx.api.request.bind(f.ctx.api);
+      let answer = { ok: true, code: 'OK', eventCount: 1, problemCount: 0, httpStatus: 200, message: null, problems: [] };
+      f.ctx.api.request = async (method, path, o) => (path.endsWith('/test') ? answer : real(method, path, o));
+      const form = f.view.querySelector('form.calendar-form');
+      form.querySelector('[data-test]').click();
+      await tick(30);
+      equal(form.querySelector('.calendar-test-title').textContent, 'Verbindung in Ordnung: 1 Termin im Zeitraum.');
+      answer = { ok: false, code: 'NOT_CALDAV', eventCount: 0, problemCount: 0, httpStatus: 200, message: 'HTTP 200 but no multistatus', problems: [] };
+      const caldav = form.querySelector('input[name=kind][value=caldav]');
+      caldav.checked = true;
+      caldav.dispatchEvent(new Event('change', { bubbles: true }));
+      form.querySelector('[data-test]').click();
+      await tick(30);
+      const fail = form.querySelector('.calendar-test-fail');
+      ok(fail, 'failure shown');
+      ok(!fail.querySelector('.calendar-test-title').textContent.includes('HTTP 200'), fail.textContent);
+      ok(fail.querySelector('[data-use-ics]'), 'offers "Als ICS-Adresse verwenden"');
     } finally {
       f.dispose();
     }
