@@ -1,2 +1,66 @@
-/* Section "WLAN für Gäste" (wifi): loaded by the router when the section opens. Scope every rule to the section,
-   e.g. [data-section="wifi"] .wifi-… or classes prefixed "wifi-". */
+/* Section "WLAN für Gäste" (wifi). Every rule is scoped by a class "wifi-…" in the subject's ancestor chain (the add
+   sheet lives in body and carries .wifi-sheet; its fields use the same wifi- classes). The QR code sits on a white
+   "paper" strip in both colour schemes: that is what the e-ink display shows and what a phone camera reads best. */
+
+/* ------------------------------------------------------------------ list */
+.wifi-list .wifi-row .ui-row-sub { overflow-wrap: anywhere; }
+.wifi-widget-hint {
+  display: flex; gap: 10px; align-items: flex-start; margin: 0 0 28px; padding: 0 16px;
+  color: var(--ui-muted); font-size: 0.9375rem;
+}
+.wifi-widget-hint > .ui-icon { flex: none; width: 20px; height: 20px; margin-top: 2px; }
+.wifi-widget-hint p { margin: 0; }
+.wifi-editor-link {
+  display: inline-flex; align-items: center; gap: 2px; min-height: var(--ui-tap); font-weight: 600; text-decoration: none;
+  color: var(--ui-accent);
+}
+.wifi-editor-link .ui-icon { width: 14px; height: 14px; }
+.wifi-editor-link:hover span { text-decoration: underline; text-underline-offset: 3px; }
+
+/* ------------------------------------------------------------------ QR preview */
+.wifi-qr .ui-card-head .ui-icon { color: var(--ui-accent); }
+.wifi-paper {
+  display: grid; place-items: center; min-height: 12rem; padding: 12px; margin: 0 0 10px;
+  background: #fff; color: #000; border-radius: var(--ui-radius-sm); box-shadow: inset 0 0 0 1px #c9c4b8;
+}
+.wifi-paper.is-loading { background: repeating-linear-gradient(135deg, #fff 0 12px, #f3f1ec 12px 24px); }
+.wifi-paper .wifi-qr-img { display: block; width: 100%; max-width: 420px; height: auto; image-rendering: pixelated; }
+.wifi-paper .wifi-qr-error { display: grid; justify-items: center; gap: 8px; text-align: center; color: #7a1d12; }
+.wifi-paper .wifi-qr-error p { margin: 0; color: #2b2a28; }
+.wifi-paper .wifi-qr-error .ui-icon { width: 24px; height: 24px; }
+.wifi-draft { margin-top: 6px; font-weight: 600; color: var(--ui-ink); }
+.wifi-draft[hidden] { display: none; }
+
+/* ------------------------------------------------------------------ form */
+.wifi-form .ui-group { margin-bottom: 24px; }
+.wifi-secret { position: relative; display: flex; align-items: stretch; }
+.wifi-secret .ui-input { padding-right: 3.25rem; font-variant-ligatures: none; }
+.wifi-reveal {
+  position: absolute; top: 0; right: 0; width: 48px; min-height: var(--ui-tap); height: 100%;
+  display: grid; place-items: center; padding: 0; border: 0; border-radius: 0 var(--ui-radius-sm) var(--ui-radius-sm) 0;
+  background: transparent; color: var(--ui-muted); cursor: pointer;
+}
+.wifi-reveal:hover { color: var(--ui-ink); }
+.wifi-reveal:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: -2px; }
+.wifi-reveal[aria-pressed="true"] { color: var(--ui-accent); }
+.wifi-reveal .ui-icon { width: 20px; height: 20px; }
+.wifi-password[hidden] { display: none; }
+.wifi-open-hint { font-weight: 600; color: var(--ui-ink); }
+.wifi-open-hint[hidden] { display: none; }
+.ui-hint.wifi-over { color: var(--ui-danger); font-weight: 600; }
+
+.wifi-warn {
+  display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 12px; font-size: 0.9375rem;
+  border-radius: var(--ui-radius-sm); background: var(--ui-warn-soft); box-shadow: inset 0 0 0 1px var(--ui-warn-line); color: var(--ui-ink);
+}
+.wifi-warn[hidden] { display: none; }
+.wifi-warn .ui-icon { flex: none; margin-top: 3px; color: var(--ui-warn); }
+
+.wifi-conflict {
+  display: flex; gap: 10px; align-items: flex-start; margin: 0 0 20px; padding: 12px 14px;
+  border-radius: var(--ui-radius); background: var(--ui-warn-soft); box-shadow: inset 0 0 0 1px var(--ui-warn-line); color: var(--ui-ink);
+}
+.wifi-conflict[hidden] { display: none; }
+.wifi-conflict > .ui-icon { flex: none; margin-top: 3px; color: var(--ui-warn); }
+.wifi-conflict p { margin: 0; overflow-wrap: anywhere; }
+.wifi-conflict .wifi-conflict-title { font-weight: 650; margin-bottom: 4px; }
