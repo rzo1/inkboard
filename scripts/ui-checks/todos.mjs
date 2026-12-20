@@ -102,7 +102,8 @@ export default {
     { label: 'scrolled', hash: '#/todos?person=all', act: 'window.scrollTo(0, document.body.scrollHeight), true', viewports: ['pixel-6a', 'iphone-17-pro-max'],
       expect: async (page, c) => {
         // the last row stays above the quick-add bar
-        const gap = await page.evaluate("(() => { const bar = document.querySelector('.todos-quickbar').getBoundingClientRect(); const last = [...document.querySelectorAll('#ui-view .ui-list, #ui-view .todos-done-foot')].at(-1).getBoundingClientRect(); return bar.top - last.bottom; })()");
+        const gap = await page.evaluate("(() => { const bar = document.querySelector('.todos-quickbar').getBoundingClientRect(); if (!bar.height) return 999; const el = [...document.querySelectorAll('#ui-view .ui-list, #ui-view .todos-done-foot, #ui-view .ui-empty')].at(-1); if (!el) return null; const last = el.getBoundingClientRect(); return bar.top - last.bottom; })()");
+        if (gap === null) return c.fail('nothing on the to-do page');
         if (gap < 0) c.fail(`the last row is hidden behind the quick-add bar (${gap}px)`);
       } },
     { label: 'household', hash: '#/todos?person=all', act: clickChip('shared'), schemes: ['light'], expect: async () => {} },
@@ -174,20 +175,34 @@ export default {
 
     if (!c.mock) {
       // against a real server: quick add to the household, reorder, check off + undo, delete (the version goes in the
-      // query of DELETE), leaving the server's data as it was
+      // query of DELETE), leaving the server's data as it was. Works on an empty household and on one with data: two
+      // own items are added, so a move is always possible, and positions are measured inside their own group.
       await go();
-      const title = `UI-Check ${c.vp.name} ${Date.now() % 100000}`;
-      await page.evaluate(js(`() => {
+      const stamp = Date.now() % 100000;
+      const title = `UI-Check ${c.vp.name} ${stamp}`;
+      const other = `UI-Check ${c.vp.name} ${stamp} B`;
+      const quickAdd = (t) => js(`() => {
         const s = document.querySelector('#todos-quick-owner'); s.value = 'shared'; s.dispatchEvent(new Event('change', { bubbles: true }));
-        const i = document.querySelector('#todos-quick-input'); i.value = ${JSON.stringify(title)};
+        const i = document.querySelector('#todos-quick-input'); i.value = ${JSON.stringify(t)};
         i.dispatchEvent(new Event('input', { bubbles: true })); i.form.requestSubmit(); return true;
-      }`));
-      await page.waitFor(`${titles()}.includes(${JSON.stringify(title)})`);
+      }`);
+      for (const t of [title, other]) {
+        await page.evaluate(quickAdd(t));
+        await page.waitFor(`${titles()}.includes(${JSON.stringify(t)})`);
+      }
+      // the open titles of the group that holds `title`
+      const groupTitles = js(`() => {
+        const g = [...document.querySelectorAll('#ui-view .todos-group:not(.todos-done)')].find((x) => [...x.querySelectorAll('.todos-title-text')].some((e) => e.textContent === ${JSON.stringify(title)}));
+        return g ? [...g.querySelectorAll('.todos-title-text')].map((e) => e.textContent) : [];
+      }`);
+      const before = await page.evaluate(groupTitles);
+      const idx = before.indexOf(title);
+      const dir = idx > 0 ? 'up' : 'down';
+      const want = idx > 0 ? idx - 1 : idx + 1;
       await page.evaluate(clickOpen(title));
       await page.waitFor(sheetOpen);
-      const before = await page.evaluate(titles());
-      await page.evaluate("document.querySelector('dialog.todos-sheet[open] [data-move=up]').click(), true");
-      await page.waitFor(`${titles()}.indexOf(${JSON.stringify(title)}) === ${before.indexOf(title) - 1}`);
+      await page.evaluate(`document.querySelector('dialog.todos-sheet[open] [data-move=${dir}]').click(), true`);
+      await page.waitFor(`(${groupTitles}).indexOf(${JSON.stringify(title)}) === ${want}`);
       await page.evaluate("document.querySelector('dialog.todos-sheet[open] [data-cancel]').click(), true");
       await page.waitFor(`!(${sheetOpen})`);
       await page.evaluate(js(`() => {
@@ -199,14 +214,17 @@ export default {
       await page.waitFor(`!!${undoToast}`);
       await page.evaluate(`${undoToast}.querySelector('.ui-toast-action').click(), true`);
       await page.waitFor(`${titles()}.includes(${JSON.stringify(title)})`);
-      await page.evaluate(clickOpen(title));
-      await page.waitFor(sheetOpen);
-      await page.evaluate("[...document.querySelectorAll('dialog.todos-sheet[open] .ui-sheet-foot button')].find((b) => /löschen|Delete/.test(b.textContent)).click(), true");
-      await page.waitFor("!!document.querySelector('dialog[role=alertdialog][open]')");
-      await page.evaluate("document.querySelector('dialog[role=alertdialog][open] .ui-btn.is-danger').click(), true");
-      await page.waitFor(`!(${sheetOpen}) && !${titles('#ui-view .todos-title-text')}.includes(${JSON.stringify(title)})`);
+      for (const t of [title, other]) {
+        await page.evaluate(clickOpen(t));
+        await page.waitFor(sheetOpen);
+        await page.evaluate("[...document.querySelectorAll('dialog.todos-sheet[open] .ui-sheet-foot button')].find((b) => /löschen|Delete/.test(b.textContent)).click(), true");
+        await page.waitFor("!!document.querySelector('dialog[role=alertdialog][open]')");
+        await page.evaluate("document.querySelector('dialog[role=alertdialog][open] .ui-btn.is-danger').click(), true");
+        await page.waitFor(`!(${sheetOpen}) && !${titles('#ui-view .todos-title-text')}.includes(${JSON.stringify(t)})`);
+      }
       await go();
-      if ((await page.evaluate(titles('#ui-view .todos-title-text'))).includes(title)) c.fail('deleted to-do is back after a reload');
+      const left = await page.evaluate(titles('#ui-view .todos-title-text'));
+      if (left.includes(title) || left.includes(other)) c.fail('deleted to-do is back after a reload');
       return;
     }
 

@@ -5,10 +5,10 @@
 // Without --base the script serves inkboard-app/src/main/webapp itself (own loopback port, the server's CSP read from
 // SecurityHeadersFilter.java) and runs the UI on its mock backend (?mock=1): no TomEE, no database, no network,
 // synthetic data at a fixed clock (Sat 19.12.2026 07:42). With --base it checks a running server (the session from
-// the password; pages marked mockOnly are skipped).
+// the password; pages marked mockOnly are skipped, pages marked mockData are audited without their act/expect).
 //
 // Check modules are auto-discovered: every scripts/ui-checks/<id>.mjs exports
-//   default { id, pages: [{ label, hash, query?, act?, wait?, expect?, mockOnly?, allowConsole?, schemes? }], check? }
+//   default { id, pages: [{ label, hash, query?, act?, wait?, expect?, mockOnly?, mockData?, allowConsole?, schemes? }], check? }
 // (see scripts/ui-checks/README.md). Per page the runner opens a fresh document, waits for body[data-ready="1"], runs
 // `act` (in-page expression) and `expect(page, c)`, and then checks: console errors and uncaught exceptions, CSP
 // violations, missing i18n keys, horizontal overflow, safe areas (app bar, tab bar, large title), Bootstrap's default
@@ -259,13 +259,16 @@ const failed = await runViewports(OUT, async (page, vp) => {
         try {
           await page.waitFor('document.readyState === "complete" && document.body.dataset.ready === "1"', spec.timeout ?? 15000);
           await sleep(150);
-          if (spec.act) {
+          // mockData: the page's act/expect need the mock's synthetic data set or its fixed clock; against a real
+          // server the page is still opened and audited (console, CSP, i18n, overflow, safe areas, contrast, ...)
+          const dataless = spec.mockData && !MOCK;
+          if (spec.act && !dataless) {
             await page.evaluate(spec.act);
             await page.waitFor('document.body.dataset.ready === "1"');
             await sleep(spec.wait ?? 450);
           }
           const c = { fail, vp, scheme, base, mock: MOCK };
-          if (spec.expect) await spec.expect(page, c);
+          if (spec.expect && !dataless) await spec.expect(page, c);
           const problems = await page.evaluate('window.__uiProblems || []');
           const allow = (spec.allowConsole ?? []).map((r) => new RegExp(r));
           for (const p of problems) {

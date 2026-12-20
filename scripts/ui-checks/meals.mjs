@@ -84,7 +84,7 @@ export default {
       const n = await page.evaluate("document.querySelectorAll('.meals-slot.is-empty').length");
       if (n !== 21) c.fail(`fresh week: ${n} empty rows, expected 21`);
     } },
-    { label: 'sheet', hash: '#/meals', act: openRow('2026-12-19', 'lunch'), wait: 700, expect: async (page, c) => {
+    { label: 'sheet', mockData: true, hash: '#/meals', act: openRow('2026-12-19', 'lunch'), wait: 700, expect: async (page, c) => {
       await expectSheet(page, c);
       const chips = await page.evaluate("document.querySelectorAll('dialog[open] .meals-chip').length");
       if (chips < 3) c.fail(`only ${chips} suggestion chips`);

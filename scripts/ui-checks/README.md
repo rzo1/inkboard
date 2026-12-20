@@ -29,6 +29,7 @@ Page options:
 | `viewports` | subset of `pixel-6a`, `iphone-17-pro-max`, `desktop` |
 | `full` | also a full-page screenshot |
 | `mockOnly` | skip with `--base` (real server) |
+| `mockData` | with `--base`: open and audit the page, but skip `act` and `expect` (they need the mock's data set or its fixed clock) |
 | `allowConsole` | regular expressions of expected console messages |
 
 `check(page, c)` additionally gets `c.url(hash, query)` (a fresh document in the current mode).

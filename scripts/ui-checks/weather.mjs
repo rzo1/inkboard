@@ -55,7 +55,7 @@ async function serverFlow(page, c) {
 export default {
   id: 'weather',
   pages: [
-    { label: 'overview', hash: '#/weather', full: true, expect: async (page, c) => {
+    { label: 'overview', mockData: true, hash: '#/weather', full: true, expect: async (page, c) => {
       if ((await title(page)).trim() !== 'Wetter') c.fail(`title ${await title(page)}`);
       const s = await page.evaluate(js(`() => ({
         rows: document.querySelectorAll('#ui-view .weather-stations [data-target-id]').length,

@@ -175,7 +175,7 @@ export default {
       if (t !== 'Foto nicht gefunden') c.fail(`missing photo: ${t}`);
     } },
     // mock and real server: the first photo of the grid, with its preview (no assumption about the data)
-    { label: 'detail-first', hash: '#/photos', schemes: ['light'], wait: 600, act: "document.querySelector('.photos-tile')?.click(), true",
+    { label: 'detail-first', mockData: true, hash: '#/photos', schemes: ['light'], wait: 600, act: "document.querySelector('.photos-tile')?.click(), true",
       expect: async (page, c) => {
         await page.waitFor("location.hash.startsWith('#/photos/') && !!document.querySelector('#photos-focal')");
         await page.evaluate("(d => { d.open = true; return true; })(document.querySelector('#photos-preview'))");

@@ -149,7 +149,7 @@ const HEADER = js(`() => {
 export default {
   id: 'editor',
   pages: [
-    { label: 'index', hash: '#/editor', full: true, expect: async (page, c) => {
+    { label: 'index', mockData: true, hash: '#/editor', full: true, expect: async (page, c) => {
       const r = await page.evaluate(js(`() => ({
         h1: document.querySelector('#ui-view h1')?.textContent ?? '',
         groups: document.querySelectorAll('#ui-view .editor-device').length,
@@ -167,7 +167,7 @@ export default {
         if (r.schedule[0] !== '../editor/?mock=1&target=t1&tab=playlist') c.fail(`schedule link ${r.schedule[0]}`);
       }
     } },
-    { label: 'index-en', hash: '#/editor', query: 'lang=en', schemes: ['light'], expect: async (page, c) => {
+    { label: 'index-en', mockData: true, hash: '#/editor', query: 'lang=en', schemes: ['light'], expect: async (page, c) => {
       const r = await page.evaluate(js(`() => ({ h1: document.querySelector('#ui-view h1').textContent, open: document.querySelector('#ui-view [data-editor-open]')?.getAttribute('href') ?? '',
         row: document.querySelector('#ui-view [data-editor-schedule] .ui-row-title')?.textContent })`));
       if (r.row !== 'Schedule') c.fail(`English schedule row: ${r.row}`);
@@ -177,6 +177,13 @@ export default {
 
   async check(page, c) {
     const phone = c.vp.mobile;
+    if (!c.mock) {
+      // a real server without any device has no editor to open (the flows need a device with a page)
+      await page.send('Page.navigate', { url: c.url('#/devices') });
+      await page.waitFor('document.body.dataset.ready === "1"');
+      const n = await page.evaluate("fetch('/api/admin/targets', { headers: { Accept: 'application/json' } }).then((r) => r.json()).then((x) => (Array.isArray(x) ? x : x.items ?? []).length).catch(() => 0)");
+      if (!n) return;
+    }
     // ---- the editor page: DE and EN, light and dark, Layout and Zeitplan
     for (const s of ['light', 'dark']) {
       await scheme(page, s);

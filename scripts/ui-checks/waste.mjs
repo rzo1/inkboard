@@ -16,7 +16,7 @@ async function current(page) {
 export default {
   id: 'waste',
   pages: [
-    { label: 'dates', hash: '#/waste', full: true, expect: async (page, c) => {
+    { label: 'dates', mockData: true, hash: '#/waste', full: true, expect: async (page, c) => {
       await page.waitFor(loaded);
       const h1 = await page.evaluate(titleOf);
       if (!h1.trim()) c.fail('no page title');
@@ -52,7 +52,7 @@ export default {
       if (note !== 'Altes Regal und Matratze') c.fail(`note ${note}`);
     } },
     { label: 'past', hash: '#/waste', mockOnly: true, viewports: ['pixel-6a'], full: true, act: "(document.querySelector('.waste-past').open = true, true)" },
-    { label: 'subscriptions', hash: '#/waste?tab=subscriptions', expect: async (page, c) => {
+    { label: 'subscriptions', mockData: true, hash: '#/waste?tab=subscriptions', expect: async (page, c) => {
       await page.waitFor(loaded);
       if ((await current(page)) !== 'waste-tab-subscriptions') c.fail('Abo is not the current tab');
       const rows = await page.evaluate("document.querySelectorAll('.waste-sub-row').length");

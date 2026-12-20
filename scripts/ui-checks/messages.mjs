@@ -11,7 +11,7 @@ const imagesDone = "![...document.querySelectorAll('.messages-thumb')].some((x) 
 export default {
   id: 'messages',
   pages: [
-    { label: 'list', hash: '#/messages', full: true, expect: async (page, c) => {
+    { label: 'list', mockData: true, hash: '#/messages', full: true, expect: async (page, c) => {
       const h1 = await page.evaluate(titleOf);
       if (!h1.trim()) c.fail('no page title');
       await page.waitFor(imagesDone);

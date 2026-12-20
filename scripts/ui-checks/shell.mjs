@@ -32,7 +32,8 @@ export default {
     } },
     { label: 'start', hash: '#/start', full: true, expect: async (page, c) => {
       const h1 = await page.evaluate("document.querySelector('#ui-view h1').textContent");
-      if (!/19/.test(h1)) c.fail(`start title is not today's date: ${h1}`);
+      // the mock's fixed clock is Sat 19.12.2026; a real server shows its own today
+      if (c.mock ? !/19/.test(h1) : !/\d/.test(h1)) c.fail(`start title is not today's date: ${h1}`);
       const nav = await page.evaluate(js(`() => {
         const vis = (el) => !!el && getComputedStyle(el).display !== 'none';
         return { tabbar: vis(document.querySelector('#ui-tabbar')), sidebar: vis(document.querySelector('#ui-sidebar')),
@@ -51,7 +52,7 @@ export default {
     } },
     { label: 'start-en', query: 'lang=en', hash: '#/start', schemes: ['light'], expect: async (page, c) => {
       const h1 = await page.evaluate("document.querySelector('#ui-view h1').textContent");
-      if (!/Saturday/.test(h1)) c.fail(`English start title: ${h1}`);
+      if (c.mock ? !/Saturday/.test(h1) : !/(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day/.test(h1)) c.fail(`English start title: ${h1}`);
     } },
     { label: 'start-scrolled', hash: '#/start', schemes: ['light'], viewports: ['iphone-17-pro-max'],
       act: 'window.scrollTo(0, 400), true', expect: async () => {} },
@@ -86,6 +87,27 @@ export default {
 
   /** Flows across documents. */
   async check(page, c) {
+    if (c.mock) await authFlows(page, c);
+    await navigationFlows(page, c);
+    await probeVerificationR1(page, c);
+    // the rest drives the mock's session (sign out, expired session, forced password change): mock only, a real
+    // server's session is shared by the following check modules
+    if (!c.mock) return;
+
+    // sign out -> login screen
+    await page.send('Page.navigate', { url: c.url('#/account') });
+    await page.waitFor(ready);
+    await page.evaluate("document.querySelector('#account-logout').click(), true");
+    await page.waitFor("document.body.dataset.view === 'auth' && !!document.querySelector('#ui-auth input[type=password]')");
+
+    await probeFlows(page, c);
+    await probeFlowsRound2(page, c);
+    await probeFlowsRound3(page, c);
+  },
+};
+
+/** Login and the forced password change (the mock's auth flags). */
+async function authFlows(page, c) {
     // login -> shell
     await page.send('Page.navigate', { url: c.url('#/meals', 'auth=0') });
     await page.waitFor(ready);
@@ -110,7 +132,10 @@ export default {
       f.requestSubmit(); return true;
     }`));
     await page.waitFor("document.body.dataset.view === 'shell' && document.body.dataset.ready === '1'");
+}
 
+/** Navigation, back link, focus, Escape in a sheet, the language switch (mock and real server). */
+async function navigationFlows(page, c) {
     // navigation: list -> detail-like page -> back link -> previous page, focus on the new title
     await page.send('Page.navigate', { url: c.url('#/settings') });
     await page.waitFor(ready);
@@ -136,16 +161,7 @@ export default {
     await page.evaluate("document.querySelector('input[name=language][value=en]').click(), true");
     await page.waitFor("document.documentElement.lang === 'en' && document.querySelector('#ui-view h1').textContent === 'Account'");
     await page.evaluate("localStorage.removeItem('inkboard.language'), true");
-
-    // sign out -> login screen
-    await page.evaluate("document.querySelector('#account-logout').click(), true");
-    await page.waitFor("document.body.dataset.view === 'auth' && !!document.querySelector('#ui-auth input[type=password]')");
-
-    await probeFlows(page, c);
-    await probeFlowsRound2(page, c);
-    await probeFlowsRound3(page, c);
-  },
-};
+}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const typeInto = (sel, v) => js(`() => {
@@ -391,5 +407,122 @@ async function probeFlowsRound3(page, c) {
     if (!st.retry) c.fail(`[${vp}] failed section load shows no error state with retry (was the module blocked?)`);
   } finally {
     await page.send('Network.setBlockedURLs', { urls: [] });
+  }
+}
+
+const key = async (page, k, code, vk, shift = false) => {
+  const modifiers = shift ? 8 : 0;
+  await page.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: k, code, windowsVirtualKeyCode: vk, modifiers });
+  await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: vk, modifiers });
+};
+
+/** Regression flows of the verification findings, round 1 (admin UI refresh). Mock and real server. */
+async function probeVerificationR1(page, c) {
+  const vp = c.vp.name;
+
+  // 1. the language segment keeps the keyboard focus when the arrow keys switch the language
+  await page.send('Page.navigate', { url: c.url('#/account') });
+  await page.waitFor(ready);
+  await page.evaluate("document.querySelector('input[name=language][value=de]').focus(), true");
+  await key(page, 'ArrowRight', 'ArrowRight', 39);
+  await page.waitFor("document.documentElement.lang === 'en' && document.body.dataset.ready === '1'");
+  await sleep(200);
+  const lf = await page.evaluate("(() => { const a = document.activeElement; return a ? `${a.tagName}:${a.name || ''}:${a.value || ''}` : null; })()");
+  if (lf !== 'INPUT:language:en') c.fail(`[${vp}] the language switch by arrow key moved the focus to ${lf}`);
+  await page.evaluate("localStorage.removeItem('inkboard.language'), true");
+
+  // 2. Tab / Shift+Tab never leave the focused control hidden under the fixed app bar or tab bar (WCAG 2.4.11)
+  const obscured = js(`() => {
+    const a = document.activeElement;
+    if (!a || a === document.body || !document.getElementById('ui-view').contains(a)) return null;
+    const r = a.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    const x = r.left + r.width / 2;
+    const y = Math.min(Math.max(r.top + r.height / 2, 0), innerHeight - 1);
+    const hit = document.elementFromPoint(x, y);
+    const bar = hit && hit.closest('#ui-tabbar, #ui-appbar, .ui-savebar, .todos-quickbar');
+    return bar && !bar.contains(a) ? (a.textContent || a.name || a.tagName).trim().slice(0, 40) + ' under #' + (bar.id || bar.className) : null;
+  }`);
+  for (const hash of ['#/more', '#/settings']) {
+    await page.send('Page.navigate', { url: c.url(hash) });
+    await page.waitFor(ready);
+    const hidden = new Set();
+    for (const shift of [false, true]) {
+      for (let i = 0; i < 30; i++) {
+        await key(page, 'Tab', 'Tab', 9, shift);
+        await sleep(30);
+        const o = await page.evaluate(obscured);
+        if (o) hidden.add(o);
+      }
+    }
+    if (hidden.size) c.fail(`[${vp}] ${hash}: keyboard focus hidden under a fixed bar: ${[...hidden].slice(0, 3).join(' | ')}`);
+  }
+
+  // 3. a section stylesheet that failed to load once is loaded again by "Erneut versuchen" (no full reload needed),
+  //    and the failure says "no connection", not "unexpected error"
+  await page.send('Network.enable', {}).catch(() => {});
+  await page.send('Network.setBlockedURLs', { urls: ['*/ui/sections/meals.css*'] });
+  try {
+    await page.send('Page.navigate', { url: c.url('#/start') });
+    await page.waitFor(ready);
+    await page.evaluate("location.hash = '#/meals', true");
+    await page.waitFor(`${ready} && document.body.dataset.route === 'meals'`);
+    const st = JSON.parse(await page.evaluate(js(`() => JSON.stringify({
+      retry: !!document.querySelector('#ui-view .ui-error-state button'),
+      text: document.querySelector('#ui-view .ui-error-state p')?.textContent,
+      want: window.__inkboardUi.app.i18n.t('error.network'),
+    })`)));
+    if (!st.retry) c.fail(`[${vp}] a failed section stylesheet shows no error state with retry`);
+    if (st.text !== st.want) c.fail(`[${vp}] a failed section load says "${st.text}", expected the network message`);
+  } finally {
+    await page.send('Network.setBlockedURLs', { urls: [] });
+  }
+  await page.evaluate("document.querySelector('#ui-view .ui-error-state button')?.click(), true");
+  await page.waitFor(`${ready} && !document.querySelector('#ui-view .ui-error-state') && !!document.querySelector('#ui-view .meals-weekbar')`);
+  const css = await page.evaluate(js(`() => ({
+    sheets: [...document.querySelectorAll('link[data-section-css=meals]')].map((l) => !!l.sheet),
+    display: getComputedStyle(document.querySelector('#ui-view .meals-weekbar')).display,
+  })`));
+  if (css.sheets.length !== 1 || !css.sheets[0] || css.display !== 'flex') c.fail(`[${vp}] after Retry the section stylesheet is still missing: ${JSON.stringify(css)}`);
+
+  // 4. a new message shows no stray "null" (the danger zone exists only for saved messages)
+  await page.send('Page.navigate', { url: c.url('#/messages/new') });
+  await page.waitFor(ready);
+  const stray = await page.evaluate(js(`() => {
+    const w = document.createTreeWalker(document.getElementById('ui-view'), NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) if (w.currentNode.textContent.trim() === 'null') return true;
+    return false;
+  }`));
+  if (stray) c.fail(`[${vp}] #/messages/new shows the text "null"`);
+
+  // 5. German coordinates use the decimal comma (mock: the kitchen device has 50.5 / 10.0)
+  if (c.mock) {
+    await page.send('Page.navigate', { url: c.url('#/devices/t1') });
+    await page.waitFor(`${ready} && !!document.querySelector('input[name=latitude]')`);
+    const coords = await page.evaluate("[document.querySelector('input[name=latitude]').value, document.querySelector('input[name=longitude]').value].join(' / ')");
+    if (coords !== '50,5 / 10') c.fail(`[${vp}] German device coordinates: ${coords}`);
+  }
+
+  // 6. 200 % page zoom on the phones (220 CSS px wide): every tab fits, the to-do quick add stays usable
+  if (c.vp.mobile) {
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 220, height: 478, deviceScaleFactor: c.vp.dpr * 2, mobile: true });
+    try {
+      await page.send('Page.navigate', { url: c.url('#/todos') });
+      await page.waitFor(ready);
+      await sleep(200);
+      const z = JSON.parse(await page.evaluate(js(`() => {
+        const vw = document.documentElement.clientWidth;
+        const tabs = [...document.querySelectorAll('#ui-tabbar .ui-tab')].map((t) => { const r = t.getBoundingClientRect(); return { right: r.right, left: r.left, w: r.width }; });
+        const bar = document.querySelector('.todos-quickbar');
+        const q = (s) => { const el = document.querySelector(s); if (!el || !bar || bar.hidden) return null; const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, w: r.width }; };
+        return JSON.stringify({ vw, tabs, input: q('#todos-quick-input'), add: q('#todos-quick-add') });
+      }`)));
+      const cut = z.tabs.filter((t) => t.right > z.vw + 0.5 || t.left < -0.5 || t.w < 40);
+      if (z.tabs.length !== 5 || cut.length) c.fail(`[${vp}] 200 % zoom: tab bar does not fit ${z.vw}px: ${JSON.stringify(z.tabs)}`);
+      if (z.input && z.input.w < 100) c.fail(`[${vp}] 200 % zoom: the quick-add title field is ${Math.round(z.input.w)}px wide`);
+      if (z.add && z.add.right > z.vw + 0.5) c.fail(`[${vp}] 200 % zoom: the quick-add button is cut off (${Math.round(z.add.right)} > ${z.vw})`);
+    } finally {
+      await page.send('Emulation.setDeviceMetricsOverride', { width: c.vp.width, height: c.vp.height, deviceScaleFactor: c.vp.dpr, mobile: c.vp.mobile });
+    }
   }
 }

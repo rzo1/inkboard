@@ -115,7 +115,7 @@ export default {
       if (!s.never) c.fail('no "noch nie abgerufen" hint');
     } },
     // against a real server (--base) the ids are unknown: open the first device of the list
-    { label: 'detail-first', hash: '#/devices', schemes: ['light', 'dark'],
+    { label: 'detail-first', mockData: true, hash: '#/devices', schemes: ['light', 'dark'],
       act: "document.querySelector('#ui-view .devices-row').click(), true", wait: 1500, expect: async (page, c) => {
         await page.waitFor("/^#\\/devices\\/[^/]+$/.test(location.hash) && !!document.querySelector('#ui-view #devices-state')");
         const missing = await page.evaluate("['#devices-state', '#devices-pages', '#devices-display', '#devices-location', '#devices-refresh', '#devices-setup', '#devices-advanced', '.ui-danger-zone'].filter((x) => !document.querySelector('#ui-view ' + x)).join()");

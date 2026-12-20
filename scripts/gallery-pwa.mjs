@@ -310,6 +310,7 @@ await runViewports(OUT, async (page, vp) => {
     ? `(async () => { const r = await fetch('/api' + ${JSON.stringify(apiPath)}); return { status: r.status }; })()`
     : `__api(${JSON.stringify(method)}, ${JSON.stringify(apiPath)}, ${JSON.stringify(body)}, ${JSON.stringify(headers ?? {})})`);
   const language = async (lang) => {
+    if (!(await evaluate(`location.protocol.startsWith('http')`))) await navigate(`${BASE}/`);
     await evaluate(`localStorage.setItem('inkboard.language', ${JSON.stringify(lang)}); true`);
   };
 
@@ -321,8 +322,14 @@ await runViewports(OUT, async (page, vp) => {
     await sleep(4000);
   }
 
+  // every viewport after the first starts on about:blank (lib/browser.mjs opens a new target per viewport), where
+  // localStorage throws a SecurityError: load the app's origin before touching it
+  const onOrigin = async () => {
+    if (!(await evaluate(`location.protocol.startsWith('http')`))) await navigate(`${BASE}/`);
+  };
   const scheme = async (dark) => {
     await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }] });
+    await onOrigin();
     await evaluate(`localStorage.removeItem('inkboard.theme'); true`);
   };
 

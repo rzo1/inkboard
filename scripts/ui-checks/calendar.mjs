@@ -63,7 +63,7 @@ async function realFlow(page, c) {
 export default {
   id: 'calendar',
   pages: [
-    { label: 'list', hash: '#/calendar', full: true, expect: async (page, c) => {
+    { label: 'list', mockData: true, hash: '#/calendar', full: true, expect: async (page, c) => {
       const h1 = await text(page, '#ui-view h1');
       if (h1 !== 'Kalender') c.fail(`title ${h1}`);
       const rows = await count(page, '.calendar-row');
@@ -72,7 +72,7 @@ export default {
       if (!(await count(page, '.calendar-row .ui-person'))) c.fail('no person markers in the list');
       if (!(await text(page, '#calendar-timezone')).includes('Europe/Berlin')) c.fail('time zone row missing');
     } },
-    { label: 'list-en', hash: '#/calendar', query: 'lang=en', expect: async (page, c) => {
+    { label: 'list-en', mockData: true, hash: '#/calendar', query: 'lang=en', expect: async (page, c) => {
       const h1 = await text(page, '#ui-view h1');
       if (h1 !== 'Calendars' && h1 !== 'Calendar') c.fail(`english title ${h1}`);
       if (!(await text(page, '.calendar-subs')).includes('Subscriptions')) c.fail('english group title missing');
