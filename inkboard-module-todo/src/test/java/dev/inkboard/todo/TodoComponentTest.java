@@ -266,6 +266,31 @@ public class TodoComponentTest {
     }
 
     @Test
+    void deleteTakesTheVersionAsAQueryParameterWhenThereIsNoIfMatch() {
+        // the admin UI's API client sends no custom headers: DELETE has no body, so the version comes in the query
+        String id = entity(resource.create(body("{\"title\":\"Altglas wegbringen\"}"))).getString("id");
+        resource.update(id, "\"0\"", body("{\"title\":\"Altglas und Papier wegbringen\"}"));
+
+        TodoApi.Result stale = resource.delete(id, null, "0");
+        assertThat(stale.status()).isEqualTo(409);
+        assertThat(entity(stale).getJsonObject("current").getInt("version")).isEqualTo(1);
+        assertThat(todos.find(Long.parseLong(id))).isPresent();
+
+        for (String invalid : List.of("", "-1", "x", "1.0", "\"1\"", "1234567890123456789")) {
+            assertThatThrownBy(() -> resource.delete(id, null, invalid)).as(invalid)
+                    .isInstanceOfSatisfying(ApiError.class, e -> {
+                        assertThat(e.status()).isEqualTo(400);
+                        assertThat(e.details()).containsExactly("version: must be the to-do's version");
+                    });
+        }
+        // If-Match wins over the query parameter
+        assertThat(resource.delete(id, "\"0\"", "1").status()).isEqualTo(409);
+        assertThat(resource.delete(id, null, " 1 ").status()).isEqualTo(204);
+        assertThat(todos.find(Long.parseLong(id))).isEmpty();
+        assertThat(resource.delete(id, null, "1").status()).as("already gone").isEqualTo(204);
+    }
+
+    @Test
     void mutationsWithoutAVersionAreRefusedAndInvalidInputNamesTheField() {
         String id = entity(resource.create(body("{\"title\":\"Einkaufen\"}"))).getString("id");
         assertThat(todos.get(Long.parseLong(id)).owner()).isEqualTo(PersonRef.SHARED);

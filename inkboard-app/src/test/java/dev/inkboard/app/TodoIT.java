@@ -213,6 +213,14 @@ class TodoIT {
         assertThat(admin.get("/api/admin/todos/" + sharedTodo).statusCode()).isEqualTo(404);
         assertThat(admin.send("DELETE", "/api/admin/todos/" + sharedTodo, null, "If-Match", "\"0\"").statusCode())
                 .as("deleting again is harmless").isEqualTo(204);
+
+        // the admin UI (/ui/) sends the version as a query parameter: its API client sets no custom headers
+        String viaQuery = create(todo(null, "Batterien kaufen", null, null));
+        assertThat(admin.delete("/api/admin/todos/" + viaQuery + "?version=3").statusCode()).isEqualTo(409);
+        assertThat(admin.delete("/api/admin/todos/" + viaQuery + "?version=x").statusCode()).isEqualTo(400);
+        assertThat(admin.delete("/api/admin/todos/" + viaQuery).statusCode()).as("no version at all").isEqualTo(428);
+        assertThat(admin.delete("/api/admin/todos/" + viaQuery + "?version=0").statusCode()).isEqualTo(204);
+        assertThat(admin.get("/api/admin/todos/" + viaQuery).statusCode()).isEqualTo(404);
     }
 
     @Test

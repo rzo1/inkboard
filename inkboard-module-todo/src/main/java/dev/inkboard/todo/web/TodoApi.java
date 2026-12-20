@@ -41,10 +41,13 @@ import java.util.regex.Pattern;
  * PUT    /api/admin/todos/{id}/done       If-Match       {done: true|false} -> Todo
  * PUT    /api/admin/todos/{id}/position   If-Match       {move: top|bottom|before|after, anchorId?} -> {item, items}
  * DELETE /api/admin/todos/{id}            If-Match       204 (also when already gone)
+ * DELETE /api/admin/todos/{id}?version=3                  the same, the version as a query parameter
  * </pre>
  *
  * <p>Every change of an existing item carries the item's content {@code version} as the client saw it,
- * in {@code If-Match} ({@code "3"}, {@code W/"3"} or {@code 3}) or as {@code version} in the body; a
+ * in {@code If-Match} ({@code "3"}, {@code W/"3"} or {@code 3}) or as {@code version} in the body (for
+ * {@code DELETE}, which has no body: the query parameter {@code version}, used by the admin UI whose API client
+ * sends no custom headers); a
  * mutation without either is refused with 428 {@code precondition_required}. A stale version gives
  * 409 {@code conflict} with the current item in {@code current} ({@code null} if it was deleted), so
  * the PWA can show what changed elsewhere.
@@ -167,8 +170,21 @@ public class TodoApi {
     }
 
     public Result delete(String id, String ifMatch) {
+        return delete(id, ifMatch, null);
+    }
+
+    /**
+     * Deletes an item; the version comes from {@code If-Match} or, if that is absent, from the query parameter
+     * {@code version} (a non-negative integer).
+     */
+    public Result delete(String id, String ifMatch, String version) {
         long todoId = id(id);
-        long expected = expectedVersion(ifMatch, null);
+        long expected;
+        if ((ifMatch == null || ifMatch.isBlank()) && version != null) {
+            expected = queryVersion(version);
+        } else {
+            expected = expectedVersion(ifMatch, null);
+        }
         return handle(todoId, () -> {
             todos.delete(todoId, expected);
             return new Result(204, null, null);
@@ -244,6 +260,15 @@ public class TodoApi {
         }
         throw new ApiError(428, "precondition_required",
                 "Send the version of the to-do in If-Match (changes of other phones are not overwritten)", List.of());
+    }
+
+    /** The {@code version} query parameter: a non-negative integer (at most 18 digits), else 400. */
+    static long queryVersion(String text) {
+        String value = text.strip();
+        if (!value.matches("[0-9]{1,18}")) {
+            throw ApiError.invalid("version: must be the to-do's version");
+        }
+        return Long.parseLong(value);
     }
 
     private static TodoFacade.Status status(String text) {
