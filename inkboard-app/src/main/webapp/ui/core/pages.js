@@ -52,7 +52,12 @@ export function renderAccount(ctx, actions) {
         name: 'language', label: t('account.language'), value: ctx.lang,
         options: [{ value: 'de', label: 'Deutsch' }, { value: 'en', label: 'English' }],
         onChange: async (l) => {
+          // the switch re-renders the page (and focuses its title): a keyboard user stepping through the options with
+          // the arrow keys keeps the focus on the language control
+          const doc = ctx.view?.ownerDocument ?? document;
+          const hadFocus = doc.activeElement?.name === 'language';
           await actions.setLanguage(l);
+          if (hadFocus) doc.querySelector(`input[name="language"][value="${l}"]`)?.focus();
           toast(t('account.languageSet'), { kind: 'success' });
         },
       }),

@@ -4,10 +4,39 @@
 import { h, icon } from '../core/dom.js';
 import { tr } from './base.js';
 
+const liveRegion = () => h('div', { class: 'ui-toasts', role: 'status', 'aria-live': 'polite' });
+
+/** The open modal dialog on top (showModal: everything outside it is inert and painted below it), or null. */
+export function topModal(doc = document) {
+  const open = [...doc.querySelectorAll('dialog[open]')].filter((d) => {
+    try {
+      return d.matches(':modal');
+    } catch {
+      return true; // no :modal support: every open ui dialog is shown with showModal()
+    }
+  });
+  return open.at(-1) ?? null;
+}
+
+/**
+ * The live region a toast goes to: the page's (body level), or, while a sheet or confirm dialog is open, the one
+ * inside that dialog. A toast outside an open modal would be hidden from screen readers (inert) and painted under
+ * the backdrop, e.g. the error of a failed "Löschen" in a sheet that stays open (WCAG 4.1.3 / 3.3.1).
+ */
 function region() {
-  let el = document.querySelector('.ui-toasts');
+  const modal = topModal();
+  if (modal) {
+    let el = modal.querySelector(':scope > .ui-toasts');
+    if (!el) {
+      el = liveRegion();
+      el.classList.add('is-in-dialog');
+      modal.append(el);
+    }
+    return el;
+  }
+  let el = document.querySelector('body > .ui-toasts');
   if (!el) {
-    el = h('div', { class: 'ui-toasts', role: 'status', 'aria-live': 'polite' });
+    el = liveRegion();
     document.body.append(el);
   }
   return el;
@@ -56,6 +85,14 @@ export function toast(message, o = {}) {
   // at most three at a time
   while (r.children.length >= 3) r.firstElementChild.remove();
   r.append(el);
+  // a toast shown in a sheet outlives the sheet (e.g. a confirmation right before it closes): on close it moves to
+  // the page's region instead of disappearing with the dialog
+  const dialog = r.closest('dialog');
+  if (dialog) {
+    dialog.addEventListener('close', () => {
+      if (el.parentNode === r) region().append(el);
+    }, { once: true, capture: true });
+  }
   arm();
   return close;
 }

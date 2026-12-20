@@ -135,7 +135,9 @@ textarea.ui-input { min-height: 6rem; resize: vertical; }
   display: flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--ui-tap); padding: 0 10px; border-radius: 9px;
   font-weight: 600; font-size: 0.9375rem; cursor: pointer; color: var(--ui-ink); text-align: center;
 }
-.ui-segment input:checked + label { background: var(--ui-surface); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 0 0 1px var(--ui-line); color: var(--ui-accent); }
+/* the selected segment is a filled accent pill: >= 3:1 against the track and the other segments in light and dark
+   (WCAG 1.4.11; a surface-coloured pill on the sunken track was only 1.17:1 / 1.13:1) */
+.ui-segment input:checked + label { background: var(--ui-accent); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); color: var(--ui-on-accent); }
 .ui-segment input:focus-visible + label { outline: 2px solid var(--ui-focus); outline-offset: 1px; }
 
 /* ------------------------------------------------------------------ chips */
@@ -270,6 +272,12 @@ textarea.ui-input { min-height: 6rem; resize: vertical; }
 body.ui-has-savebar .ui-toasts { bottom: calc(var(--ui-tabbar-h) + var(--safe-bottom) + 92px); }
 body[data-view="auth"] .ui-toasts, body.ui-focus-screen .ui-toasts { bottom: calc(var(--safe-bottom) + 16px); }
 @media (min-width: 768px) { .ui-toasts { bottom: 24px; } body.ui-has-savebar .ui-toasts { bottom: 104px; } }
+/* inside an open sheet / confirm dialog (toast.js): in flow at the bottom of the dialog, below its footer */
+.ui-toasts.is-in-dialog {
+  position: static; transform: none; width: auto; margin: 0 12px; flex: none;
+  pointer-events: none;
+}
+.ui-toasts.is-in-dialog:not(:empty) { margin: 0 12px 12px; }
 .ui-toast {
   pointer-events: auto; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 16px; min-height: 52px;
   border-radius: 14px; background: var(--ui-toast-bg); color: var(--ui-toast-ink); box-shadow: var(--ui-shadow-lift);

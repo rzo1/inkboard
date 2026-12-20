@@ -62,6 +62,20 @@
 .ui-back-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ------------------------------------------------------------------ main */
+/* The document scrolls under the fixed app bar, tab bar and save bar: scroll-padding keeps a newly focused control
+   (Tab / Shift+Tab, scrollIntoView) clear of them (WCAG 2.4.11 Focus Not Obscured). */
+html {
+  scroll-padding-top: calc(var(--safe-top) + var(--ui-bar-h) + 8px);
+  scroll-padding-bottom: calc(var(--ui-tabbar-h) + var(--safe-bottom) + 8px);
+}
+html:has(body.ui-has-savebar) { scroll-padding-bottom: calc(var(--ui-tabbar-h) + var(--safe-bottom) + 88px); }
+html:has(body.ui-focus-screen) { scroll-padding-bottom: calc(var(--safe-bottom) + 8px); }
+html:has(body.ui-focus-screen.ui-has-savebar) { scroll-padding-bottom: calc(var(--safe-bottom) + 88px); }
+/* below 360 px (page zoom) bottom bars wrap onto two lines (to-do quick add, save bar text) */
+@media (max-width: 359.98px) {
+  html:has(body.ui-has-savebar) { scroll-padding-bottom: calc(var(--ui-tabbar-h) + var(--safe-bottom) + 144px); }
+}
+
 .ui-main {
   outline: none;
   padding: calc(var(--safe-top) + var(--ui-bar-h) + 4px) calc(16px + var(--safe-right)) calc(var(--ui-tabbar-h) + var(--safe-bottom) + 32px) calc(16px + var(--safe-left));
@@ -88,13 +102,20 @@ body.ui-focus-screen .ui-main { padding-bottom: calc(var(--safe-bottom) + 32px);
 }
 .ui-tab {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  min-height: var(--ui-tabbar-h); min-width: var(--ui-tap); color: var(--ui-muted); font-size: 0.75rem; font-weight: 600; text-decoration: none;
+  /* min-width 0: five tabs must fit even at 200 % zoom (220 CSS px on an iPhone 17 Pro Max, 206 px on a Pixel 6a);
+     a 48 px minimum made the bar 240 px wide and cut "Mehr" off */
+  min-height: var(--ui-tabbar-h); min-width: 0; color: var(--ui-muted); font-size: 0.75rem; font-weight: 600; text-decoration: none;
 }
 .ui-tab:hover { color: var(--ui-ink); }
 .ui-tab .ui-icon { width: 26px; height: 26px; }
 .ui-tab[aria-current="page"] { color: var(--ui-accent); }
 .ui-tab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body.ui-focus-screen .ui-tabbar { display: none; }
+/* very narrow (page zoom ~200 %): icon-only tabs; the label stays the accessible name (visually hidden) */
+@media (max-width: 299.98px) {
+  .ui-tab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .ui-tab { position: relative; }
+}
 
 /* ------------------------------------------------------------------ sidebar / rail */
 .ui-sidebar { display: none; }

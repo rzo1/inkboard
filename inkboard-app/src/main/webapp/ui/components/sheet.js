@@ -131,7 +131,10 @@ export function openSheet(o) {
     h('div', { class: 'ui-sheet-head' },
       h('h2', { id: titleId, text: o.title }),
       dismissible ? h('button', { type: 'button', class: 'ui-btn is-plain is-icon ui-sheet-close', 'data-cancel': '', 'aria-label': tr('common.close'), title: tr('common.close') }, icon('x-lg')) : null),
-    form);
+    form,
+    // the dialog's own live region for toasts while it is open (toast.js): created up front, a region inserted
+    // together with its first message is not reliably announced
+    h('div', { class: ['ui-toasts', 'is-in-dialog'], role: 'status', 'aria-live': 'polite' }));
   if (o.persistent) dialog.dataset.persistent = '';
   // typed input marks the sheet dirty: the router then asks before a navigation (Back, edge swipe) closes it
   form.addEventListener('input', () => {
@@ -223,7 +226,8 @@ export function confirmDialog(o) {
     h('div', { class: 'ui-alert-body' },
       h('h2', { id: titleId, text: o.title }),
       h('p', { id: msgId, text: o.message })),
-    h('div', { class: 'ui-sheet-foot is-alert' }, cancel, ok, back));
+    h('div', { class: 'ui-sheet-foot is-alert' }, cancel, ok, back),
+    h('div', { class: ['ui-toasts', 'is-in-dialog'], role: 'status', 'aria-live': 'polite' }));
   document.body.append(dialog);
   const untrap = trapFocus(dialog);
   // a dismissal (Escape, closeAllSheets) is the harmless way out
