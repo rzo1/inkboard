@@ -5,6 +5,8 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /** URL path of the vendored icon sprite (Bootstrap Icons subset, see vendor/bootstrap-icons/). */
 export const SPRITE = new URL('../../vendor/bootstrap-icons/sprite.svg', import.meta.url).pathname;
+/** The app logo (iB monogram). */
+export const LOGO = new URL('../../icons/icon.svg', import.meta.url).pathname;
 
 const PROPS = new Set(['value', 'checked', 'selected', 'disabled', 'hidden', 'indeterminate', 'open', 'multiple', 'required', 'readOnly']);
 

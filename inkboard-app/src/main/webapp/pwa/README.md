@@ -1,6 +1,6 @@
 # PWA assets (M8 pre-work)
 
-Files in this directory: `manifest.webmanifest`, `icons/` (SVG sources plus PNG 192/512, maskable 192/512,
+Files in this directory: `icons/` (SVG sources plus PNG 192/512, maskable 192/512,
 `apple-touch-icon.png` 180×180 opaque), `pwa.css` (theme tokens, safe areas, `[hidden]` fix, install hint),
 `install.js` (install hint and service worker registration), `service-worker.js` and `sw-routes.js`
 (routing rules, unit tested in `editor/tests/sw-routes.test.js`).
@@ -19,42 +19,21 @@ Files in this directory: `manifest.webmanifest`, `icons/` (SVG sources plus PNG 
 The frontend never relies on secure-context APIs on a required path (no `crypto.randomUUID`, `crypto.subtle`,
 `navigator.clipboard`, service worker). Client-side temporary ids use a counter plus `Date.now()`.
 
-## What M1 must add to `index.html` (the shell at `/`)
+## Where it is used
 
-```html
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#3a3a3a">
-<meta name="color-scheme" content="light">
-<!-- iOS home screen web clip; works over plain HTTP -->
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Inkboard">
-<link rel="apple-touch-icon" href="/pwa/icons/apple-touch-icon.png">
-<link rel="manifest" href="/pwa/manifest.webmanifest">
-<link rel="icon" href="/pwa/icons/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/pwa/pwa.css">
-```
+The web app manifest is the one `/manifest.webmanifest` at the webapp root (start URL `/`, shortcuts to the meal plan,
+to-dos, devices and the layout editor, theme and background colour = the "Calm paper" paper colour). The admin UI's
+`index.html` and `editor/index.html` link it; there is no second copy here any more.
 
-and in the body / app module:
-
-```html
-<body class="ib-safe-area">            <!-- padding = env(safe-area-inset-*) -->
-  <div id="install-hint-slot"></div>
-```
-
-```js
-import { setupInstallHint, registerServiceWorker } from '/pwa/install.js';
-setupInstallHint(document.getElementById('install-hint-slot'), i18n); // i18n: { t(key), onChange?(fn) }
-registerServiceWorker('/sw.js', '/'); // no-op over plain HTTP
-```
-
-Messages used by `install.js`: `pwa.iosHint`, `pwa.androidHint`, `pwa.installHint`, `pwa.install`, `pwa.dismiss`
-(see `editor/messages/de.json` / `en.json`; copy them into M1's root message files when merging).
+The admin UI (`index.html`, `ui/app.js`, see `ui/README.md`) has the web-clip meta tags (`apple-mobile-web-app-*`,
+`viewport-fit=cover`, `apple-touch-icon` = `/icons/apple-touch-icon.png`), `theme-color` for light and dark (updated
+by `ui/theme-init.js` when the user picks a theme), registers `/sw.js` through `registerServiceWorker('/sw.js', '/',
+{onUpdateAvailable})` (no-op over plain HTTP) and shows the home-screen hint on its "Konto" page (`installHintKind`).
+The layout editor uses `setupInstallHint` and `setupServiceWorker` with the strings `pwa.*` of `editor/messages/`.
 
 With `black-translucent` the page draws under the iOS status bar: fixed or dark header elements need
-`padding-top: env(safe-area-inset-top)` (see `.app-header` in `editor/editor.css`), fixed bottom bars
-`padding-bottom: env(safe-area-inset-bottom)`.
+`padding-top: env(safe-area-inset-top)` (the admin UI's app bar, the editor's `.ui-chrome` header), fixed bottom bars
+`padding-bottom: env(safe-area-inset-bottom)` (the tab bar).
 
 ## Service worker at the root (HTTPS mode only)
 
@@ -64,7 +43,7 @@ A worker only controls URLs below its own path. To cover `/`, the webapp root ha
 importScripts('/pwa/service-worker.js');
 ```
 
-There is exactly **one** worker: the shell (`js/app.js`) and the layout editor (`setupServiceWorker`, default URL
+There is exactly **one** worker: the admin UI (`ui/app.js`) and the layout editor (`setupServiceWorker`, default URL
 `/sw.js`) register the same file with scope `/`, so they never replace each other or delete each other's caches
 (review 2026-12-07: the editor used to register a non-existent `/service-worker.js`, and the shell had its own
 second worker with the same cache prefix). `sw-routes.test.js` checks that the registered file exists, that it imports

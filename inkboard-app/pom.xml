@@ -24,11 +24,11 @@
     <skipITs>false</skipITs>
     <!--
       Dev-only frontend files that must not ship: the browser test pages, the test suites, the mock backends (the
-      editor's and the admin UI's: ui/core/mock.js, ui/mock/), UI prototypes (next-*/), Bootstrap's JavaScript (the UI
+      editor's and the admin UI's: ui/core/mock.js, ui/mock/), Bootstrap's JavaScript (the UI
       uses its CSS only) and the READMEs. They are served from the source tree by scripts/browser-check-frontend.sh (or any static
       server). To include them in a local WAR anyway: -Dinkboard.war.excludes=none
     -->
-    <inkboard.war.excludes>editor/tests/**,editor/tests.html,editor/mock-api.js,ui/tests/**,ui/mock/**,ui/core/mock.js,next-*/**,vendor/bootstrap/js/**,**/README.md</inkboard.war.excludes>
+    <inkboard.war.excludes>editor/tests/**,editor/tests.html,editor/mock-api.js,ui/tests/**,ui/mock/**,ui/core/mock.js,vendor/bootstrap/js/**,**/README.md</inkboard.war.excludes>
     <!-- Tomcat of TomEE ${version.tomee} (tomee-project: tomcat.version); compile-only API of the start guard -->
     <version.tomcat>11.0.27</version.tomcat>
   </properties>

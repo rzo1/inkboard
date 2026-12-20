@@ -48,15 +48,6 @@ export const tests = {
     equal(errorMessageKey(mapError(409, { code: 'limit_reached' })), 'error.limit_reached');
     equal(mapError(403, { error: 'csrf_invalid' }).kind, 'csrf', 'accepts {error: code} too');
   },
-  async 'PWA ApiError: a 409 without current is "busy" (retry), with current an edit conflict'() {
-    const { ApiError: PwaError } = await import('../../js/api.js');
-    equal(new PwaError(409, { code: 'conflict', message: 'x' }).code, 'busy');
-    equal(new PwaError(409, { code: 'conflict', current: null }).code, 'conflict');
-    equal(new PwaError(409, { code: 'conflict', current: { conflicts: [] } }).code, 'conflict');
-    equal(new PwaError(503, { code: 'database_unavailable' }).code, 'database_unavailable');
-    equal(new PwaError(409, { code: 'slot_in_use', message: 'x' }).code, 'slot_in_use', 'permanent 409 keeps its code');
-    equal(new PwaError(409, { code: 'limit_reached', message: 'x' }).code, 'limit_reached');
-  },
   'errorMessageKey'() {
     equal(errorMessageKey(new ApiError({ kind: 'conflict' })), 'error.conflict');
     equal(errorMessageKey(null), 'error.unknown');

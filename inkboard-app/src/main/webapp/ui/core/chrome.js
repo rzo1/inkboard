@@ -4,7 +4,7 @@
 // "The layout editor".
 //
 //   import { createChromeHeader } from '../ui/core/chrome.js';
-//   const header = createChromeHeader({ title: t('editor.title'), back: { href: '../ui/#/editor', label: 'Inkboard' } });
+//   const header = createChromeHeader({ title: t('editor.title'), back: { href: '../#/editor', label: 'Inkboard' } });
 //   document.body.prepend(header.element);
 
 import { h, icon, replace } from './dom.js';

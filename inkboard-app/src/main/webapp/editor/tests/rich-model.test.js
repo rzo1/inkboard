@@ -206,18 +206,20 @@ export const tests = {
     deepEqual(scheduleFromForm({ enabled: true, from: '2026-12-24', until: '2026-12-01' }).problems, { 'schedule.until': 'order' });
   },
 
-  async 'every UI string of the messages section exists in German and English'(ctx) {
-    const de = JSON.parse(await ctx.readText('i18n/de.json'));
-    const en = JSON.parse(await ctx.readText('i18n/en.json'));
+  async 'every UI string of the rich-text editor exists in German and English'(ctx) {
+    // the editor lives in messages/rich-editor.js and is used by the admin UI's messages section; its strings are in
+    // ui/messages/messages.<lang>.json (the section's own keys are checked by ui/tests/messages.test.js)
+    const de = JSON.parse(await ctx.readText('ui/messages/messages.de.json'));
+    const en = JSON.parse(await ctx.readText('ui/messages/messages.en.json'));
     const used = new Set();
-    for (const file of ['messages/messages-view.js', 'messages/rich-editor.js', 'js/app.js']) {
+    for (const file of ['messages/rich-editor.js', 'messages/warnings.js', 'messages/schedule.js']) {
       const source = await ctx.readText(file);
-      for (const m of source.matchAll(/t\('((?:messages|nav)\.[\w.]*\w)'/g)) used.add(m[1]);
+      for (const m of source.matchAll(/t\('(messages\.[\w.]*\w)'/g)) used.add(m[1]);
     }
-    for (const prefix of ['messages.day.', 'messages.editor.size.', 'messages.editor.align.', 'messages.schedule.problem.', 'nav.']) {
+    for (const prefix of ['messages.editor.size.', 'messages.editor.align.']) {
       for (const key of Object.keys(de)) if (key.startsWith(prefix)) used.add(key);
     }
-    ok(used.size > 50, 'found the keys');
+    ok(used.size > 8, `found the keys (${used.size})`);
     for (const key of used) {
       ok(typeof de[key] === 'string' && de[key] !== '', `de: ${key}`);
       ok(typeof en[key] === 'string' && en[key] !== '', `en: ${key}`);
@@ -268,7 +270,7 @@ export const tests = {
     deepEqual(clustersOf('nonsense, U+0041'), ['A']);
     // texts, with the real DE and EN message files
     for (const lang of ['de', 'en']) {
-      const bundle = JSON.parse(await ctx.readText(`i18n/${lang}.json`));
+      const bundle = JSON.parse(await ctx.readText(`ui/messages/messages.${lang}.json`));
       const t = (key, params = {}) => {
         ok(typeof bundle[key] === 'string', `${lang} ${key} missing`);
         return bundle[key].replace(/\{(\w+)\}/g, (_, name) => String(params[name]));

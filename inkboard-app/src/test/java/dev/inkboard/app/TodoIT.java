@@ -214,7 +214,7 @@ class TodoIT {
         assertThat(admin.send("DELETE", "/api/admin/todos/" + sharedTodo, null, "If-Match", "\"0\"").statusCode())
                 .as("deleting again is harmless").isEqualTo(204);
 
-        // the admin UI (/ui/) sends the version as a query parameter: its API client sets no custom headers
+        // the admin UI sends the version as a query parameter: its API client sets no custom headers
         String viaQuery = create(todo(null, "Batterien kaufen", null, null));
         assertThat(admin.delete("/api/admin/todos/" + viaQuery + "?version=3").statusCode()).isEqualTo(409);
         assertThat(admin.delete("/api/admin/todos/" + viaQuery + "?version=x").statusCode()).isEqualTo(400);
@@ -248,7 +248,7 @@ class TodoIT {
     @Test
     @Order(7)
     void thePwaHasTheTodoSection() throws Exception {
-        assertThat(server.get("/js/todos.js").statusCode()).isEqualTo(200);
-        assertThat(server.get("/i18n/de.json").body()).contains("\"nav.todos\": \"Aufgaben\"");
+        assertThat(server.get("/ui/sections/todos.js").statusCode()).isEqualTo(200);
+        assertThat(server.get("/ui/messages/common.de.json").body()).contains("\"nav.todos\": \"Aufgaben\"");
     }
 }

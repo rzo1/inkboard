@@ -10,6 +10,17 @@ import { toast } from '../components/toast.js';
 import { applyServerErrors } from '../components/fields.js';
 import { passwordFields, checkPasswordForm, passwordMessages } from './auth.js';
 import { themePreference, setThemePreference } from './theme.js';
+import { installHintKind, isIos, isAndroid, isStandalone, isSecure } from '../../pwa/install.js';
+
+/** How to put Inkboard on the home screen of this device (null: nothing to say, e.g. already a home-screen app). */
+function installHint(t) {
+  if (typeof window === 'undefined') return null;
+  const kind = installHintKind({
+    ios: isIos(navigator), android: isAndroid(navigator), secure: isSecure(window), standalone: isStandalone(window),
+    hasPrompt: false, dismissed: false,
+  });
+  return kind ? t(`account.install.${kind === 'ios' ? 'ios' : 'android'}`) : null;
+}
 
 /** "Mehr": all groups of the IA as grouped lists with coloured icon tiles. */
 export function renderMore(ctx) {
@@ -65,6 +76,10 @@ export function renderAccount(ctx, actions) {
       children: list([{ title: t('auth.logout'), danger: true, onClick: () => actions.logout(), attrs: { id: 'account-logout' } }]),
     }),
   );
+  const hint = installHint(t);
+  if (hint) {
+    body.append(group({ id: 'account-install', children: list([{ title: t('account.install.title'), sub: hint, icon: { name: 'phone', tone: 'accent' } }]) }));
+  }
 }
 
 /** Voluntary password change in a sheet. */

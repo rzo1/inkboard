@@ -1,6 +1,7 @@
 // PWA screens of the final screenshot gallery (M9) against a RUNNING, FRESH Inkboard: seeds the demo household
-// through the admin API and takes the screens at the Pixel 6a and iPhone 17 Pro Max viewports over plain HTTP
-// (insecure context, like http://truenas:8080), in German and English, into target/gallery/final/pwa/.
+// through the admin API and takes the screens of the admin UI (served at /) and the layout editor at the Pixel 6a and
+// iPhone 17 Pro Max viewports over plain HTTP (insecure context, like http://truenas:8080), in German and English,
+// light and dark, into target/gallery/final/pwa/ (<viewport>-<screen>-<lang>[-dark].png).
 // No npm: Chrome over the DevTools protocol (scripts/lib/browser.mjs).
 //
 //   node [--experimental-websocket] scripts/gallery-pwa.mjs <base url> <bootstrap password>
@@ -282,22 +283,29 @@ let galleryPage = null;
 
 // ------------------------------------------------------------------ screens
 
+const ready = (route, extra = 'true') => `document.body.dataset.ready === '1' && document.body.dataset.route === ${JSON.stringify(route)} && !document.querySelector('#ui-view .ui-skeleton') && (${extra})`;
+const viewText = (text) => `document.getElementById('ui-view')?.textContent.includes(${JSON.stringify(text)})`;
 const SCREENS = [
-  ['targets', '#/targets', `document.querySelector('#app')?.textContent.includes('Küche')`],
-  ['status', '#/status', `document.querySelectorAll('.status-device').length >= 2`],
-  ['meals', '#/meals', `document.querySelector('#app')?.textContent.includes('Maultaschen')`],
-  ['todos', '#/todos', `document.querySelector('#app')?.textContent.includes('Zahnarzttermin')`],
-  ['messages', '#/messages', `document.querySelector('#app')?.textContent.includes('Danke Anna')`],
-  ['transit', '#/transit', `document.querySelector('#app')?.textContent.includes('Ben: Stuttgart')`],
-  ['photos', '#/photos', `document.querySelectorAll('.photo-card img.photo-thumb').length >= 3 && [...document.querySelectorAll('.photo-card img.photo-thumb')].every((i) => i.complete && i.naturalWidth > 0)`],
-  ['settings', '#/settings', `document.querySelector('#app form, #app section, #app .card')`],
+  ['start', '#/start', ready('start', viewText('Küche'))],
+  ['meals', '#/meals', ready('meals', viewText('Maultaschen'))],
+  ['todos', '#/todos', ready('todos', viewText('Zahnarzttermin'))],
+  ['devices', '#/devices', ready('devices', viewText('Küche'))],
+  ['device', (s) => `#/devices/${encodeURIComponent(s.kitchen.id)}`, (s) => ready(`devices/${s.kitchen.id}`, `document.querySelector('.devices-preview-img')?.naturalWidth > 0`)],
+  ['more', '#/more', ready('more')],
+  ['calendar', '#/calendar', ready('calendar')],
+  ['weather', '#/weather', ready('weather')],
+  ['transit', '#/transit', ready('transit', viewText('Ben: Stuttgart'))],
+  ['messages', '#/messages', ready('messages', viewText('Danke Anna'))],
+  ['photos', '#/photos', ready('photos', `[...document.querySelectorAll('#ui-view img')].filter((i) => i.complete && i.naturalWidth > 0).length >= 3`)],
+  ['settings', '#/settings', ready('settings')],
+  ['sources', '#/settings/sources', ready('settings/sources')],
 ];
 
 const stubs = await startStubs();
 let seeded = null;
 
 await runViewports(OUT, async (page, vp) => {
-  const { evaluate, waitFor, shot, navigate, login, layout, first } = page;
+  const { evaluate, waitFor, shot, navigate, login, layout, send, first } = page;
   const api = (method, apiPath, body, headers) => evaluate(method === 'GET_IMAGE'
     ? `(async () => { const r = await fetch('/api' + ${JSON.stringify(apiPath)}); return { status: r.status }; })()`
     : `__api(${JSON.stringify(method)}, ${JSON.stringify(apiPath)}, ${JSON.stringify(body)}, ${JSON.stringify(headers ?? {})})`);
@@ -313,40 +321,49 @@ await runViewports(OUT, async (page, vp) => {
     await sleep(4000);
   }
 
+  const scheme = async (dark) => {
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }] });
+    await evaluate(`localStorage.removeItem('inkboard.theme'); true`);
+  };
+
   for (const lang of ['de', 'en']) {
-    // login screen: signed out
-    await navigate(`${BASE}/`);
-    await api('POST', '/admin/logout');
-    await language(lang);
-    await navigate(`${BASE}/?gallery=${vp.name}-${lang}#/targets`);
-    await waitFor(`document.querySelector('input[type=password]')`);
-    await sleep(300);
-    await layout('login ' + lang);
-    await shot(`login-${lang}`, SHOT);
-    await login(BASE, PASSWORD);
-    await language(lang);
+    for (const dark of [false, true]) {
+      const suffix = `${lang}${dark ? '-dark' : ''}`;
+      await scheme(dark);
+      // login screen: signed out
+      await navigate(`${BASE}/`);
+      await api('POST', '/admin/logout');
+      await language(lang);
+      await navigate(`${BASE}/?gallery=${vp.name}-${suffix}#/start`);
+      await waitFor(`document.querySelector('#ui-auth:not([hidden]) input[type=password]')`);
+      await sleep(300);
+      await layout('login ' + suffix);
+      await shot(`login-${suffix}`, SHOT);
+      await login(BASE, PASSWORD);
+      await language(lang);
 
-    for (const [name, hash, ready] of SCREENS) {
-      // the home-screen hint shows on the targets screen only (dismissed for the others)
-      await evaluate(name === 'targets' ? `localStorage.removeItem('inkboard.installHint.dismissed'); true`
-        : `localStorage.setItem('inkboard.installHint.dismissed', '1'); true`);
-      await navigate(`${BASE}/?gallery=${vp.name}-${lang}-${name}${hash}`);
-      await waitFor(ready, 20000);
+      for (const [name, hash, isReady] of SCREENS) {
+        const h = typeof hash === 'function' ? hash(seeded) : hash;
+        await navigate(`${BASE}/?gallery=${vp.name}-${suffix}-${name}${h}`);
+        await waitFor(typeof isReady === 'function' ? isReady(seeded) : isReady, 20000);
+        await sleep(800);
+        await layout(`${name} ${suffix}`);
+        await shot(`${name}-${suffix}`, SHOT);
+      }
+
+      // layout editor with the live preview of the morning page, then its playlist tab
+      await navigate(`${BASE}/editor/index.html?target=${encodeURIComponent(seeded.kitchen.id)}&page=${encodeURIComponent(seeded.morning.id)}`);
+      await waitFor(`document.body.dataset.ready === '1'`, 20000);
+      await waitFor(`document.querySelector('.page-preview-img')?.naturalWidth > 0`, 30000);
       await sleep(800);
-      await layout(`${name} ${lang}`);
-      await shot(`${name}-${lang}`, SHOT);
+      await layout(`editor ${suffix}`);
+      await shot(`editor-${suffix}`, SHOT);
+      await evaluate(`document.getElementById('tab-playlist').click(); true`);
+      await waitFor(`document.querySelectorAll('.playlist-entry').length >= 4`);
+      await sleep(800);
+      await shot(`playlist-${suffix}`, SHOT);
     }
-
-    // layout editor with the live preview of the morning page, then its playlist tab
-    await navigate(`${BASE}/editor/index.html?target=${encodeURIComponent(seeded.kitchen.id)}&page=${encodeURIComponent(seeded.morning.id)}`);
-    await waitFor(`document.body.dataset.ready === '1'`, 20000);
-    await waitFor(`document.querySelector('.page-preview-img')?.naturalWidth > 0`, 30000);
-    await sleep(800);
-    await shot(`editor-${lang}`, SHOT);
-    await evaluate(`document.getElementById('tab-playlist').click(); true`);
-    await waitFor(`document.querySelectorAll('.playlist-entry').length >= 4`);
-    await sleep(800);
-    await shot(`playlist-${lang}`, SHOT);
   }
+  await scheme(false);
   await language('de');
 }, PHONES);

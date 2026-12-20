@@ -265,6 +265,26 @@ export const tests = {
       }
     }
   },
+  async 'the admin UI is served at /: index.html is its shell, the old /ui/ address only redirects'(ctx) {
+    const shell = await ctx.readText('index.html');
+    ok(shell.includes('<script type="module" src="/ui/app.js"></script>'), 'index.html starts ui/app.js');
+    ok(shell.includes('<link rel="manifest" href="/manifest.webmanifest">'), 'one manifest');
+    ok(/<meta name="apple-mobile-web-app-capable" content="yes">/.test(shell) && /apple-touch-icon/.test(shell), 'home-screen web clip');
+    ok(/viewport-fit=cover/.test(shell), 'safe areas');
+    for (const [media, paper] of [['(prefers-color-scheme: light)', themeColor(false)], ['(prefers-color-scheme: dark)', themeColor(true)]]) {
+      ok(shell.includes(`<meta name="theme-color" content="${paper}" media="${media}">`), `theme-color ${media}`);
+    }
+    ok(!/<script>(?!<)/.test(shell), 'no inline script (CSP)');
+    const stub = await ctx.readText('ui/index.html');
+    ok(stub.includes('src="redirect.js"') && !stub.includes('app.js'), 'ui/index.html only redirects');
+    const redirect = await ctx.readText('ui/redirect.js');
+    ok(redirect.includes('location.replace(') && redirect.includes('location.search') && redirect.includes('location.hash'), 'query and hash are kept');
+    const manifest = JSON.parse(await ctx.readText('manifest.webmanifest'));
+    equal(manifest.start_url, '/');
+    equal(manifest.theme_color, themeColor(false));
+    equal(manifest.background_color, themeColor(false));
+    ok(manifest.shortcuts.every((s) => !/#\/(status|targets|calendars)\b/.test(s.url)), 'shortcuts use the new routes');
+  },
   async 'the theme-color metas follow the chosen theme with the paper colours of tokens.css'(ctx) {
     const tokens = await ctx.readText('ui/tokens.css');
     const papers = [...tokens.matchAll(/--ui-paper:\s*(#[0-9a-f]{6})/gi)].map((m) => m[1].toLowerCase());
@@ -278,14 +298,14 @@ export const tests = {
     deepEqual(selectorsFailing(css, (sel) => /^\.ui-chrome(?![\w-])/.test(sel)), []);
     deepEqual(selectorsFailing('.ui-chrome .x { } .btn { } .ui-chromex { }', (sel) => /^\.ui-chrome(?![\w-])/.test(sel)), ['.btn', '.ui-chromex']);
   },
-  async 'the layout editor never loads Bootstrap or the shell CSS, and /ui/ never loads the editor CSS'(ctx) {
+  async 'the layout editor never loads Bootstrap or the shell CSS, and the admin UI never loads the editor CSS'(ctx) {
     const editor = await ctx.readText('editor/index.html');
     const links = [...editor.matchAll(/<(?:link|script)\b[^>]*(?:href|src)="([^"]+)"/g)].map((m) => m[1]);
     for (const l of links) {
       ok(!/bootstrap(?:\.min)?\.(?:css|js)/.test(l), `editor/index.html loads ${l}`);
       ok(!/ui\/(?:theme|shell|components)\.css$/.test(l), `editor/index.html loads ${l} (only ui/tokens.css and ui/chrome.css are allowed)`);
     }
-    for (const f of ['ui/index.html', 'ui/app.js', 'ui/theme.css', 'ui/shell.css', 'ui/components.css']) {
+    for (const f of ['index.html', 'ui/app.js', 'ui/theme.css', 'ui/shell.css', 'ui/components.css']) {
       ok(!(await ctx.readText(f)).includes('editor.css'), `${f} references editor.css`);
     }
   },

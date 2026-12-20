@@ -198,7 +198,7 @@ export default {
           if (!hd.back) c.fail(`${where}: no back link on the phone`);
           else {
             if (hd.back.text !== hd.target) c.fail(`${where}: back link "${hd.back.text}", expected the device name`);
-            if (!hd.back.href.startsWith('../ui/') || !hd.back.href.endsWith(devicePath)) c.fail(`${where}: back link to ${hd.back.href}`);
+            if (!/^\.\.\/[?#]/.test(hd.back.href) || !hd.back.href.endsWith(devicePath)) c.fail(`${where}: back link to ${hd.back.href}`);
             if (c.mock && !hd.back.href.includes('mock=1')) c.fail(`${where}: back link leaves mock mode: ${hd.back.href}`);
           }
           if (hd.rail) c.fail(`${where}: rail on the phone`);
@@ -277,7 +277,7 @@ export default {
       await page.evaluate(`document.querySelector('${link}').click(), true`);
       await page.waitFor("!!document.querySelector('dialog.ib-dialog[open]')");
       await page.evaluate("[...document.querySelectorAll('dialog.ib-dialog[open] button')].find((b) => b.textContent === 'Verwerfen').click(), true");
-      await page.waitFor("location.pathname === '/ui/' && document.body.dataset.ready === '1'", 15000).catch(() => c.fail(`${where}: "Verwerfen" did not open the admin UI`));
+      await page.waitFor("location.pathname === '/' && document.body.dataset.ready === '1'", 15000).catch(() => c.fail(`${where}: "Verwerfen" did not open the admin UI`));
       const at = await page.evaluate('location.search + location.hash');
       if (!/mock=1/.test(at) || !/#\/devices\/t1$/.test(at)) c.fail(`${where}: left to ${at}, expected the device detail in mock mode`);
 

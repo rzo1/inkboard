@@ -3,6 +3,7 @@
 // NOTICE), shown as plain text inside the app so they work offline and over plain HTTP.
 
 import { h, group, list, loadInto, hasKey, fetchRaw } from '../../components/index.js';
+import { LOGO } from '../../core/dom.js';
 import { LICENSE_DOCUMENTS } from './model.js';
 
 /** '#/settings/about' */
@@ -12,7 +13,7 @@ export async function aboutPage(ctx) {
     const licenses = LICENSE_DOCUMENTS.filter((id) => (about.licenses ?? LICENSE_DOCUMENTS).includes(id));
     body.append(
       h('div', { class: 'settings-about-head' },
-        h('img', { class: 'settings-logo', src: '../icons/icon.svg', alt: ctx.t('settings.about.logoAlt'), width: 88, height: 88 }),
+        h('img', { class: 'settings-logo', src: LOGO, alt: ctx.t('settings.about.logoAlt'), width: 88, height: 88 }),
         h('p', { class: 'settings-about-name', text: 'Inkboard' }),
         h('p', { class: 'settings-about-tagline ui-muted', text: ctx.t('settings.about.tagline') })),
       group({

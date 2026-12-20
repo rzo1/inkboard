@@ -208,7 +208,8 @@ async function viewport(cdp, vp, outDir, index, check, consoleErrors = true) {
   /** Layout checks common to every page: insecure context, no horizontal overflow, header below the safe area. */
   const layout = async (label) => {
     const result = await evaluate(`(() => {
-      const bar = document.querySelector('.bar');
+      // the header that must clear the status bar: the admin UI's app bar, the login card, the editor's chrome header
+      const bar = document.querySelector('#ui-shell:not([hidden]) #ui-appbar') || document.querySelector('#ui-auth:not([hidden])') || document.querySelector('.ui-chrome');
       const style = bar ? getComputedStyle(bar) : null;
       // the inset the browser applies (emulated by Emulation.setSafeAreaInsetsOverride where Chrome supports it)
       const probe = document.createElement('div');

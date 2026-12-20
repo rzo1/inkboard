@@ -2,7 +2,7 @@
 // Full-screen views render into #ui-auth (outside the shell); the re-login dialog keeps the current page and its
 // unsaved inputs underneath.
 
-import { h, replace } from './dom.js';
+import { h, replace, LOGO } from './dom.js';
 import { field, validateForm, wireValidation, applyServerErrors, formAlert, errorText } from '../components/fields.js';
 import { segmented } from '../components/choice.js';
 import { openSheet } from '../components/sheet.js';
@@ -11,7 +11,7 @@ export const MIN_PASSWORD = 8;
 
 function brand(t) {
   return h('div', { class: 'ui-auth-brand' },
-    h('img', { src: '../icons/icon.svg', alt: '', width: 64, height: 64 }),
+    h('img', { src: LOGO, alt: '', width: 64, height: 64 }),
     h('span', { class: 'ui-auth-name', text: 'Inkboard' }),
     h('span', { class: 'ui-auth-tagline', text: t('auth.tagline') }));
 }

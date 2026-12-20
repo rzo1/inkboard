@@ -9,8 +9,8 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#f4f4f2",
-  "theme_color": "#222222",
+  "background_color": "#f6f3ec",
+  "theme_color": "#f6f3ec",
   "categories": ["productivity", "utilities"],
   "icons": [
     {"src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"},
@@ -20,7 +20,9 @@
     {"src": "/pwa/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
   ],
   "shortcuts": [
-    {"name": "Layout-Editor", "short_name": "Editor", "url": "/editor/", "icons": [{"src": "/icons/icon-192.png", "sizes": "192x192"}]},
-    {"name": "Status", "url": "/#/status", "icons": [{"src": "/icons/icon-192.png", "sizes": "192x192"}]}
+    {"name": "Essensplan", "short_name": "Essen", "url": "/#/meals", "icons": [{"src": "/icons/icon-192.png", "sizes": "192x192"}]},
+    {"name": "Aufgaben", "url": "/#/todos", "icons": [{"src": "/icons/icon-192.png", "sizes": "192x192"}]},
+    {"name": "Geräte", "url": "/#/devices", "icons": [{"src": "/icons/icon-192.png", "sizes": "192x192"}]},
+    {"name": "Layout-Editor", "short_name": "Editor", "url": "/editor/", "icons": [{"src": "/icons/icon-192.png", "sizes": "192x192"}]}
   ]
 }

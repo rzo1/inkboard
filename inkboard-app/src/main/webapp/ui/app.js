@@ -1,9 +1,9 @@
-// Entry point of the admin UI (/ui/): i18n, API client (real server, or the mock with ?mock=1), session (login,
+// Entry point of the admin UI (served at /, index.html): i18n, API client (real server, or the mock with ?mock=1), session (login,
 // forced password change, expiry), shell and router. Sections live in ui/sections/ and are loaded on demand.
 
-import { createApi } from '../lib/api.js';
+import { createApi, safeNextPath } from '../lib/api.js';
 import { createUiI18n } from './core/i18n.js';
-import { createRouter, resolve, matchRoutes } from './core/router.js';
+import { createRouter, resolve, matchRoutes, legacyRedirect, nextTarget } from './core/router.js';
 import { createShell } from './core/shell.js';
 import { createPageContext } from './core/page.js';
 import { renderLogin, renderPasswordChange, renderStarting, reloginDialog } from './core/auth.js';
@@ -18,6 +18,18 @@ import { h } from './core/dom.js';
 
 const params = new URLSearchParams(location.search);
 const MOCK = params.get('mock') === '1';
+/**
+ * '?next=' of a page outside the shell that sent a signed-out user here (the layout editor: lib/api.js
+ * defaultLoginRedirect): after the login it gets the user back. Same-origin paths only (safeNextPath).
+ */
+const NEXT = nextTarget(location.search, safeNextPath);
+
+/** Leaves for `next` once signed in; true when the page is being left. */
+function followNext() {
+  if (!NEXT) return false;
+  location.replace(NEXT);
+  return true;
+}
 const doc = document;
 const authRoot = doc.getElementById('ui-auth');
 const shellRoot = doc.getElementById('ui-shell');
@@ -146,7 +158,7 @@ function showLogin(expired = false) {
       const s = await app.api.login('admin', password);
       app.session = s;
       if (s.passwordChangeRequired) showPasswordChange();
-      else await showShell();
+      else if (!followNext()) await showShell();
     },
   });
   show('auth');
@@ -161,6 +173,7 @@ function showPasswordChange() {
     i18n,
     onChange: async (current, next) => {
       app.session = await app.api.request('POST', '/api/admin/password', { body: { currentPassword: current, newPassword: next } });
+      if (followNext()) return;
       await showShell();
       toast(i18n.t('auth.password.changed'), { kind: 'success' });
     },
@@ -309,6 +322,8 @@ async function showShell() {
     app.router = createRouter({
       resolve: (hash) => resolve(hash, { sections: SECTIONS, core: CORE_ROUTES, fallback: DEFAULT_ROUTE }),
       render,
+      // bookmarks and home-screen clips of the old admin app (#/targets, #/status, #/meals/<week>, …)
+      redirect: (hash) => legacyRedirect(hash, SECTIONS),
       // a sheet with typed input counts as unsaved changes: Back / the edge swipe asks before it drops them
       blocked: () => hasDirtySheet(doc),
       confirmLeave: async () => {
@@ -351,6 +366,13 @@ async function boot() {
     onPasswordChangeRequired,
   });
   app.data = createDataCache();
+  // offline shell and updates: only in a secure context (HTTPS behind a proxy, localhost); over plain HTTP on the LAN
+  // registerServiceWorker returns without doing anything
+  if (!app.mock) {
+    import('../pwa/install.js').then(({ registerServiceWorker }) => registerServiceWorker('/sw.js', '/', {
+      onUpdateAvailable: (apply) => toast(i18n.t('common.update.available'), { action: { label: i18n.t('common.update.reload'), run: apply } }),
+    })).catch(() => {});
+  }
   doc.getElementById('ui-skip').addEventListener('click', () => doc.getElementById('ui-main').focus());
   i18n.onChange(() => i18n.apply(doc));
 
@@ -367,7 +389,7 @@ async function boot() {
   app.session = session;
   if (!session.authenticated) showLogin();
   else if (session.passwordChangeRequired) showPasswordChange();
-  else await showShell();
+  else if (!followNext()) await showShell();
 }
 
 boot().catch((e) => {

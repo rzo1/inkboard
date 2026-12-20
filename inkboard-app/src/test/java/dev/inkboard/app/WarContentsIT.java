@@ -25,11 +25,13 @@ class WarContentsIT {
             // files only: an excluded tree may leave an empty directory entry behind in builds without clean
             names = zip.stream().filter(e -> !e.isDirectory()).map(ZipEntry::getName).toList();
         }
-        assertThat(names).contains("ui/index.html", "ui/app.js", "ui/core/router.js",
+        assertThat(names).contains("index.html", "ui/index.html", "ui/redirect.js", "ui/app.js", "ui/core/router.js",
+                "manifest.webmanifest", "sw.js",
                 "vendor/bootstrap/css/bootstrap.min.css", "vendor/bootstrap-icons/sprite.svg");
         assertThat(names).filteredOn(n -> n.startsWith("next-native/") || n.startsWith("next-calm/")
                         || n.startsWith("vendor/bootstrap/js/") || n.startsWith("ui/tests/")
-                        || n.startsWith("ui/mock/") || n.equals("ui/core/mock.js")
+                        || n.startsWith("ui/mock/") || n.equals("ui/core/mock.js") || n.startsWith("js/") || n.startsWith("css/")
+                        || n.startsWith("i18n/") || n.equals("pwa/manifest.webmanifest")
                         || n.equals("editor/mock-api.js") || n.startsWith("editor/tests/"))
                 .isEmpty();
         assertThat(Files.size(war)).isPositive();

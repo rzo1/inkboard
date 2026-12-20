@@ -4,7 +4,7 @@
 // For the Pixel 6a (412x915) and iPhone 17 Pro Max (440x956) viewports, plus desktop:
 //  1. logs in (on a fresh installation: changes the bootstrap password first) and seeds two persons, a target
 //     "Küche (Editor-Check)" with a demo page "Morgen" (widgets of all modules) and a page per viewport,
-//  2. opens the editor from the PWA's target list ("Layout und Seiten bearbeiten"),
+//  2. opens the editor from the admin UI's device detail (#/devices/<id>, "Layout bearbeiten"),
 //  3. checks the palette (every widget type of the server, grouped by module with translated headings) and the
 //     generic config form of every type (no unsupported field type, person and multi-person pickers present),
 //  4. adds widgets through the palette (the bottom sheet on phones), edits a config field, saves, and checks the
@@ -227,8 +227,8 @@ async function runViewport(cdp, vp, first) {
   const problems = [];
   const files = [];
   try {
-    await page.send('Page.navigate', { url: `${BASE}/index.html` });
-    await page.waitFor(`document.readyState === 'complete' && document.getElementById('app').childElementCount > 0`);
+    await page.send('Page.navigate', { url: `${BASE}/` });
+    await page.waitFor(`document.readyState === 'complete' && document.body.dataset.ready === '1'`, 20000);
     if (await page.evaluate('window.isSecureContext')) problems.push('expected a non-secure context (plain HTTP)');
     await page.evaluate(`localStorage.setItem('inkboard.language', 'de'); localStorage.removeItem('inkboard.editor.last')`);
     await login(page);
@@ -248,11 +248,12 @@ async function runViewport(cdp, vp, first) {
       if (r.status !== 200) throw new Error(`storing V7 playlist fields: HTTP ${r.status} ${JSON.stringify(r.body)}`);
     }
 
-    // 1. from the PWA's target list into the editor
-    await page.send('Page.navigate', { url: `${BASE}/index.html?loaded=${Date.now()}#/targets` });
-    await page.waitFor(`[...document.querySelectorAll('a.button-link')].some((a) => a.href.includes(${JSON.stringify(encodeURIComponent(targetId))}))`);
-    const href = await page.evaluate(`[...document.querySelectorAll('a.button-link')].find((a) => a.href.includes(${JSON.stringify(encodeURIComponent(targetId))})).href`);
-    const navLink = await page.evaluate(`!!document.querySelector('nav a[data-page=editor]')`);
+    // 1. from the admin UI's device detail into the editor
+    const editorLink = `[...document.querySelectorAll('#ui-view a[href*="editor/index.html?"]')].find((a) => new URL(a.href).searchParams.get('target') === ${JSON.stringify(String(targetId))} && !new URL(a.href).searchParams.has('page'))`;
+    await page.send('Page.navigate', { url: `${BASE}/?loaded=${Date.now()}#/devices/${encodeURIComponent(targetId)}` });
+    await page.waitFor(`!!${editorLink}`, 20000);
+    const href = await page.evaluate(`${editorLink}.href`);
+    const navLink = await page.evaluate(`!!document.querySelector('#ui-sidebar a[href$="#/editor"]')`);
     if (!navLink) problems.push('nav: no link to the layout editor');
     await page.send('Page.navigate', { url: `${href}&page=${encodeURIComponent(morning.id)}` });
     await page.waitFor(`document.body.dataset.ready === '1'`, 20000);

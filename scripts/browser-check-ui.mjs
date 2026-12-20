@@ -1,4 +1,4 @@
-// Headless check of the admin UI (/ui/) at Pixel 6a, iPhone 17 Pro Max and desktop, light and dark.
+// Headless check of the admin UI (served at /) at Pixel 6a, iPhone 17 Pro Max and desktop, light and dark.
 //
 //   scripts/browser-check-ui.sh [--only shell,meals] [--no-shots] [--base http://localhost:8080 --password …]
 //
@@ -14,7 +14,9 @@
 // violations, missing i18n keys, horizontal overflow, safe areas (app bar, tab bar, large title), Bootstrap's default
 // blue anywhere, WCAG audit (contrast, accessible names, 44 px targets, duplicate ids, img alt). Screenshots go to
 // target/ui-shots/<id>/<viewport>-<scheme>-<label>.png, the full report to target/ui-shots/report.json.
-// Finally the browser test page ui/tests/index.html runs once per viewport (DOM tests included).
+// Finally the browser test pages run once per viewport (DOM tests included): ui/tests/index.html (core + sections) and
+// editor/tests.html (layout editor, lib/, pwa/, messages/ suites). Plus: the old address /ui/ redirects to / with its
+// query and hash, and old deep links (#/targets, #/status) land on their new routes.
 import { createServer } from 'node:http';
 import { readFile, readdir, stat, writeFile, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -247,7 +249,7 @@ const failed = await runViewports(OUT, async (page, vp) => {
         const query = new URLSearchParams(spec.query ?? '');
         if (MOCK) query.set('mock', '1');
         query.set('_', String(++counter)); // a new document per page (the mock keeps its state in memory)
-        const url = `${base}/ui/?${query}${spec.hash ?? ''}`;
+        const url = `${base}/?${query}${spec.hash ?? ''}`;
         await page.send('Page.navigate', { url });
         try {
           await page.waitFor('document.readyState === "complete" && document.body.dataset.ready === "1"', spec.timeout ?? 15000);
@@ -296,10 +298,45 @@ const failed = await runViewports(OUT, async (page, vp) => {
     }
     if (mod.check) {
       try {
-        await mod.check(page, { fail: (m) => page.errors.push(`${mod.id}/check: ${m}`), vp, base, mock: MOCK, url: (hash, q = '') => `${base}/ui/?${MOCK ? 'mock=1&' : ''}${q}&_=${++counter}${hash}` });
+        await mod.check(page, { fail: (m) => page.errors.push(`${mod.id}/check: ${m}`), vp, base, mock: MOCK, url: (hash, q = '') => `${base}/?${MOCK ? 'mock=1&' : ''}${q}&_=${++counter}${hash}` });
       } catch (e) {
         page.errors.push(`${mod.id}/check: ${String(e.message ?? e).split('\n')[0]}`);
       }
+    }
+  }
+
+  // the switch-over from the old admin app: /ui/ redirects to /, old deep links reach the new routes
+  if (!ONLY || ONLY.includes('redirects')) {
+    const cases = [
+      [`/ui/?${MOCK ? 'mock=1&' : ''}_=${++counter}#/meals`, '/', '#/meals'],
+      [`/?${MOCK ? 'mock=1&' : ''}_=${++counter}#/targets`, '/', '#/devices'],
+      [`/?${MOCK ? 'mock=1&' : ''}_=${++counter}#/status`, '/', '#/settings/sources'],
+      [`/?${MOCK ? 'mock=1&' : ''}_=${++counter}#/calendars`, '/', '#/calendar'],
+    ];
+    for (const [from, pathname, hash] of cases) {
+      await page.send('Page.navigate', { url: `${base}${from}` });
+      try {
+        await page.waitFor(`location.pathname === ${JSON.stringify(pathname)} && location.hash === ${JSON.stringify(hash)} && document.body.dataset.ready === '1'`, 15000);
+        if (MOCK && !(await page.evaluate("location.search.includes('mock=1')"))) page.errors.push(`redirects: ${from} dropped ?mock=1`);
+      } catch {
+        const at = await page.evaluate('location.pathname + location.search + location.hash').catch(() => '?');
+        page.errors.push(`redirects: ${from} should reach ${pathname}${hash}, is at ${at}`);
+      }
+    }
+  }
+
+  // the layout editor's browser test page (lib/, pwa/, messages/ and editor suites; was browser-check-frontend step 1)
+  if (MOCK && (!ONLY || ONLY.includes('tests'))) {
+    await page.send('Page.navigate', { url: `${base}/editor/tests.html?_=${++counter}` });
+    try {
+      await page.waitFor('window.__testResults !== undefined', 60000);
+      const r = await page.evaluate('window.__testResults');
+      report.tests[`editor-${vp.name}`] = r;
+      if (r.failed) r.failures.forEach((f) => page.errors.push(`editor/tests: ${typeof f === 'string' ? f : JSON.stringify(f)}`));
+      if (r.secureContext) page.errors.push('editor/tests: expected a non-secure context (plain HTTP)');
+      console.log(`   editor/tests ${vp.name}: ${r.passed} passed, ${r.failed} failed, ${r.skipped} skipped`);
+    } catch (e) {
+      page.errors.push(`editor/tests: ${e.message}`);
     }
   }
 

@@ -81,14 +81,14 @@ export const tests = {
   'chrome-nav: links back into the admin UI keep the mock/theme/lang flags'() {
     equal(carryQuery('?mock=1&target=t1&page=pg1&theme=dark&lang=en&latency=20'), '?mock=1&theme=dark&lang=en');
     equal(carryQuery(''), '');
-    equal(uiHref('devices'), '../ui/#/devices');
-    equal(deviceHref('t 1', '?mock=1'), '../ui/?mock=1#/devices/t%201');
-    equal(deviceHref(null), '../ui/#/devices');
+    equal(uiHref('devices'), '../#/devices');
+    equal(deviceHref('t 1', '?mock=1'), '../?mock=1#/devices/t%201');
+    equal(deviceHref(null), '../#/devices');
   },
 
   'chrome-nav: header model for the phone back link, breadcrumb and titles'() {
     const m = headerModel({ target: { id: 't1', name: 'Küche' }, tab: 'layout' }, et, '?mock=1');
-    deepEqual(m.back, { href: '../ui/?mock=1#/devices/t1', label: 'Küche', ariaLabel: 'Zurück zu Küche' });
+    deepEqual(m.back, { href: '../?mock=1#/devices/t1', label: 'Küche', ariaLabel: 'Zurück zu Küche' });
     deepEqual(m.crumbs.map((c) => c.label), ['Geräte', 'Küche', 'Layout']);
     equal(m.crumbs[2].current, true);
     equal(m.title, 'Layout-Editor: Küche');
@@ -96,7 +96,7 @@ export const tests = {
     const s = headerModel({ target: { id: 't1', name: 'Küche' }, tab: 'playlist' }, et);
     equal(s.crumbs[2].label, 'Zeitplan');
     const none = headerModel({ target: null, tab: 'layout' }, et);
-    deepEqual(none.back, { href: '../ui/#/devices', label: 'Geräte', ariaLabel: 'Zurück zu den Geräten' });
+    deepEqual(none.back, { href: '../#/devices', label: 'Geräte', ariaLabel: 'Zurück zu den Geräten' });
     deepEqual(none.crumbs.map((c) => c.label), ['Geräte', 'Layout']);
   },
 
@@ -105,7 +105,7 @@ export const tests = {
     const items = groups.flatMap((g) => g.items);
     deepEqual(items.map((i) => i.id), SECTIONS.map((s) => s.id));
     deepEqual(items.filter((i) => i.current).map((i) => i.id), ['editor']);
-    equal(items.find((i) => i.id === 'meals').href, '../ui/?mock=1#/meals');
+    equal(items.find((i) => i.id === 'meals').href, '../?mock=1#/meals');
     ok(items.every((i) => i.labelKey && i.icon));
   },
 

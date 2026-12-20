@@ -7,7 +7,7 @@ const needsDom = () => {
 
 export const tests = {
   async 'insecure Basic auth: an http:// URL with a user name or password, never https or without credentials'() {
-    const { insecureBasicAuth } = await import('../../js/calendars.js');
+    const { insecureBasicAuth } = await import('../../ui/sections/calendar/model.js');
     equal(insecureBasicAuth('http://cal.example/a.ics', 'anna', false), true);
     equal(insecureBasicAuth(' HTTP://cal.example/a.ics', '', true), true);
     equal(insecureBasicAuth('http://cal.example/a.ics', '  ', false), false);
@@ -16,10 +16,16 @@ export const tests = {
     equal(insecureBasicAuth('', 'anna', true), false);
   },
 
-  async 'the two web app manifests are the same document'(ctx) {
-    const root = await ctx.readText('manifest.webmanifest');
-    const editor = await ctx.readText('pwa/manifest.webmanifest');
-    equal(JSON.stringify(JSON.parse(editor)), JSON.stringify(JSON.parse(root)));
+  async 'one web app manifest: no second copy under pwa/ that could drift'(ctx) {
+    let second = null;
+    try {
+      second = await ctx.readText('pwa/manifest.webmanifest');
+    } catch {
+      second = null;
+    }
+    equal(second, null, 'pwa/manifest.webmanifest is gone');
+    const root = JSON.parse(await ctx.readText('manifest.webmanifest'));
+    equal(root.start_url, '/');
   },
 
   async 'h() style objects set custom properties and plain properties'() {
@@ -30,59 +36,27 @@ export const tests = {
     equal(node.style.color, 'red');
   },
 
-  async 'rate limited: login text for auth forms, request text elsewhere, seconds only with Retry-After'() {
-    needsDom();
-    const { setLanguage } = await import('../../js/i18n.js');
-    const { errorText } = await import('../../js/views.js');
-    const stored = localStorage.getItem('inkboard.language');
-    // js/i18n.js loads 'i18n/<lang>.json' relative to the shell; the test page lives in editor/
-    const realFetch = window.fetch;
-    window.fetch = (url, init) => realFetch(String(url).startsWith('i18n/') ? '../' + url : url, init);
-    try {
-      await setLanguage('de');
-      const limited = (retryAfter) => ({ code: 'rate_limited', fields: {}, retryAfter });
-      equal(errorText(limited(null)), 'Zu viele Anfragen. Bitte gleich noch einmal versuchen.');
-      equal(errorText(limited('7')), 'Zu viele Anfragen. Bitte in 7 Sekunden erneut versuchen.');
-      equal(errorText(limited('30'), { auth: true }), 'Zu viele Fehlversuche. Bitte in 30 Sekunden erneut versuchen.');
-      equal(errorText(limited(null), { auth: true }), 'Zu viele Fehlversuche. Bitte später erneut versuchen.');
-      await setLanguage('en');
-      equal(errorText(limited(null)), 'Too many requests. Please try again in a moment.');
-      equal(errorText(limited('5'), { auth: true }), 'Too many failed attempts. Please try again in 5 seconds.');
-      ok(!errorText(limited(undefined)).includes('?'), 'no "?" placeholder');
-    } finally {
-      await setLanguage(stored || 'de');
-      window.fetch = realFetch;
+  async 'rate limited: login text for auth forms, request text elsewhere, seconds only with Retry-After'(ctx) {
+    // ported to the admin UI under ui/ (core/auth.js loginErrorText, components/fields.js errorText)
+    const { configure } = await import('../../ui/components/base.js');
+    const { errorText } = await import('../../ui/components/fields.js');
+    const { loginErrorText } = await import('../../ui/core/auth.js');
+    const limited = (retryAfter) => ({ kind: 'rate_limited', code: 'rate_limited', fields: {}, retryAfter });
+    for (const lang of ['de', 'en']) {
+      const strings = JSON.parse(await ctx.readText(`ui/messages/common.${lang}.json`));
+      const t = (k, p = {}) => (strings[k] ?? `?${k}`).replace(/\{(\w+)\}/g, (_, n) => (p[n] ?? '?'));
+      configure({ i18n: { t, has: (k) => k in strings, tn: (k, n) => `${n}`, lang, locale: lang } });
+      equal(errorText(limited(null)), t('error.rate_limited'));
+      ok(errorText(limited('7')).includes('7') && errorText(limited('7')).startsWith(t('error.rate_limited')), `${lang}: request text with seconds`);
+      equal(loginErrorText(t, limited('30')), t('auth.login.rateLimitedFor', { s: '30' }));
+      equal(loginErrorText(t, limited(null)), t('auth.login.rateLimited'));
+      ok(loginErrorText(t, limited('30')) !== errorText(limited('30')), `${lang}: the login text is its own`);
+      for (const text of [errorText(limited(null)), errorText(limited(undefined)), loginErrorText(t, limited(null)), errorText(limited('5'))]) {
+        ok(!text.includes('?'), `${lang}: no "?" placeholder or missing key in "${text}"`);
+      }
     }
   },
 
-  async 'leave guard: a tracked form is dirty after input, clean again after it is re-tracked or removed'() {
-    needsDom();
-    const { el, formsDirty, trackForm } = await import('../../js/views.js');
-    const root = document.createElement('div');
-    const text = el('input', { type: 'text', value: 'Anna' });
-    const box = el('input', { type: 'checkbox' });
-    const select = el('select', {}, el('option', { value: 'a', text: 'a' }), el('option', { value: 'b', text: 'b' }));
-    const node = trackForm(el('form', {}, text, box, select));
-    root.append(node, el('form', {}, el('input', { type: 'text' }))); // untracked forms do not count
-    equal(formsDirty(root), false);
-    text.value = 'Anna B.';
-    equal(formsDirty(root), true);
-    text.value = 'Anna';
-    box.checked = true;
-    equal(formsDirty(root), true);
-    box.checked = false;
-    select.value = 'b';
-    equal(formsDirty(root), true);
-    trackForm(node);
-    equal(formsDirty(root), false, 'saved');
-    text.value = 'x';
-    node.remove();
-    equal(formsDirty(root), false, 'a removed form (cancel, re-render) has nothing to lose');
-  },
-
-  async 'leave guard: the target, person, calendar and transit views register it'(ctx) {
-    for (const file of ['js/views.js', 'js/persons.js', 'js/calendars.js', 'js/transit.js']) {
-      ok((await ctx.readText(file)).includes('setLeaveGuard(() => formsDirty(root))'), file);
-    }
-  },
+  // The old views' leave guard (js/views.js trackForm/formsDirty) went with the old admin app. The admin UI's guard
+  // is the save bar's dirty tracker plus the router's guards: ui/tests/savebar.test.js and ui/tests/router.test.js.
 };

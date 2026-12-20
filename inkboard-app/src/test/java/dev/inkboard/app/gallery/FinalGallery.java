@@ -56,19 +56,26 @@ final class FinalGallery {
     static final int HEIGHT = TargetData.DEFAULT_HEIGHT;
     static final int GRAY_LEVELS = TargetData.DEFAULT_GRAY_LEVELS;
 
-    /** The PWA screens {@code scripts/gallery-pwa.mjs} takes, in index order: [file part, caption]. */
+    /** The admin UI screens {@code scripts/gallery-pwa.mjs} takes, in index order: [file part, caption]. */
     static final List<String[]> PWA_SCREENS = List.of(
             new String[] {"login", "Login"},
-            new String[] {"targets", "Targets (devices with status, battery, last seen)"},
-            new String[] {"editor", "Layout editor (morning page, live preview)"},
-            new String[] {"playlist", "Playlist (time windows and weekdays)"},
-            new String[] {"status", "Status (devices and data sources)"},
+            new String[] {"start", "Start (today: devices, meals, to-dos)"},
             new String[] {"meals", "Meal plan (week view)"},
-            new String[] {"todos", "TODOs (per-person lists)"},
-            new String[] {"messages", "Messages (list)"},
+            new String[] {"todos", "To-dos (per-person lists)"},
+            new String[] {"devices", "Devices (status, battery, last seen)"},
+            new String[] {"device", "Device detail (state, pages and schedule, preview)"},
+            new String[] {"editor", "Layout editor (morning page, live preview)"},
+            new String[] {"playlist", "Layout editor: schedule (time windows and weekdays)"},
+            new String[] {"more", "More (all sections)"},
+            new String[] {"calendar", "Calendars"},
+            new String[] {"weather", "Weather (stations, warnings)"},
             new String[] {"transit", "Transit (commutes)"},
+            new String[] {"messages", "Messages (list)"},
             new String[] {"photos", "Photos (upload and list)"},
-            new String[] {"settings", "Settings"});
+            new String[] {"settings", "Settings"},
+            new String[] {"sources", "Settings: data sources (last fetch, errors)"});
+    /** Light and dark: [file suffix, caption]. */
+    static final List<String[]> PWA_SCHEMES = List.of(new String[] {"", "light"}, new String[] {"-dark", "dark"});
     static final List<String[]> PWA_VIEWPORTS = List.of(
             new String[] {"pixel-6a", "Pixel 6a (Chrome), 412 × 915 CSS px"},
             new String[] {"iphone-17-pro-max", "iPhone 17 Pro Max (Safari), 440 × 956 CSS px"});
@@ -257,7 +264,7 @@ final class FinalGallery {
             html.append("<a href=\"#").append(anchor(section)).append("\">").append(escape(section)).append(" (")
                     .append(sections.get(section).values().stream().mapToInt(List::size).sum()).append(")</a>");
         }
-        html.append("<a href=\"#pwa\">Web app (").append(PWA_SCREENS.size() * PWA_VIEWPORTS.size() * 2)
+        html.append("<a href=\"#pwa\">Web app (").append(PWA_SCREENS.size() * PWA_VIEWPORTS.size() * 2 * PWA_SCHEMES.size())
                 .append(")</a></nav>\n");
         for (var section : sections.entrySet()) {
             html.append("<h2 id=\"").append(anchor(section.getKey())).append("\">").append(escape(section.getKey()))
@@ -317,23 +324,30 @@ final class FinalGallery {
         for (String[] screen : PWA_SCREENS) {
             html.append("<h3>").append(escape(screen[1])).append("</h3><div class=\"grid\">\n");
             for (String lang : List.of("de", "en")) {
-                for (String[] viewport : PWA_VIEWPORTS) {
-                    String file = viewport[0] + "-" + screen[0] + "-" + lang + ".png";
-                    html.append("<figure class=\"phone\">");
-                    if (Files.isRegularFile(pwaDir.resolve(file))) {
-                        html.append("<a href=\"pwa/").append(file).append("\"><img loading=\"lazy\" src=\"pwa/")
-                                .append(file).append("\" alt=\"").append(file).append("\"></a>");
-                    } else {
-                        html.append("<div class=\"missing\">not generated yet<br><code>scripts/gallery.sh --pwa")
-                                .append("</code></div>");
+                for (String[] scheme : PWA_SCHEMES) {
+                    for (String[] viewport : PWA_VIEWPORTS) {
+                        pwaFigure(html, pwaDir, screen[0], viewport, lang, scheme);
                     }
-                    html.append("<figcaption><b>").append(escape(screen[0])).append("</b><br>")
-                            .append(escape(viewport[1])).append("<br>Language: ").append(lang)
-                            .append("</figcaption></figure>\n");
                 }
             }
             html.append("</div>\n");
         }
+    }
+
+    private static void pwaFigure(StringBuilder html, Path pwaDir, String screen, String[] viewport, String lang,
+            String[] scheme) {
+        String file = viewport[0] + "-" + screen + "-" + lang + scheme[0] + ".png";
+        html.append("<figure class=\"phone\">");
+        if (Files.isRegularFile(pwaDir.resolve(file))) {
+            html.append("<a href=\"pwa/").append(file).append("\"><img loading=\"lazy\" src=\"pwa/")
+                    .append(file).append("\" alt=\"").append(file).append("\"></a>");
+        } else {
+            html.append("<div class=\"missing\">not generated yet<br><code>scripts/gallery.sh --pwa")
+                    .append("</code></div>");
+        }
+        html.append("<figcaption><b>").append(escape(screen)).append("</b><br>")
+                .append(escape(viewport[1])).append("<br>Language: ").append(lang)
+                .append(", ").append(scheme[1]).append("</figcaption></figure>\n");
     }
 
     private static String anchor(String text) {

@@ -48,11 +48,15 @@ export const tests = {
     ok(badge.style.getPropertyValue('--badge-bg') !== '', '--badge-bg is not set on the badge');
   },
 
-  async 'MINOR the two web app manifests (same id "/") describe the same app'(ctx) {
+  async 'MINOR one web app manifest (id "/"): the admin UI and the layout editor link the same document'(ctx) {
+    // was: two manifests with the same id describing different apps; now there is only /manifest.webmanifest
     const root = JSON.parse(await ctx.readText('manifest.webmanifest'));
-    const editor = JSON.parse(await ctx.readText('pwa/manifest.webmanifest'));
-    ok(root.id === editor.id, 'different ids');
-    ok(root.description === editor.description && root.theme_color === editor.theme_color,
-      `same id, different app: "${editor.description}" / ${editor.theme_color} vs "${root.description}" / ${root.theme_color}`);
+    ok(root.id === '/', 'id /');
+    for (const page of ['index.html', 'editor/index.html']) {
+      const html = await ctx.readText(page);
+      const links = [...html.matchAll(/<link rel="manifest" href="([^"]+)"/g)].map((m) => m[1]);
+      ok(links.length === 1, `${page}: one manifest link`);
+      ok(new URL(links[0], `http://x/${page}`).pathname === '/manifest.webmanifest', `${page} links /manifest.webmanifest, not ${links[0]}`);
+    }
   },
 };

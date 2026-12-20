@@ -43,10 +43,10 @@ export function carryQuery(search) {
   return s ? `?${s}` : '';
 }
 
-/** Link into the admin UI from /editor/: `../ui/<query>#/<route>[/<sub>]` (sub segments URI-encoded). */
+/** Link into the admin UI (served at /) from /editor/: `../<query>#/<route>[/<sub>]` (sub segments URI-encoded). */
 export function uiHref(route, sub = [], search = '') {
   const path = [route, ...sub.map((s) => encodeURIComponent(String(s)))].join('/');
-  return `../ui/${carryQuery(search)}#/${path}`;
+  return `../${carryQuery(search)}#/${path}`;
 }
 
 /** The device detail of a target (the "‹ <Gerät>" back link and the breadcrumb), or the device list without one. */

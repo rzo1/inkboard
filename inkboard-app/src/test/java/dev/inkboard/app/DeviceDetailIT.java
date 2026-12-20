@@ -16,7 +16,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
- * The device detail of the admin UI ({@code /ui/#/devices/<id>}) reads everything about a device from the target API
+ * The device detail of the admin UI ({@code /#/devices/<id>}) reads everything about a device from the target API
  * alone: besides the telemetry it needs when the next request is expected ({@code expectedNext}), the script version
  * the server expects ({@code scriptExpected}) and the model name ({@code telemetry.modelName}). These are the same
  * values as on {@code GET /api/admin/status}; the old web app keeps working with the unchanged rest of the shape.

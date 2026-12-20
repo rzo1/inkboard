@@ -39,10 +39,11 @@ class HealthIT {
         }
     }
 
-    /** Both web app manifests go out as application/manifest+json (web.xml mime-mapping; Tomcat has none for it). */
+    /** The web app manifest goes out as application/manifest+json (web.xml mime-mapping; Tomcat has none for it). */
     @Test
-    void theWebAppManifestsHaveTheirContentType() throws Exception {
-        for (String path : List.of("/manifest.webmanifest", "/pwa/manifest.webmanifest")) {
+    void theWebAppManifestHasItsContentType() throws Exception {
+        assertThat(server.get("/pwa/manifest.webmanifest").statusCode()).as("one manifest only").isEqualTo(404);
+        for (String path : List.of("/manifest.webmanifest")) {
             HttpResponse<String> response = server.get(path);
             assertThat(response.statusCode()).as(path).isEqualTo(200);
             assertThat(response.headers().firstValue("Content-Type")).as(path)
@@ -266,22 +267,26 @@ class HealthIT {
         HttpResponse<String> index = server.get("/");
 
         assertThat(index.statusCode()).isEqualTo(200);
-        assertThat(index.body()).contains("<script type=\"module\" src=\"js/app.js\"></script>");
+        assertThat(index.body()).contains("<script type=\"module\" src=\"/ui/app.js\"></script>");
         assertThat(index.headers().firstValue("Content-Security-Policy").orElse("")).contains("default-src 'self'");
         assertThat(index.headers().firstValue("X-Frame-Options")).contains("DENY");
-        for (String path : List.of("/js/app.js", "/js/api.js", "/js/i18n.js", "/js/views.js", "/js/sections.js",
-                "/js/mealplan.js", "/js/mealplan-model.js", "/js/weather.js", "/js/persons.js", "/js/calendars.js",
-                "/js/status.js", "/js/todos.js", "/js/transit.js", "/js/wifi.js", "/js/waste.js", "/js/photos.js",
-                "/js/photos-model.js", "/js/weather-warnings.js", "/css/photos.css", "/js/settings.js",
-                "/js/target-model.js", "/js/text-limits.js", "/pwa/service-worker.js", "/pwa/sw-routes.js", "/css/app.css", "/css/mealplan.css",
-                "/messages/messages.css", "/messages/messages-view.js", "/messages/rich-editor.js",
-                "/messages/rich-model.js", "/messages/schedule.js", "/messages/warnings.js", "/messages/addressees.js",
-                "/i18n/de.json", "/i18n/en.json", "/manifest.webmanifest", "/sw.js", "/icons/icon.svg", "/icons/apple-touch-icon.png", "/icons/icon-192.png",
-                "/icons/icon-512.png")) {
+        for (String path : List.of("/ui/app.js", "/ui/theme-init.js", "/ui/tokens.css", "/ui/theme.css", "/ui/shell.css",
+                "/ui/components.css", "/ui/chrome.css", "/ui/core/router.js", "/ui/core/i18n.js", "/ui/components/index.js",
+                "/ui/sections/index.js", "/ui/sections/meals.js", "/ui/sections/todos.js", "/ui/sections/devices.js",
+                "/ui/messages/common.de.json", "/ui/messages/common.en.json", "/ui/index.html", "/ui/redirect.js",
+                "/lib/api.js", "/lib/i18n.js", "/pwa/install.js", "/pwa/service-worker.js", "/pwa/sw-routes.js",
+                "/messages/rich-editor.js", "/messages/rich-model.js", "/messages/schedule.js", "/messages/warnings.js",
+                "/messages/addressees.js", "/vendor/bootstrap/css/bootstrap.min.css", "/vendor/bootstrap-icons/sprite.svg",
+                "/manifest.webmanifest", "/sw.js", "/icons/icon.svg", "/icons/apple-touch-icon.png", "/icons/icon-192.png",
+                "/icons/icon-512.png", "/editor/", "/editor/editor.js")) {
             assertThat(server.get(path).statusCode()).as(path).isEqualTo(200);
         }
-        assertThat(server.get("/i18n/de.json").body()).contains("\"login.title\": \"Anmelden\"");
-        assertThat(server.get("/i18n/en.json").body()).contains("\"login.title\": \"Log in\"");
+        // the old admin app is gone
+        for (String path : List.of("/js/app.js", "/css/app.css", "/i18n/de.json", "/messages/messages-view.js")) {
+            assertThat(server.get(path).statusCode()).as(path).isEqualTo(404);
+        }
+        assertThat(server.get("/ui/messages/common.de.json").body()).contains("\"auth.login.title\": \"Anmelden\"");
+        assertThat(server.get("/ui/messages/common.en.json").body()).contains("\"auth.login.title\": \"Sign in\"");
     }
 
     static int count(String output, String regex) {

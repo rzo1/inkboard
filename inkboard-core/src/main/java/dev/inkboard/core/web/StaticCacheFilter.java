@@ -22,8 +22,8 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Caching of the static web-app files (everything Tomcat's {@code DefaultServlet} serves: the app shell, {@code js/},
- * {@code lib/}, {@code css/}, {@code i18n/}, {@code editor/}, {@code pwa/}, {@code vendor/}, icons, manifests).
+ * Caching of the static web-app files (everything Tomcat's {@code DefaultServlet} serves: the admin UI ({@code index.html}, {@code ui/}),
+ * {@code lib/}, {@code messages/}, {@code editor/}, {@code pwa/}, {@code vendor/}, icons, the manifest).
  *
  * <p>Tomcat's own validators are useless here: the WAR is built reproducibly, so every file has the mtime
  * 1980-02-01, which Tomcat sends as {@code Last-Modified} (browsers then cache heuristically for years without

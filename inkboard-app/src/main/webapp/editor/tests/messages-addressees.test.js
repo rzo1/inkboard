@@ -37,16 +37,21 @@ export const tests = {
     deepEqual(addresseePersons(PERSONS, ['1', '42']).map((p) => p.name), ['Anna']);
     equal(addresseePersons(PERSONS, null).length, 0);
   },
-  async 'the picker texts and the unknown_person error exist in German and English'(ctx) {
-    const de = JSON.parse(await ctx.readText('i18n/de.json'));
-    const en = JSON.parse(await ctx.readText('i18n/en.json'));
-    const source = await ctx.readText('messages/messages-view.js');
+  async 'the picker texts and the server\'s addressee problem exist in German and English'(ctx) {
+    // the messages section of the admin UI (ui/sections/messages/), its strings in ui/messages/messages.<lang>.json
+    const bundle = async (lang) => ({
+      ...JSON.parse(await ctx.readText(`ui/messages/common.${lang}.json`)),
+      ...JSON.parse(await ctx.readText(`ui/messages/messages.${lang}.json`)),
+    });
+    const de = await bundle('de');
+    const en = await bundle('en');
+    const source = await ctx.readText('ui/sections/messages/detail.js');
     const keys = [...source.matchAll(/t\('(messages\.addressee[\w.]*)'/g)].map((m) => m[1]);
     ok(keys.length >= 4, 'the view uses the addressee texts');
-    for (const key of [...keys, 'error.unknown_person']) {
+    for (const key of [...keys, 'messages.problem.addressees']) {
       ok(typeof de[key] === 'string' && de[key] !== '', `de: ${key}`);
       ok(typeof en[key] === 'string' && en[key] !== '', `en: ${key}`);
     }
-    ok(source.includes('addressees: addresseePayload('), 'the save payload carries the addressees');
+    ok((await ctx.readText('ui/sections/messages/model.js')).includes('addressees: addresseePayload('), 'the save payload carries the addressees');
   },
 };

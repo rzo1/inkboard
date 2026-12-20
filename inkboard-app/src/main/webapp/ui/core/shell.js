@@ -2,7 +2,7 @@
 // (< 768 px) and the top app bar (back link, small title that appears when the large title scrolls away, actions).
 // Everything is generated from the section registry (ui/sections/index.js).
 
-import { h, icon, replace } from './dom.js';
+import { h, icon, replace, LOGO } from './dom.js';
 import { GROUPS, SECTIONS, TABS } from '../sections/index.js';
 
 const RAIL_KEY = 'inkboard.ui.rail';
@@ -61,7 +61,7 @@ export function createShell(o) {
     icon(rail ? 'layout-sidebar' : 'layout-sidebar-inset'), h('span', { class: 'ui-side-label', text: t(rail ? 'nav.expand' : 'nav.collapse') }));
     replace(sidebar,
       h('a', { class: 'ui-brand', href: routeHref('start'), 'aria-label': t('nav.home') },
-        h('img', { src: '../icons/icon.svg', alt: '', width: 32, height: 32 }), h('span', { class: 'ui-brand-name', text: 'Inkboard' })),
+        h('img', { src: LOGO, alt: '', width: 32, height: 32 }), h('span', { class: 'ui-brand-name', text: 'Inkboard' })),
       h('div', { class: 'ui-side-scroll' }, groups),
       toggle);
 

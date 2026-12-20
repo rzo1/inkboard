@@ -158,8 +158,8 @@ const typeInto = (sel, v) => js(`() => {
  * screen through the page context, like a section would.
  */
 const attachProbe = js(`async () => {
-  const { h } = await import(new URL('core/dom.js', document.baseURI).href);
-  const { saveBar, field } = await import(new URL('components/index.js', document.baseURI).href);
+  const { h } = await import(new URL('/ui/core/dom.js', location.origin).href);
+  const { saveBar, field } = await import(new URL('/ui/components/index.js', location.origin).href);
   const ctx = window.__inkboardUi.page;
   const form = h('form', { id: 'probe-form', novalidate: true },
     field({ name: 'slot', label: 'Slot 1', value: 'Frühstück', id: 'probe-slot1' }),
@@ -248,7 +248,7 @@ async function probeFlowsRound2(page, c) {
   await page.evaluate("location.hash = '#/wifi', true");
   await page.waitFor("location.hash === '#/wifi' && document.body.dataset.ready === '1'");
   await page.evaluate(js(`async () => {
-    const { openSheet, field } = await import(new URL('components/index.js', document.baseURI).href);
+    const { openSheet, field } = await import(new URL('/ui/components/index.js', location.origin).href);
     window.__probeSheet = { submitted: null, result: 'pending' };
     openSheet({ title: 'Probe', content: [field({ name: 'x', label: 'X', value: 'v' })],
       onSubmit: () => { window.__probeSheet.submitted = location.hash; return true; } })
@@ -315,7 +315,7 @@ async function probeFlowsRound3(page, c) {
     window.__renders = 0;
     document.addEventListener('ui-rendered', () => { window.__renders++; });
     const ctx = window.__inkboardUi.page;
-    const { openSheet } = await import(new URL('components/sheet.js', document.baseURI).href);
+    const { openSheet } = await import(new URL('/ui/components/sheet.js', location.origin).href);
     openSheet({ title: 'Probe', content: [], onSubmit: async () => { await ctx.rerender(); return false; } });
     return true;
   }`));
@@ -382,7 +382,7 @@ async function probeFlowsRound3(page, c) {
     await page.evaluate("location.hash = '#/wifi', true");
     await page.waitFor(`${ready} && document.body.dataset.route === 'wifi'`);
     const st = JSON.parse(await page.evaluate(js(`async () => {
-      const { SECTIONS } = await import(new URL('sections/index.js', document.baseURI).href);
+      const { SECTIONS } = await import(new URL('/ui/sections/index.js', location.origin).href);
       const want = window.__inkboardUi.app.i18n.t(SECTIONS.find((s) => s.id === 'wifi').titleKey);
       return JSON.stringify({ want, bar: document.querySelector('#ui-appbar .ui-appbar-title')?.textContent, doc: document.title,
         h1: document.querySelector('#ui-view h1')?.textContent, retry: !!document.querySelector('#ui-view .ui-error-state button') });

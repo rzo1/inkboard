@@ -10,13 +10,13 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Inkboard">
-  <link rel="manifest" href="../pwa/manifest.webmanifest">
+  <link rel="manifest" href="../manifest.webmanifest">
   <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" sizes="180x180" href="../icons/apple-touch-icon.png">
   <title>Layout – Inkboard</title>
   <!-- The layout editor in the Inkboard chrome (ui/README.md "The layout editor"): light/dark before the first paint
        (ui/theme-init.js), the design tokens (ui/tokens.css) and the header styles (ui/chrome.css). Never Bootstrap or
-       the shell CSS of /ui/: their .btn/.badge/.tabs would restyle the editor (ui/tests/contract.test.js). -->
+       the shell CSS of the admin UI: their .btn/.badge/.tabs would restyle the editor (ui/tests/contract.test.js). -->
   <script src="../ui/theme-init.js"></script>
   <link rel="stylesheet" href="../vendor/gridstack/gridstack.min.css">
   <link rel="stylesheet" href="../pwa/pwa.css">
@@ -35,13 +35,13 @@
     <div class="ui-chrome-row ed-chrome-row">
       <div class="ui-chrome-start ed-start">
         <!-- phones: "‹ <Gerät>" back to the device detail (the iOS web clip has no browser back button) -->
-        <a id="back-link" class="ui-chrome-back ed-back" href="../ui/#/devices" data-leave aria-label="Zurück zu den Geräten"><svg class="ui-chrome-icon" aria-hidden="true" focusable="false"><use href="../vendor/bootstrap-icons/sprite.svg#chevron-left"></use></svg><span id="back-label" class="ui-chrome-back-label">Geräte</span></a>
+        <a id="back-link" class="ui-chrome-back ed-back" href="../#/devices" data-leave aria-label="Zurück zu den Geräten"><svg class="ui-chrome-icon" aria-hidden="true" focusable="false"><use href="../vendor/bootstrap-icons/sprite.svg#chevron-left"></use></svg><span id="back-label" class="ui-chrome-back-label">Geräte</span></a>
       </div>
       <h1 class="ui-chrome-brand ed-brand"><img class="ui-chrome-logo" src="../icons/icon.svg" alt="" width="28" height="28"><span id="ed-title" class="ui-chrome-title visually-hidden">Layout-Editor</span></h1>
       <nav id="ed-crumbs" class="ed-crumbs" data-i18n-attr="aria-label:editor.crumbs">
         <ol>
-          <li><a id="crumb-devices" href="../ui/#/devices" data-leave data-i18n="editor.crumb.devices">Geräte</a></li>
-          <li class="ed-crumb-device"><a id="crumb-device" href="../ui/#/devices" data-leave>Gerät</a></li>
+          <li><a id="crumb-devices" href="../#/devices" data-leave data-i18n="editor.crumb.devices">Geräte</a></li>
+          <li class="ed-crumb-device"><a id="crumb-device" href="../#/devices" data-leave>Gerät</a></li>
           <li><span id="crumb-here" aria-current="page">Layout</span></li>
         </ol>
       </nav>

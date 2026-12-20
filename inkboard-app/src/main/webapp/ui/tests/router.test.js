@@ -1,5 +1,5 @@
 import { ok, equal, deepEqual } from './assert.js';
-import { parseHash, buildHash, matchPattern, matchRoutes, resolve, parentHash, createHistoryStack, createGuards, createRouter } from '../core/router.js';
+import { parseHash, buildHash, matchPattern, matchRoutes, resolve, parentHash, createHistoryStack, createGuards, createRouter, legacyRedirect } from '../core/router.js';
 import { SECTIONS, CORE_ROUTES, DEFAULT_ROUTE, TABS } from '../sections/index.js';
 import { currentTab } from '../core/shell.js';
 
@@ -91,6 +91,47 @@ function fakeWindow(hash = '') {
 }
 
 export const tests = {
+  'legacyRedirect: deep links of the old admin app land on the new routes'() {
+    const r = (hash) => legacyRedirect(hash, SECTIONS);
+    equal(r('#/targets'), '#/devices');
+    equal(r('#/calendars'), '#/calendar');
+    equal(r('#/status'), '#/settings/sources');
+    equal(r('#/meals/2026-W50'), '#/meals?week=2026-W50');
+    equal(r('#/meals'), null);
+    equal(r('#/todos'), null);
+    equal(r('#/messages/12'), null, 'same route in both apps');
+    equal(r('#/devices/t1'), null);
+    equal(r(''), null);
+    equal(r('#/nope'), null, 'unknown stays unknown (not found page)');
+    equal(r('#/targets?mock=1'), '#/devices?mock=1');
+    equal(r('#/login'), '#/start', 'the layout editor still sends signed-out users to /?next=…#/login');
+    equal(r('#/change-password'), '#/start');
+  },
+  'createRouter: redirect replaces the entry before the render'() {
+    const listeners = {};
+    let hash = '#/targets';
+    const replaced = [];
+    const win = {
+      location: { get hash() { return hash; } },
+      history: { state: null, replaceState(st, _t, url) { this.state = st; if (url !== undefined) { hash = url; replaced.push(url); } }, back() {}, go() {} },
+      scrollY: 0,
+      addEventListener: (n, f) => { listeners[n] = f; },
+      removeEventListener: () => {},
+    };
+    const seen = [];
+    const router = createRouter({
+      window: win, resolve: (h) => resolve(h, { sections: SECTIONS, core: CORE_ROUTES, fallback: DEFAULT_ROUTE }),
+      render: async (route) => { seen.push(route.path); }, confirmLeave: async () => true,
+      redirect: (h) => legacyRedirect(h, SECTIONS),
+    });
+    return router.start().then(() => {
+      deepEqual(seen, ['devices']);
+      equal(hash, '#/devices');
+      ok(replaced.includes('#/devices'));
+      router.stop();
+    });
+  },
+
   'parseHash splits path, decodes segments and keeps the query'() {
     const r = parseHash('#/devices/t%201?tab=pages&x=1');
     deepEqual(r.segments, ['devices', 't 1']);

@@ -27,7 +27,7 @@ export const tests = {
     equal(c('/lib/api.js'), 'network-first');
     equal(c('/editor/editor.css'), 'network-first');
     equal(c('/vendor/gridstack/gridstack-all.js'), 'network-first');
-    equal(c('/pwa/manifest.webmanifest'), 'network-first');
+    equal(c('/manifest.webmanifest'), 'network-first');
     equal(c('/pwa/icons/icon-192.png'), 'network-first');
     equal(c('/editor/messages/de.json'), 'network-first');
   },
@@ -37,17 +37,17 @@ export const tests = {
     equal(R.offlineFallback('/editor/index.html'), '/editor/index.html');
     equal(R.offlineFallback('/targets'), '/');
   },
-  'the new admin UI falls back to its own precached document offline, not to the old app'() {
+  'the admin UI at / is the offline fallback, also for old /ui/ addresses'() {
     equal(c('/ui/', { mode: 'navigate' }), 'navigation');
-    equal(R.offlineFallback('/ui/'), '/ui/index.html');
-    equal(R.offlineFallback('/ui'), '/ui/index.html');
-    equal(R.offlineFallback('/ui/index.html'), '/ui/index.html');
-    equal(R.offlineFallback('/uix'), '/');
-    for (const p of ['/ui/index.html', '/ui/app.js', '/ui/theme-init.js', '/ui/tokens.css', '/ui/theme.css', '/ui/shell.css', '/ui/components.css',
+    equal(R.offlineFallback('/'), '/');
+    equal(R.offlineFallback('/ui/'), '/');
+    equal(R.offlineFallback('/ui/index.html'), '/');
+    for (const p of ['/', '/index.html', '/ui/app.js', '/ui/theme-init.js', '/ui/tokens.css', '/ui/theme.css', '/ui/shell.css', '/ui/components.css',
       '/ui/sections/index.js', '/ui/messages/common.de.json', '/ui/messages/common.en.json', '/vendor/bootstrap/css/bootstrap.min.css', '/vendor/bootstrap-icons/sprite.svg']) {
       ok(R.PRECACHE.includes(p), `precached: ${p}`);
     }
     ok(!R.PRECACHE.some((p) => p.startsWith('/ui/tests/') || p.startsWith('/ui/mock/') || p === '/ui/core/mock.js'), 'nothing that is not shipped');
+    ok(!R.PRECACHE.some((p) => p.startsWith('/js/') || p.startsWith('/css/') || p.startsWith('/i18n/')), 'nothing of the old admin app');
   },
   'non-GET, cross-origin and container endpoints bypass the worker'() {
     equal(c('/lib/api.js', { method: 'POST' }), 'bypass');
@@ -70,8 +70,8 @@ export const tests = {
     const install = await ctx.readText('pwa/install.js');
     equal((install.match(/url = '\/sw\.js'/g) || []).length, 2, 'registerServiceWorker and setupServiceWorker default to /sw.js');
     ok(!install.includes("'/service-worker.js'"), 'no registration of a missing /service-worker.js');
-    const app = await ctx.readText('js/app.js');
-    ok(app.includes("registerServiceWorker('/sw.js', '/'"), 'the shell registers the same worker');
+    const app = await ctx.readText('ui/app.js');
+    ok(app.includes("registerServiceWorker('/sw.js', '/'"), 'the admin UI registers the same worker');
     ok(!/serviceWorker\.register\(/.test(app), 'the shell has no second registration path');
   },
   async 'every precached path exists in the webapp'(ctx) {

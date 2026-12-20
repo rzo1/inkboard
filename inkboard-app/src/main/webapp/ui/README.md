@@ -1,9 +1,16 @@
-# Admin UI (`/ui/`)
+# Admin UI (served at `/`)
 
-The new admin interface of Inkboard. Vanilla ES modules, no build step, no npm. It runs over plain HTTP on the LAN
+The admin interface of Inkboard. Vanilla ES modules, no build step, no npm. It runs over plain HTTP on the LAN
 (no secure-context APIs on required paths) and is designed for Pixel 6a (Chrome), iPhone 17 Pro Max (Safari and
-home-screen web clip, safe areas) and desktop. The old admin app stays at `/` until every section is migrated; the
-layout editor stays at `/editor/`.
+home-screen web clip, safe areas) and desktop. Its shell document is the webapp's root `index.html` (absolute asset
+paths `/ui/…`, `/vendor/…`, `/icons/…`); the layout editor stays at `/editor/`.
+
+It replaced the old admin app (`js/`, `css/`, `i18n/`, `messages/messages-view.js`). Old addresses keep working:
+`/ui/` (the address during the migration) is a redirect stub (`ui/index.html` + `ui/redirect.js`, query and hash
+kept), and old deep links are translated by `core/router.js` `legacyRedirect()` (`#/targets` → `#/devices`,
+`#/calendars` → `#/calendar`, `#/status` → `#/settings/sources`, `#/meals/2026-W50` → `#/meals?week=2026-W50`,
+`#/login` / `#/change-password` → `#/start`; the session decides whether the login shows). After a login the shell
+follows a validated `?next=` (`nextTarget()`), so the layout editor's "log in again" returns to the editor.
 
 Layout by width: phones (< 768 px) have a top app bar and a bottom tab bar (Start, Essen, Aufgaben, Geräte, Mehr);
 tablets (768–1023 px) an icon rail; desktops (>= 1024 px) a 240 px sidebar that can be collapsed to the rail.
@@ -14,7 +21,9 @@ problems, system font, 17 px base size, light and dark mode.
 
 ```
 ui/
-├── index.html              shell document (no inline script or style: the CSP has no 'unsafe-inline')
+├── index.html              redirect stub of the old /ui/ address (the shell document is ../index.html; no inline
+│                           script or style anywhere: the CSP has no 'unsafe-inline')
+├── redirect.js             /ui/?q#h -> /?q#h
 ├── theme-init.js           sets light/dark before the first paint (localStorage 'inkboard.theme')
 ├── tokens.css              design tokens (--ui-*) in light and dark; custom properties only
 ├── theme.css               Bootstrap variable mapping, base rules, overrides of Bootstrap's blue (needs tokens.css)
@@ -183,7 +192,7 @@ Sheets are for short edits (a few fields); longer forms are pages with a save ba
 ## The layout editor
 
 The layout editor stays its own document at `/editor/` (gridstack, its DOM and behaviour unchanged). It is never
-loaded inside `/ui/`: Bootstrap (loaded by `ui/index.html`) and the editor's own `.btn`, `.badge`, `.tabs` would
+loaded inside the admin UI's document: Bootstrap (loaded by `index.html`) and the editor's own `.btn`, `.badge`, `.tabs` would
 restyle each other. The `#/editor` section is the entry point (device list → editor), and the editor gets the
 Inkboard look through files that work in any document:
 
@@ -191,7 +200,7 @@ Inkboard look through files that work in any document:
   switches its colours to the `--ui-*` tokens),
 - `ui/chrome.css` plus `ui/core/chrome.js`: `createChromeHeader({title, back: {href, label, ariaLabel?}, actions,
   id?})` returns `{element, setTitle, setActions, setBack}`, a header with back link, the iB logo, an `h1` title and
-  an actions slot (the editor's device select, tabs, language). It does not use `ui/index.html`'s DOM, the shell,
+  an actions slot (the editor's device select, tabs, language). It does not use the admin UI's DOM, the shell,
   Bootstrap or the admin UI's i18n; the caller passes translated labels (the editor keeps
   `editor/messages/*.json`). Every rule of `chrome.css` is scoped to `.ui-chrome`.
 
@@ -299,11 +308,17 @@ second tap, no cancel) until they finish.
 
 ## Offline (optional, HTTPS only)
 
-In a secure context the one service worker (`/sw.js`, `pwa/sw-routes.js`) precaches the shell of `/ui/`
-(`index.html`, the CSS, `app.js`, `core/`, `components/`, `sections/index.js`, `messages/common.*.json`, the
-Bootstrap CSS and the icon sprite; a contract test keeps the list complete) and caches every section module when
-it is opened. A navigation to `/ui/…` without network falls back to `/ui/index.html`, never to the old app at `/`.
-A new file in `core/` or `components/` needs an entry in `PRECACHE`.
+`app.js` registers the one service worker (`/sw.js`, scope `/`, rules in `pwa/sw-routes.js`) only in a secure context
+(HTTPS behind a reverse proxy, or localhost; `pwa/install.js` returns without doing anything over plain HTTP). It
+precaches the shell (`/`, `index.html`, the CSS, `app.js`, `core/`, `components/`, `sections/index.js`,
+`messages/common.*.json`, the Bootstrap CSS, the icon sprite, the manifest and icons, the layout editor; a contract
+test keeps the list complete) and caches every section module when it is opened. Without network any navigation
+falls back to `/` (also an old `/ui/…` address) and `/editor/…` to the editor. A new worker waits until the user taps
+"Neu laden" in the update toast (`common.update.*`). A new file in `core/` or `components/` needs an entry in
+`PRECACHE` (and a bump of `VERSION`).
+
+The "Konto" page tells phone users how to add Inkboard to the home screen (`account.install.*`, iOS Safari: Share →
+"Zum Home-Bildschirm"; Android: browser menu); it is hidden once Inkboard runs as a home-screen app.
 
 ## Strings
 
@@ -311,11 +326,11 @@ A new file in `core/` or `components/` needs an entry in `PRECACHE`.
 German is always loaded as the fallback; a key missing in English shows the German text and is reported
 (`window.__inkboardUi.missingKeys`; the browser check fails on any missing key). Placeholders use `{name}`. Plurals
 use `<key>.one` and `<key>.other` with `ctx.tn(key, n)`. The language is stored per device
-(`localStorage 'inkboard.language'`, the same key as the old app), and `?lang=en` overrides it for one visit.
+(`localStorage 'inkboard.language'`, the same key as the layout editor), and `?lang=en` overrides it for one visit.
 
 ## Mock mode
 
-`/ui/?mock=1` runs without a server on an in-memory backend: the layout editor's mock (`editor/mock-api.js`:
+`/?mock=1` runs without a server on an in-memory backend: the layout editor's mock (`editor/mock-api.js`:
 session, targets Küche/Flur, persons Anna/Ben/Clara/Opa Karl, pages, layouts, playlists, previews) plus every
 section's `mock/<id>.js`:
 
@@ -370,7 +385,8 @@ URL flags:
   - targets smaller than 44 px
   - duplicate ids or images without `alt`
 
-  It also runs `ui/tests/index.html`. Screenshots go to `target/ui-shots/<id>/<viewport>-<scheme>-<label>.png`.
+  It also runs `ui/tests/index.html` and `editor/tests.html`, and checks that `/ui/` and old deep links reach their
+  new routes. Screenshots go to `target/ui-shots/<id>/<viewport>-<scheme>-<label>.png`.
   The options are `--only <id>[,<id>]`, `--no-shots`, and `--base http://host:8080 --password …` to check a
   running server instead of the mock.
 

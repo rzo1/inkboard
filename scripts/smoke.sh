@@ -99,6 +99,34 @@ case "$manifest_type" in
   *) fail "GET /manifest.webmanifest -> Content-Type '${manifest_type}' (expected application/manifest+json)" ;;
 esac
 
+# the admin UI at / (index.html starts ui/app.js), its modules and messages; the old /ui/ address only redirects;
+# the files of the old admin app are gone
+check_static() {
+  local path="$1" needle="$2" result code body
+  result="$(http_get "$path")"
+  code="${result%% *}"
+  body="${result#* }"
+  if [ "$code" != "200" ]; then
+    fail "GET $path -> HTTP $code (expected 200)"
+  elif [ -n "$needle" ] && [[ "$body" != *"$needle"* ]]; then
+    fail "GET $path -> 200 but without '$needle'"
+  else
+    pass "GET $path -> 200${needle:+ (contains '$needle')}"
+  fi
+}
+check_static / '<script type="module" src="/ui/app.js"></script>'
+check_static /ui/app.js 'createRouter'
+check_static /ui/sections/index.js ''
+check_static /ui/messages/common.de.json '"auth.login.title": "Anmelden"'
+check_static /ui/messages/common.en.json '"auth.login.title": "Sign in"'
+check_static /ui/ 'redirect.js'
+check_static /editor/ 'editor.js'
+check_static /sw.js 'service-worker.js'
+for gone in /js/app.js /css/app.css /i18n/de.json /pwa/manifest.webmanifest; do
+  result="$(http_get "$gone")"
+  if [ "${result%% *}" = "404" ]; then pass "GET $gone -> 404 (old admin app removed)"; else fail "GET $gone -> HTTP ${result%% *} (expected 404)"; fi
+done
+
 # ---------------------------------------------------------------- admin API and Kindle endpoint
 
 ADMIN_PASSWORD="${SMOKE_ADMIN_PASSWORD:-${INKBOARD_ADMIN_BOOTSTRAP_PASSWORD:-}}"

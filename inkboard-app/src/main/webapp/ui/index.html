@@ -4,53 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#f6f3ec" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#171614" media="(prefers-color-scheme: dark)">
-  <meta name="format-detection" content="telephone=no">
-  <!-- home-screen web clip over plain HTTP (no service worker needed); black-translucent: the app bar reaches under
-       the status bar and pads itself with the safe-area inset (shell.css) -->
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Inkboard">
-  <meta name="application-name" content="Inkboard">
   <title>Inkboard</title>
-  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" sizes="180x180" href="../icons/apple-touch-icon.png">
-  <!-- light/dark before the first paint; a file because the CSP allows no inline scripts -->
-  <script src="theme-init.js"></script>
-  <link rel="stylesheet" href="../vendor/bootstrap/css/bootstrap.min.css">
-  <link rel="stylesheet" href="tokens.css">
-  <link rel="stylesheet" href="theme.css">
-  <link rel="stylesheet" href="shell.css">
-  <link rel="stylesheet" href="components.css">
-  <script type="module" src="app.js"></script>
+  <!-- The admin UI moved from /ui/ to /. Old bookmarks and home-screen clips land here and are sent on with their
+       query and hash (a file, because the CSP allows no inline scripts). -->
+  <script src="redirect.js"></script>
 </head>
 <body>
-  <button type="button" class="ui-skip" id="ui-skip" data-i18n="shell.skip">Zum Inhalt springen</button>
-  <!-- boot screen until the session is known -->
-  <div class="ui-boot" id="ui-boot" role="status">
-    <img src="../icons/icon.svg" alt="" width="56" height="56">
-    <span class="ui-boot-text">Inkboard</span>
-  </div>
-  <!-- login / forced password change / "starting" (rendered by core/auth.js) -->
-  <div class="ui-auth" id="ui-auth" hidden></div>
-  <!-- the signed-in app (core/shell.js renders sidebar, tab bar and app bar from sections/index.js) -->
-  <div class="ui-shell" id="ui-shell" hidden>
-    <nav class="ui-sidebar" id="ui-sidebar"></nav>
-    <header class="ui-appbar" id="ui-appbar">
-      <div class="ui-appbar-row">
-        <div class="ui-appbar-start"></div>
-        <div class="ui-appbar-title" aria-hidden="true"></div>
-        <div class="ui-appbar-end"></div>
-      </div>
-    </header>
-    <main class="ui-main" id="ui-main" tabindex="-1">
-      <div class="ui-content" id="ui-view"></div>
-    </main>
-    <nav class="ui-tabbar" id="ui-tabbar"></nav>
-  </div>
-  <div class="ui-toasts" role="status" aria-live="polite"></div>
-  <noscript>Inkboard benötigt JavaScript. / Inkboard needs JavaScript.</noscript>
+  <p><a href="../">Inkboard</a></p>
 </body>
 </html>

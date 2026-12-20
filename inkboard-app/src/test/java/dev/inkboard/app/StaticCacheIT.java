@@ -28,8 +28,8 @@ import org.junit.jupiter.api.Test;
  */
 class StaticCacheIT {
 
-    private static final List<String> STATIC = List.of("/", "/index.html", "/js/app.js", "/lib/api.js",
-            "/css/app.css", "/i18n/de.json", "/editor/", "/editor/editor.js", "/pwa/sw-routes.js", "/sw.js",
+    private static final List<String> STATIC = List.of("/", "/index.html", "/ui/core/router.js", "/lib/api.js",
+            "/ui/shell.css", "/ui/messages/common.en.json", "/editor/", "/editor/editor.js", "/pwa/sw-routes.js", "/sw.js",
             "/manifest.webmanifest", "/vendor/gridstack/gridstack-all.js", "/ui/", "/ui/app.js",
             "/ui/messages/common.de.json");
 
@@ -85,7 +85,7 @@ class StaticCacheIT {
 
     @Test
     void aMatchingIfNoneMatchGets304AndAStaleOneTheFullFile() throws Exception {
-        for (String path : List.of("/", "/js/app.js", "/lib/api.js")) {
+        for (String path : List.of("/", "/ui/app.js", "/lib/api.js")) {
             HttpResponse<byte[]> first = get(path);
             String etag = first.headers().firstValue("ETag").orElseThrow();
 
@@ -111,19 +111,19 @@ class StaticCacheIT {
 
     @Test
     void aRangeIsOnlyPartialWhenIfRangeNamesTheCurrentContent() throws Exception {
-        HttpResponse<byte[]> full = get("/js/app.js");
+        HttpResponse<byte[]> full = get("/ui/app.js");
         String etag = full.headers().firstValue("ETag").orElseThrow();
 
-        HttpResponse<byte[]> current = get("/js/app.js", "Range", "bytes=0-9", "If-Range", etag);
+        HttpResponse<byte[]> current = get("/ui/app.js", "Range", "bytes=0-9", "If-Range", etag);
         assertThat(current.statusCode()).isEqualTo(206);
         assertThat(current.body()).hasSize(10);
 
-        HttpResponse<byte[]> stale = get("/js/app.js", "Range", "bytes=0-9",
+        HttpResponse<byte[]> stale = get("/ui/app.js", "Range", "bytes=0-9",
                 "If-Range", "W/\"" + full.body().length + "-318211200000\"");
         assertThat(stale.statusCode()).isEqualTo(200);
         assertThat(stale.body()).isEqualTo(full.body());
 
-        HttpResponse<byte[]> byDate = get("/js/app.js", "Range", "bytes=0-9", "If-Range", "Fri, 01 Feb 1980 00:00:00 GMT");
+        HttpResponse<byte[]> byDate = get("/ui/app.js", "Range", "bytes=0-9", "If-Range", "Fri, 01 Feb 1980 00:00:00 GMT");
         assertThat(byDate.statusCode()).isEqualTo(200);
     }
 
@@ -136,7 +136,7 @@ class StaticCacheIT {
     @Test
     void textFilesAreGzippedForClientsThatAcceptItAndKeepTheirContentHashAsAWeakEtag() throws Exception {
         for (String path : List.of("/ui/app.js", "/ui/components.css", "/vendor/bootstrap/css/bootstrap.min.css",
-                "/js/app.js", "/i18n/de.json", "/vendor/bootstrap-icons/sprite.svg", "/ui/")) {
+                "/ui/core/router.js", "/ui/messages/common.de.json", "/vendor/bootstrap-icons/sprite.svg", "/")) {
             HttpResponse<byte[]> plain = get(path);
             HttpResponse<byte[]> zipped = get(path, "Accept-Encoding", "gzip, deflate, br");
             assertThat(zipped.statusCode()).as(path).isEqualTo(200);
@@ -192,8 +192,8 @@ class StaticCacheIT {
 
     @Test
     void aRangeOfACompressedTypeIsAnsweredWithTheWholeFileWhenGzipIsAccepted() throws Exception {
-        HttpResponse<byte[]> full = get("/js/app.js");
-        HttpResponse<byte[]> ranged = get("/js/app.js", "Accept-Encoding", "gzip", "Range", "bytes=0-9");
+        HttpResponse<byte[]> full = get("/ui/app.js");
+        HttpResponse<byte[]> ranged = get("/ui/app.js", "Accept-Encoding", "gzip", "Range", "bytes=0-9");
         assertThat(ranged.statusCode()).isEqualTo(200);
         assertThat(ranged.headers().firstValue("Content-Range")).isEmpty();
         assertThat(gunzip(ranged.body())).isEqualTo(full.body());

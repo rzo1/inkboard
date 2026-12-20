@@ -139,5 +139,10 @@
   "error.retryAfter": "Bitte in {s} s erneut versuchen.",
   "error.server": "Serverfehler. Bitte später erneut versuchen.",
   "error.unknown": "Unerwarteter Fehler.",
-  "common.mockUnavailable": "Der Mock-Modus ist in dieser Installation nicht verfügbar. Bitte ohne „?mock=1“ öffnen."
+  "common.mockUnavailable": "Der Mock-Modus ist in dieser Installation nicht verfügbar. Bitte ohne „?mock=1“ öffnen.",
+  "account.install.title": "Als App auf dem Home-Bildschirm",
+  "account.install.ios": "In Safari unten auf „Teilen“ tippen, dann „Zum Home-Bildschirm“. Inkboard öffnet sich dann ohne Browserleiste.",
+  "account.install.android": "Im Browser-Menü (⋮) „Zum Startbildschirm hinzufügen“ wählen. Inkboard öffnet sich dann wie eine App.",
+  "common.update.available": "Eine neue Version von Inkboard ist da.",
+  "common.update.reload": "Neu laden"
 }

@@ -38,7 +38,7 @@ class DistributionIT {
             assertThat(server.get("/health/live").statusCode()).isEqualTo(200);
             // static files on the real distribution (WAR unpacked like webapps/ROOT in the image): always
             // revalidated, strong content ETag, no 1980 Last-Modified (StaticCacheIT has the details)
-            HttpResponse<String> app = server.get("/js/app.js");
+            HttpResponse<String> app = server.get("/ui/app.js");
             assertThat(app.statusCode()).isEqualTo(200);
             assertThat(app.headers().firstValue("Cache-Control")).hasValue("no-cache");
             assertThat(app.headers().firstValue("Last-Modified")).isEmpty();

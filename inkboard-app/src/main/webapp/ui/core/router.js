@@ -80,6 +80,48 @@ export function resolve(hash, { sections, core, fallback }) {
   return { kind: 'unknown', id: first, sub, path, query };
 }
 
+/**
+ * Where to go after the login: the `next` parameter of a page outside the shell that sent a signed-out user here
+ * (the layout editor: lib/api.js defaultLoginRedirect sends `/?next=<path>#/login`). Same-origin paths only
+ * (`safeNextPath`, passed in so this module stays free of the API client); the shell itself is no target.
+ * @param {string} search location.search
+ * @param {(value: string, fallback: null) => string|null} safeNextPath
+ * @returns {string|null}
+ */
+export function nextTarget(search, safeNextPath) {
+  const params = new URLSearchParams(search || '');
+  if (!params.has('next')) return null;
+  const n = safeNextPath(params.get('next'), null);
+  return n && !/^\/(?:index\.html)?(?:[?#]|$)/.test(n) ? n : null;
+}
+
+/**
+ * The hash of the old admin app (served at '/' before the new UI replaced it) translated to the new routes, or null
+ * when `hash` needs no translation. Bookmarks and home-screen clips of the old app keep working:
+ * '#/targets' -> '#/devices', '#/calendars' -> '#/calendar', '#/status' -> '#/settings/sources',
+ * '#/meals/2026-W50' -> '#/meals?week=2026-W50'. Sections whose old name equals the new route need nothing.
+ * @param {string} hash
+ * @param {Array<{route: string, legacy?: string|null}>} sections the registry (its `legacy` field is the old name)
+ */
+export function legacyRedirect(hash, sections) {
+  const { segments, query } = parseHash(hash);
+  if (!segments.length) return null;
+  const [first, ...rest] = segments;
+  if (sections.some((s) => s.route === first)) {
+    // '#/meals/<ISO week>' was the old week link; the new meal plan keeps the week in the query
+    if (first === 'meals' && rest.length === 1 && /^\d{4}-W\d{2}$/.test(rest[0])) {
+      query.set('week', rest[0]);
+      return buildHash(['meals'], query);
+    }
+    return null;
+  }
+  if (first === 'status') return buildHash(['settings', 'sources'], query);
+  // the old login and forced password change routes: the new shell shows those views by itself (the session decides)
+  if (first === 'login' || first === 'change-password') return buildHash(['start'], null);
+  const section = sections.find((s) => s.legacy && s.legacy === first && s.legacy !== s.route);
+  return section ? buildHash([section.route, ...rest], query) : null;
+}
+
 /** The parent of a hash path: 'devices/t1/pages' -> '#/devices/t1'; a top-level path has none (null). */
 export function parentHash(path) {
   const segs = String(path).split('/').filter(Boolean);
@@ -155,6 +197,8 @@ export const HISTORY_KEY = 'inkboardEntry';
  *        `reload`: the same hash is rendered again (rerender); otherwise the user moved to another page
  * @param {() => Promise<boolean>} o.confirmLeave asks the user whether to discard changes
  * @param {() => boolean} [o.blocked] an additional leave guard that outlives navigations (e.g. a sheet with input)
+ * @param {(hash: string) => string|null} [o.redirect] replaces a hash before it is rendered (old deep links); the
+ *        history entry is replaced, not added
  * @param {Window} [o.window]
  */
 export function createRouter(o) {
@@ -191,8 +235,17 @@ export function createRouter(o) {
     else win.history.replaceState(win.history.state, '', current || '#/'); // unknown state: last resort
   }
 
+  /** Applies o.redirect to the location (replaceState: no extra history entry, no hashchange). */
+  function redirected() {
+    const hash = win.location.hash || '';
+    const to = o.redirect?.(hash);
+    if (!to || to === hash) return hash;
+    win.history.replaceState(win.history.state, '', to);
+    return to;
+  }
+
   async function go(force = false, back = false) {
-    let hash = win.location.hash || '';
+    let hash = redirected();
     if (!force && hash === current) return;
     if (!force && blocked()) {
       // one dialog at a time: a second Back while it is open only moves the location; the answer decides about it
@@ -248,7 +301,7 @@ export function createRouter(o) {
       started = true;
       win.addEventListener('hashchange', onHash);
       win.addEventListener('beforeunload', onBeforeUnload);
-      current = win.location.hash || '';
+      current = redirected();
       index = entryIndex() ?? index;
       history.visit(current);
       return go(true);
