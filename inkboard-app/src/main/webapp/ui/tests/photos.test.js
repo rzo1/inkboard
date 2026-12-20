@@ -32,10 +32,10 @@ function fakeCtx() {
 }
 
 export const tests = {
-  'the section has a list, a detail and the upload limits page'() {
+  'the section has a list and a detail (the upload limits live in Einstellungen › Erweitert)'() {
     ok(typeof routes[''] === 'function');
     ok(typeof routes[':id'] === 'function');
-    ok(typeof routes.limits === 'function');
+    ok(!routes.limits, 'no second editor of the upload limits');
   },
 
   'focal point from a tap: relative to the picture, clamped, two decimals; no size -> center'() {

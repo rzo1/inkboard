@@ -270,6 +270,7 @@ export function serverFieldMessage(text) {
     'must not contain bidirectional control characters': 'calendar.error.characters',
     "must not contain ':'": 'calendar.auth.usernameColon',
     'must be caldav or ics': 'calendar.error.kind',
+    'must be a time zone id such as Europe/Berlin': 'calendar.error.timezone',
     'no such person': 'calendar.error.owner',
     'must be a person id or null': 'calendar.error.owner',
     unknown_person: 'calendar.error.owner',

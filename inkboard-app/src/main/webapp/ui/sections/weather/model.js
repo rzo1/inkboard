@@ -62,22 +62,6 @@ export function localized(text, lang) {
   return text[lang] || text.de || '';
 }
 
-/**
- * Checks the warnings interval as typed. Returns null when it is fine, else {key, params} of a message.
- * @param {string} value raw input
- * @param {{minIntervalMinutes: number, maxIntervalMinutes: number}} settings
- */
-export function intervalProblem(value, settings) {
-  const min = settings?.minIntervalMinutes ?? 10;
-  const max = settings?.maxIntervalMinutes ?? 60;
-  const text = String(value ?? '').trim();
-  if (!text) return { key: 'common.validation.required', params: {} };
-  if (!/^\d+$/.test(text)) return { key: 'weather.warnings.intervalInvalid', params: { min, max } };
-  const n = Number(text);
-  if (n < min || n > max) return { key: 'weather.warnings.intervalInvalid', params: { min, max } };
-  return null;
-}
-
 /** Badge text of a warning: the rank (CAP level, at least 3 for a Vorabinformation) or '!' for a preliminary one. */
 export function warningBadge(warning) {
   if (warning?.kind === 'PRELIMINARY') return '!';

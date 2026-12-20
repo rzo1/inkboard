@@ -150,7 +150,11 @@ export default {
       expect: async (page, c) => {
         if (await page.evaluate("document.querySelector('dialog[open] .calendar-insecure').hidden")) c.fail('http:// credential warning not shown');
       } },
-    { label: 'timezone-sheet', hash: '#/calendar', mockOnly: true, act: "document.querySelector('#calendar-timezone').click(), true", wait: 600 },
+    // the time zone is edited in one place (Einstellungen › Erweitert); the calendar page shows it and links there
+    { label: 'timezone-link', hash: '#/calendar', mockOnly: true, schemes: ['light'], expect: async (page, c) => {
+      const href = await page.evaluate("document.querySelector('#calendar-timezone')?.getAttribute('href')");
+      if (href !== '#/settings/advanced') c.fail(`time zone row links to ${href}`);
+    } },
     { label: 'not-found', hash: '#/calendar/999', mockOnly: true, schemes: ['light'], expect: async (page, c) => {
       if (!(await count(page, '.ui-empty'))) c.fail('no not-found state');
     } },

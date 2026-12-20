@@ -87,6 +87,23 @@ async function fakeCtx(env, { params = {}, mockParams = '' } = {}) {
 const sub = (o = {}) => ({ id: '1', name: 'X', kind: 'ics', enabled: true, status: { lastAttempt: '2026-12-19T06:00:00Z', failing: false, problemCount: 0 }, ...o });
 
 export const tests = {
+  // adversary round 2 (calendar), carried over at integration: the hint must not say that LAN servers are blocked
+  // (UrlGuardPolicy.DEFAULT allows private IPv4), and the time zone refusal of PUT /settings has a localized reason
+  async 'adversary r2: BLOCKED_URL hint does not claim LAN addresses are blocked; time zone refusal is mapped'() {
+    const load = async (lang) => {
+      const url = new URL(`../messages/calendar.${lang}.json`, import.meta.url);
+      if (typeof window === 'undefined') {
+        const { readFile } = await import('node:fs/promises');
+        return JSON.parse(await readFile(url, 'utf8'));
+      }
+      return (await fetch(url)).json();
+    };
+    const [de, en] = await Promise.all([load('de'), load('en')]);
+    ok(!/eigenen Netz/.test(de['calendar.hint.BLOCKED_URL']), de['calendar.hint.BLOCKED_URL']);
+    ok(!/local network/i.test(en['calendar.hint.BLOCKED_URL']), en['calendar.hint.BLOCKED_URL']);
+    ok(serverFieldMessage('must be a time zone id such as Europe/Berlin'));
+  },
+
   'the section has a list and a detail page'() {
     equal(typeof routes[''], 'function');
     equal(typeof routes[':id'], 'function');

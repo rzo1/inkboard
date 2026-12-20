@@ -101,7 +101,7 @@ export default function install(mock) {
     if (kitchen) {
       decorate(kitchen, {
         lastSeen: ago(3 * MINUTE), battery: 73, expectedNext: new Date(now.getTime() + 27 * MINUTE).toISOString(),
-        latitude: 49.07, longitude: 9.15, footerBattery: true,
+        latitude: 50.5, longitude: 10.0, footerBattery: true,
         status: { state: 'ONLINE', flags: [] },
         telemetry: { battery: 73, charging: false, wifi: 72, firmware: '5.16.2.1.1', model: '0G1', modelName: 'Kindle Paperwhite 3', uptimeSeconds: 4 * 86400 + 3 * 3600, script: 2, temperature: 21, storageMiB: 2310, memoryMiB: 74, scheduled: true, lastResult: 'ok' },
       });
@@ -111,7 +111,7 @@ export default function install(mock) {
     if (hall) {
       decorate(hall, {
         lastSeen: ago(78 * MINUTE), battery: 15, expectedNext: ago(48 * MINUTE),
-        latitude: 49.07, longitude: 9.15, refreshSeconds: 3600, quietHours: null,
+        latitude: 50.5, longitude: 10.0, refreshSeconds: 3600, quietHours: null,
         status: { state: 'LATE', flags: ['BATTERY_LOW', 'SCRIPT_OUTDATED'] },
         refreshPlan: { schedule: '0 * * * *', wakesPerDay: 24, awakeSecondsPerWake: 20, batteryDays: 31 },
         telemetry: { battery: 15, charging: false, wifi: 38, firmware: '5.16.2.1.1', model: '0G4', modelName: 'Kindle Paperwhite 3', uptimeSeconds: 41 * 3600, script: 1, temperature: null, storageMiB: null, memoryMiB: null, scheduled: false, lastResult: 'timeout' },

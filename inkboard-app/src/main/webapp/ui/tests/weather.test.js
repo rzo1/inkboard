@@ -4,7 +4,7 @@
 import { ok, equal, deepEqual, skip } from './assert.js';
 import { routes } from '../sections/weather.js';
 import {
-  stationsById, weatherState, problemTargets, localized, intervalProblem, warningBadge, warningTone, warningCount,
+  stationsById, weatherState, problemTargets, localized, warningBadge, warningTone, warningCount,
   stationQuery, latestOnly, haversineKm, stateIcon, STATION_ID,
 } from '../sections/weather/model.js';
 import { createUiMock } from '../core/mock.js';
@@ -117,17 +117,6 @@ export const tests = {
     equal(localized(null, 'de'), '');
   },
 
-  'intervalProblem: whole minutes within the server range only'() {
-    const s = { minIntervalMinutes: 10, maxIntervalMinutes: 60 };
-    equal(intervalProblem('15', s), null);
-    equal(intervalProblem(' 10 ', s), null);
-    equal(intervalProblem('60', s), null);
-    equal(intervalProblem('', s).key, 'common.validation.required');
-    for (const bad of ['9', '61', '12.5', '1e1', '-10', 'abc', '15 min']) {
-      deepEqual(intervalProblem(bad, s), { key: 'weather.warnings.intervalInvalid', params: { min: 10, max: 60 } }, bad);
-    }
-  },
-
   'warning badge and tone: level number, "!" for a preliminary information'() {
     equal(warningBadge({ kind: 'WARNING', level: 2, rank: 2 }), '2');
     equal(warningBadge({ kind: 'PRELIMINARY', level: 1, rank: 3 }), '!');
@@ -140,8 +129,8 @@ export const tests = {
 
   'stationQuery: q and/or the device location; nothing without either'() {
     equal(stationQuery('  ', { latitude: null, longitude: null }), null);
-    deepEqual(stationQuery('', { latitude: 49.07, longitude: 9.15 }), { limit: '15', lat: '49.07', lon: '9.15' });
-    deepEqual(stationQuery(' neckar ', { latitude: null }), { limit: '15', q: 'neckar' });
+    deepEqual(stationQuery('', { latitude: 50.5, longitude: 10 }), { limit: '15', lat: '50.5', lon: '10' });
+    deepEqual(stationQuery(' talaue ', { latitude: null }), { limit: '15', q: 'talaue' });
     deepEqual(stationQuery('x', { latitude: 1, longitude: 2 }, 5), { limit: '5', q: 'x', lat: '1', lon: '2' });
     equal(stationQuery('a'.repeat(150), {}).q.length, 100, 'the server limit');
     ok(STATION_ID.test('Q4711') && STATION_ID.test('10637') && !STATION_ID.test('Q47') && !STATION_ID.test('Q47-1'));
@@ -170,7 +159,7 @@ export const tests = {
   },
 
   'haversineKm matches the server (GeoMath) to 0.1 km'() {
-    equal(Math.round(haversineKm(49.07, 9.15, 49.08, 9.13) * 10) / 10, 1.8);
+    equal(Math.round(haversineKm(50.5, 10.0, 50.51, 9.98) * 10) / 10, 1.8);
     equal(haversineKm(1, 2, 1, 2), 0);
   },
 
@@ -190,12 +179,12 @@ export const tests = {
 
   async 'mock: search by name, by id, nearest without q; validation like the server'() {
     const { api } = await mockApi('');
-    const nearest = await api.request('GET', '/api/admin/weather/stations', { query: { lat: '49.07', lon: '9.15', limit: '3' } });
+    const nearest = await api.request('GET', '/api/admin/weather/stations', { query: { lat: '50.5', lon: '10', limit: '3' } });
     equal(nearest.stations.length, 3);
     equal(nearest.stations[0].id, 'Q4711');
     ok(nearest.stations[0].distanceKm <= nearest.stations[1].distanceKm);
-    const byName = await api.request('GET', '/api/admin/weather/stations', { query: { q: 'neckartal' } });
-    deepEqual(byName.stations.map((s) => s.name), ['NECKARTAL-MITTE', 'NECKARTAL-NORD', 'NECKARTAL-SUED']);
+    const byName = await api.request('GET', '/api/admin/weather/stations', { query: { q: 'talaue' } });
+    deepEqual(byName.stations.map((s) => s.name), ['TALAUE-MITTE', 'TALAUE-NORD', 'TALAUE-SUED']);
     equal(byName.stations[0].distanceKm, undefined, 'no distance without a location');
     const byId = await api.request('GET', '/api/admin/weather/stations', { query: { q: 'q4760' } });
     equal(byId.stations[0].id, 'Q4760');
@@ -246,9 +235,11 @@ export const tests = {
     const o = await api.request('GET', '/api/admin/weather');
     equal(o.catalog.available, false);
     ok(o.targets.every((t) => !t.station));
+    // a fresh installation has no devices (devices mock): add one, then the pick is refused for the missing catalog
+    const created = await api.request('POST', '/api/admin/targets', { body: { name: 'Neu' } });
     let err = null;
     try {
-      await api.request('PUT', '/api/admin/weather/targets/t1/station', { body: { stationId: 'Q4711' } });
+      await api.request('PUT', `/api/admin/weather/targets/${created.id}/station`, { body: { stationId: 'Q4711' } });
     } catch (e) {
       err = e;
     }
@@ -285,8 +276,8 @@ export const tests = {
     try {
       await routes[''](ctx);
       const rows = [...ctx.view.querySelectorAll('.weather-stations [data-target-id]')];
-      deepEqual(rows.map((r) => r.getAttribute('href')), ['#/weather/t1', '#/weather/t2']);
-      ok(rows[0].textContent.includes('NECKARTAL-MITTE'));
+      deepEqual(rows.map((r) => r.getAttribute('href')), ['#/weather/t1', '#/weather/t2', '#/weather/t3']);
+      ok(rows[0].textContent.includes('TALAUE-MITTE'));
       ok(rows[1].querySelector('.weather-state').textContent.includes('weather.state.stale'));
       ok(ctx.view.querySelector('.weather-attention [data-problem="stale"]'), 'the stale device is in the amber card');
       equal(ctx.view.querySelector('.weather-attribution').textContent, 'Quelle: Deutscher Wetterdienst');
@@ -354,7 +345,7 @@ export const tests = {
     try {
       await routes.warnings(ctx);
       const area = ctx.view.querySelector('.weather-area');
-      ok(area.textContent.includes('Landkreis Neckartal'));
+      ok(area.textContent.includes('Landkreis Talaue'));
       equal(area.querySelectorAll('[data-warning]').length, 2);
       ok(area.textContent.includes('Küche, Flur (quer)'));
       ok(ctx.view.querySelector('#weather-interval').textContent.includes('weather.warnings.everyMinutes{"minutes":10}'));

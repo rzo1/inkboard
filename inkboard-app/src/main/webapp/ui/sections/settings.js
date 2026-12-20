@@ -7,7 +7,6 @@
 //   #/settings/sources                      Datenquellen & Status
 //   #/settings/backup                       Sicherung
 //   #/settings/advanced                     Erweitert
-//   #/settings/advanced/meal-slots          Mahlzeiten (meal plan slots)
 //   #/settings/about                        Über
 //   #/settings/about/licenses/<doc>         one license text (third-party, license, notice)
 
@@ -16,7 +15,6 @@ import { loadStatus, sourcesPage } from './settings/sources.js';
 import { statusSummary } from './settings/model.js';
 import { backupPage } from './settings/backup.js';
 import { advancedPage } from './settings/advanced.js';
-import { slotsPage } from './settings/slots.js';
 import { aboutPage, licensePage } from './settings/about.js';
 
 /** The status line of the "Datenquellen & Status" row from GET /api/admin/status (null: all fine). */
@@ -71,7 +69,6 @@ export const routes = {
   sources: sourcesPage,
   backup: backupPage,
   advanced: advancedPage,
-  'advanced/meal-slots': slotsPage,
   about: aboutPage,
   'about/licenses/:doc': licensePage,
 };

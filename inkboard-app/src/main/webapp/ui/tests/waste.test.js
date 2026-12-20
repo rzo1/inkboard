@@ -225,7 +225,8 @@ export const tests = {
     const all = await createUiMock({ params: new URLSearchParams() });
     equal(all.ownerOf('GET', '/api/admin/waste/upcoming'), 'waste');
     equal(all.ownerOf('PUT', '/api/admin/waste/rules'), 'waste');
-    equal(all.ownerOf('GET', '/api/admin/waste/settings'), undefined, 'the time zone belongs to Einstellungen');
+    // the endpoint belongs to the waste module (edited in Einstellungen › Erweitert, one owner per endpoint)
+    equal(all.ownerOf('GET', '/api/admin/waste/settings'), 'waste');
   },
 
   async 'DOM: Termine groups by week, one-off dates edit and delete with undo, past dates collapsed'() {

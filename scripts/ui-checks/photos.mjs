@@ -183,14 +183,14 @@ export default {
         const n = await page.evaluate("document.querySelectorAll('.photos-tag-entry input, [name=caption], [name=album], [name=takenOn], [name=enabled]').length");
         if (n !== 5) c.fail(`detail fields: ${n}`);
       } },
-    { label: 'limits', hash: '#/photos/limits', expect: async (page, c) => {
-      if (!c.mock) return; // the checks below know the mock's demo data
-      const s = await page.evaluate("({ mb: document.querySelector('[name=maxUploadMb]').value, mp: document.querySelector('[name=maxMegapixels]').value, h1: document.querySelector('#ui-view h1').textContent })");
-      if (s.h1 !== 'Upload-Grenzen' || s.mb !== '25' || s.mp !== '50') c.fail(`limits ${JSON.stringify(s)}`);
+    // the upload limits are edited in one place (Einstellungen › Erweitert): the grid's hint links there
+    { label: 'limits-link', hash: '#/photos', schemes: ['light'], expect: async (page, c) => {
+      const href = await page.evaluate("document.querySelector('#photos-limits-link')?.getAttribute('href')");
+      if (href !== '#/settings/advanced') c.fail(`limits link goes to ${href}`);
     } },
   ],
 
-  /** Flows: edit and save, turn, tags, delete, leave guard, upload limits. Mock only (they change data). */
+  /** Flows: edit and save, turn, tags, delete, leave guard, upload limits (in Einstellungen). Mock only (they change data). */
   async check(page, c) {
     if (!c.mock) return;
     // edit caption, tags and a person, save: the list shows the new caption
@@ -258,25 +258,22 @@ export default {
     if (v !== '55 % von links, 50 % von oben') c.fail(`arrow key: ${v}`);
     await page.evaluate("[...document.querySelectorAll('.ui-savebar .ui-btn')].find((b) => b.textContent === 'Verwerfen').click(), true");
 
-    // upload limits: invalid input stays inline, a valid one is saved
-    await page.send('Page.navigate', { url: c.url('#/photos/limits') });
+    // upload limits (sheet of Einstellungen › Erweitert): invalid input stays inline, a valid one is saved
+    await page.send('Page.navigate', { url: c.url('#/settings/advanced') });
     await page.waitFor(ready);
-    await page.evaluate(js(`() => {
-      const mb = document.querySelector('[name=maxUploadMb]');
-      mb.value = '0';
+    await page.waitFor("!!document.querySelector('#settings-photo-upload')");
+    await page.evaluate("document.querySelector('#settings-photo-upload').click(), true");
+    await page.waitFor("!!document.querySelector('dialog.ui-sheet[open] [name=maxUploadMb]')");
+    const submitMb = (v) => page.evaluate(js(`() => {
+      const mb = document.querySelector('dialog.ui-sheet[open] [name=maxUploadMb]');
+      mb.value = ${JSON.stringify(v)};
       mb.dispatchEvent(new Event('input', { bubbles: true }));
-      [...document.querySelectorAll('.ui-savebar .ui-btn')].find((b) => b.textContent === 'Speichern').click();
+      mb.form.requestSubmit();
       return true;
     }`));
-    await page.waitFor("document.querySelector('[name=maxUploadMb]').getAttribute('aria-invalid') === 'true'");
-    await page.evaluate(js(`() => {
-      const mb = document.querySelector('[name=maxUploadMb]');
-      mb.value = '12';
-      mb.dispatchEvent(new Event('input', { bubbles: true }));
-      [...document.querySelectorAll('.ui-savebar .ui-btn')].find((b) => b.textContent === 'Speichern').click();
-      return true;
-    }`));
-    await page.waitFor("!document.querySelector('.ui-savebar').classList.contains('is-visible')");
-    if ((await page.evaluate("document.querySelector('[name=maxUploadMb]').value")) !== '12') c.fail('limit not kept after saving');
+    await submitMb('0');
+    await page.waitFor("document.querySelector('dialog.ui-sheet[open] [name=maxUploadMb]')?.getAttribute('aria-invalid') === 'true'");
+    await submitMb('12');
+    await page.waitFor("!document.querySelector('dialog.ui-sheet[open]') && /12/.test(document.querySelector('#settings-photo-upload')?.textContent ?? '')");
   },
 };

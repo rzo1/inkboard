@@ -7,7 +7,6 @@ import {
   hourIn, dayDiff, warningKinds, deviceView, sortDevices, slotName, todayMeals, copyConflicts, copyUndoOps,
   undoStep, sameMeal, inputMaxLength, codePointLength, LIMITS, dueTodos, dueKind, quickTodo, nextPickup, wasteIcon, firstSteps,
 } from '../sections/start/model.js';
-import { isoWeekOf, fallbackData } from '../mock/start.js';
 import { createUiMock } from '../core/mock.js';
 
 const TODAY = '2026-12-19';
@@ -147,49 +146,21 @@ export const tests = {
     const done = firstSteps({ persons: 0, devices: 1, pages: 1, seen: 1 });
     ok(!done.show, 'persons are optional: a running Kindle ends the card');
   },
-  'mock: ISO weeks'() {
-    deepEqual(isoWeekOf('2026-12-19'), { week: '2026-W51', monday: '2026-12-14' });
-    deepEqual(isoWeekOf('2027-01-01'), { week: '2026-W53', monday: '2026-12-28' });
-    deepEqual(isoWeekOf('2026-01-01'), { week: '2026-W01', monday: '2025-12-29' });
-    equal(fallbackData({ fresh: true }).todos.length, 0);
-  },
-  async 'mock fallback: answers the start page\'s reads, keeps CSRF, and never shadows a registered route'() {
+  async 'mock: the start page reads only endpoints that their own sections mock'() {
     const mock = await createUiMock();
-    const csrf = mock.session.csrfToken;
-    const call = async (method, path, body, headers = {}) => {
-      const r = await mock.fetch(path, { method, headers: { 'Content-Type': 'application/json', ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
-      return { status: r.status, json: r.status === 204 ? null : await r.json() };
+    const owners = {
+      '/api/admin/status': 'settings',
+      '/api/admin/mealplan/weeks/current': 'meals',
+      '/api/admin/todos': 'todos',
+      '/api/admin/waste/upcoming': 'waste',
     };
-    const st = await call('GET', '/api/admin/status');
-    equal(st.status, 200);
-    deepEqual(st.json.targets.map((t) => t.state), ['ONLINE', 'LATE']);
-    const week = await call('GET', '/api/admin/mealplan/weeks/current?zone=Europe/Berlin');
-    equal(week.json.week, '2026-W51');
-    equal(week.json.today, TODAY);
-    const todos = await call('GET', '/api/admin/todos?status=open');
-    ok(todos.json.length >= 6);
-    // without the CSRF token a write is refused (by the editor backend before the fallback)
-    equal((await call('PUT', '/api/admin/todos/sd1/done', { done: true, version: 1 })).status, 403);
-    const done = await call('PUT', '/api/admin/todos/sd1/done', { done: true, version: 1 }, { 'X-CSRF-Token': csrf });
-    equal(done.status, 200);
-    equal(done.json.version, 2);
-    equal((await call('PUT', '/api/admin/todos/sd1/done', { done: false, version: 1 }, { 'X-CSRF-Token': csrf })).status, 409, 'stale version');
-    // copy last week: conflicts first, then fill only the empty slots
-    const c1 = await call('POST', '/api/admin/mealplan/weeks/2026-W51/copy', { from: '2026-W50', policy: 'fail' }, { 'X-CSRF-Token': csrf });
-    equal(c1.status, 409);
-    ok(c1.json.current.conflicts.length > 0);
-    const c2 = await call('POST', '/api/admin/mealplan/weeks/2026-W51/copy', { from: '2026-W50', policy: 'skip-existing' }, { 'X-CSRF-Token': csrf });
-    equal(c2.status, 200);
-    equal(c2.json.written, c2.json.copied.length);
-    // unknown paths stay 404
-    equal((await call('GET', '/api/admin/__nope__')).status, 404);
-    // a route that a section registers wins, also when it answers 404 itself
-    const owned = await createUiMock({ loadExtensions: false });
-    owned.route('GET', '/api/admin/todos', () => owned.error(404, 'not_found'));
-    const { default: install } = await import('../mock/start.js');
-    install(owned);
-    equal((await owned.fetch('/api/admin/todos', { method: 'GET', headers: {} })).status, 404);
-    equal((await owned.fetch('/api/admin/status', { method: 'GET', headers: {} })).status, 200, 'unowned paths still fall back');
+    for (const [path, owner] of Object.entries(owners)) equal(mock.ownerOf('GET', path), owner, path);
+    equal(mock.ownerOf('PUT', '/api/admin/todos/:id/done'), 'todos');
+    equal(mock.ownerOf('PUT', '/api/admin/mealplan/entries/:date/:slotId'), 'meals');
+    ok(!mock.routes.some((r) => r.owner === 'start'), 'the start section owns no endpoint');
+    const r = await mock.fetch('/api/admin/mealplan/weeks/current?zone=Europe/Berlin', { method: 'GET', headers: {} });
+    equal(r.status, 200);
+    equal((await r.json()).today, TODAY);
   },
   'DOM: device strip (problems first, amber card) and "Erste Schritte"'() {
     if (typeof document === 'undefined') skip('needs a DOM');

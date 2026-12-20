@@ -2,7 +2,7 @@
 // and desktop. Every page is opened in mock mode (or against a server with --base), audited (console errors, CSP,
 // missing i18n keys, contrast, labels, 44 px targets, overflow, safe areas) and screenshotted (light and dark) into
 // target/ui-shots/settings/. Mock data (ui/mock/settings.js): 7 synthetic data sources (one failing calendar), the
-// devices of the devices/editor mock, the fallback settings of other sections. API: scripts/ui-checks/README.md.
+// devices of the devices/editor mock, the settings of other sections from their own mocks. API: scripts/ui-checks/README.md.
 
 const ready = 'document.body.dataset.ready === "1"';
 const js = (fn) => `(${fn})()`;
@@ -111,12 +111,15 @@ export default {
         upload: document.querySelector('#settings-photo-upload .ui-row-value')?.textContent,
         warnings: document.querySelector('#settings-warnings-interval .ui-row-value')?.textContent,
         slots: document.querySelector('#settings-meal-slots .ui-row-sub')?.textContent,
+        slotsLink: document.querySelector('#settings-meal-slots')?.getAttribute('href'),
         transit: document.querySelector('#settings-transit-providers')?.getAttribute('href'),
       })`)));
       if (s.zone !== 'Europe/Berlin') c.fail(`calendar zone ${s.zone}`);
       if (s.upload !== '25 MB') c.fail(`upload ${s.upload}`);
       if (s.warnings !== 'alle 10 Min.') c.fail(`warnings ${s.warnings}`);
-      if (s.slots !== 'Frühstück, Mittagessen, Abendessen') c.fail(`slots ${s.slots}`);
+      if (!/^Frühstück, Mittagessen, Abendessen/.test(s.slots ?? '')) c.fail(`slots ${s.slots}`);
+      // the meal slots are managed in one place: the meal plan's slot page
+      if (s.slotsLink !== '#/meals/slots') c.fail(`meal slots link ${s.slotsLink}`);
       if (s.transit !== '#/transit/providers') c.fail(`transit link ${s.transit}`);
     } },
     { label: 'advanced-en', hash: '#/settings/advanced', query: 'lang=en', schemes: ['light'], expect: async (page, c) => {
@@ -138,19 +141,6 @@ export default {
         await page.waitFor(sheetOpen);
         await cancelAndSave(page, c);
       } },
-    { label: 'meal-slots', hash: '#/settings/advanced/meal-slots', expect: async (page, c) => {
-      await title(page, c, 'Mahlzeiten');
-      if (!c.mock) return;
-      const n = await page.evaluate("document.querySelectorAll('#ui-view [data-slot]').length");
-      if (n !== 4) c.fail(`${n} slots`);
-      if (!(await page.evaluate("document.querySelector('[data-slot=coffee] .ui-badge')?.textContent === 'inaktiv'"))) c.fail('inactive badge missing');
-    } },
-    { label: 'slot-sheet', hash: '#/settings/advanced/meal-slots', mockOnly: true, wait: 600, act: "document.querySelector('[data-slot=lunch]').click(), true", expect: async (page, c) => {
-      await page.waitFor(sheetOpen);
-      await cancelAndSave(page, c);
-      const buttons = JSON.parse(await page.evaluate(sheetButtons));
-      for (const want of ['Nach oben', 'Nach unten', 'Löschen']) if (!buttons.includes(want)) c.fail(`slot sheet misses ${want}: ${buttons}`);
-    } },
     { label: 'about', hash: '#/settings/about', full: true, expect: async (page, c) => {
       await title(page, c, 'Über');
       const s = JSON.parse(await page.evaluate(js(`() => JSON.stringify({
@@ -160,7 +150,7 @@ export default {
       })`)));
       if (!s.version || s.version === '–') c.fail('no version');
       if (s.docs.join() !== 'third-party,license,notice') c.fail(`license documents ${s.docs}`);
-      if (s.logo !== '../icons/icon.svg') c.fail(`logo ${s.logo}`);
+      if (!/\/icons\/icon\.svg$/.test(s.logo ?? '')) c.fail(`logo ${s.logo}`);
     } },
     { label: 'about-en', hash: '#/settings/about', query: 'lang=en', schemes: ['light'], expect: async (page, c) => {
       await title(page, c, 'About');

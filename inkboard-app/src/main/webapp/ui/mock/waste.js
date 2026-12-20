@@ -1,7 +1,7 @@
 // Mock endpoints of the section "Müllabfuhr" (waste) for ?mock=1. Synthetic data only: the waste calendar of the
 // made-up "Musterstadt" (abfall.example), a second, failing feed, two one-off dates, the default keyword rules.
-// Same paths and JSON shapes as dev.inkboard.waste.web.WasteResource. Not owned here: GET/PUT /api/admin/waste/settings
-// (the time zone moves to Einstellungen; the settings section mocks it) and /preview.png.
+// Same paths and JSON shapes as dev.inkboard.waste.web.WasteResource, including GET/PUT /api/admin/waste/settings (the
+// time zone is edited in Einstellungen › Erweitert, but the endpoint belongs to the waste module). Not mocked: /preview.png.
 //
 // mock.state.waste = {subscriptions, entries, types, rules, pickups} for other sections (the start page reads
 // /upcoming through the API, which this file serves).
@@ -72,8 +72,8 @@ function musterstadt(from) {
 
 /** @param {object} mock see ui/core/mock.js */
 export default function install(mock) {
-  const zone = mock.timeZone;
-  const today = () => isoDay(mock.now(), zone);
+  const settings = { timezone: mock.timeZone };
+  const today = () => isoDay(mock.now(), settings.timezone);
   const fresh = mock.fresh;
   const t0 = today();
   const at = (days, hh = '17:05') => new Date(`${addDays(t0, days)}T${hh}:00+01:00`).toISOString();
@@ -310,7 +310,7 @@ export default function install(mock) {
     const order = Object.keys(TYPE_TEXT);
     const d = DAY_TEXT[lang];
     return {
-      timezone: zone, today: first,
+      timezone: settings.timezone, today: first,
       days: [...byDay.keys()].sort().map((date) => {
         const dt = new Date(`${date}T12:00:00Z`);
         const dd = String(dt.getUTCDate()).padStart(2, '0');
@@ -320,5 +320,21 @@ export default function install(mock) {
         return { date, relative, items };
       }),
     };
+  });
+
+  mock.route('GET', '/api/admin/waste/settings', () => ({ ...settings }));
+  mock.route('PUT', '/api/admin/waste/settings', ({ body }) => {
+    if (body && 'timezone' in body) {
+      const z = typeof body.timezone === 'string' ? body.timezone.trim() : '';
+      let valid = /^[A-Za-z][A-Za-z0-9_+\-/]*$/.test(z);
+      try {
+        new Intl.DateTimeFormat('en', { timeZone: z });
+      } catch {
+        valid = false;
+      }
+      if (!valid) return mock.error(400, 'validation_failed', { fields: { timezone: 'must be a time zone id such as Europe/Berlin' } });
+      settings.timezone = z;
+    }
+    return { ...settings };
   });
 }

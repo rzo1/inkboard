@@ -4,14 +4,14 @@
 // The device location itself is edited in the device detail (section "devices"); this section links there.
 //
 // Routes:  '#/weather'            overview: problems (amber card), stations per device, warnings summary, catalog
-//          '#/weather/warnings'   warnings: polling interval, per location area, devices and warnings
+//          '#/weather/warnings'   warnings: polling interval (edited under Einstellungen › Erweitert), per location area, devices and warnings
 //          '#/weather/<targetId>' one device: location, station (pick / back to nearest), forecast state
 // API: /api/admin/weather and /api/admin/weather/warnings (inkboard-module-weather). Data attribution as the DWD
 // requires: "Quelle: Deutscher Wetterdienst" on every page.
 
 import { h, group, list, card, chip, emptyState, loadInto, toast, button, busy } from '../components/index.js';
 import { stationsById, weatherState, stateIcon, problemTargets, localized, warningBadge, warningTone, warningCount } from './weather/model.js';
-import { stationPicker, intervalSheet, stationLine } from './weather/sheets.js';
+import { stationPicker, stationLine } from './weather/sheets.js';
 
 const WEATHER = '/api/admin/weather';
 const WARNINGS = '/api/admin/weather/warnings';
@@ -141,7 +141,8 @@ function warningsSummary(ctx, warnings) {
     {
       title: ctx.t('weather.warnings.interval'), icon: { name: 'clock-history', tone: 'gray' },
       value: ctx.t('weather.warnings.everyMinutes', { minutes: warnings.settings.intervalMinutes }),
-      onClick: () => editInterval(ctx, warnings.settings), attrs: { id: 'weather-interval' },
+      // the polling interval is edited in one place: Einstellungen › Erweitert (AUDIT: warning polling moves there)
+      href: ctx.href('settings', 'advanced'), attrs: { id: 'weather-interval' },
     },
   ];
   return group({ title: ctx.t('weather.warnings.groupTitle'), class: 'weather-warnings-summary', children: list(rows, { lead: true }) });
@@ -158,11 +159,6 @@ function catalogGroup(ctx, overview) {
     { title: ctx.t('weather.catalog.staleAfter'), value: ctx.t('weather.afterHours', { hours: ctx.fmt.number(overview.staleAfterMinutes / 60, { maximumFractionDigits: 1 }) }) },
   ];
   return group({ title: ctx.t('weather.catalog.title'), class: 'weather-catalog', children: list(rows), footer: ctx.t('weather.catalog.foot') });
-}
-
-async function editInterval(ctx, settings) {
-  const saved = await intervalSheet(ctx, settings);
-  if (saved) ctx.current()?.rerender();
 }
 
 async function renderOverview(ctx) {
@@ -329,9 +325,9 @@ async function renderWarnings(ctx) {
       title: ctx.t('weather.warnings.settingsTitle'), class: 'weather-warnings-settings',
       children: list([{
         title: ctx.t('weather.warnings.interval'), value: ctx.t('weather.warnings.everyMinutes', { minutes: s.intervalMinutes }),
-        icon: { name: 'clock-history', tone: 'gray' }, onClick: () => editInterval(ctx, s), attrs: { id: 'weather-interval' },
+        icon: { name: 'clock-history', tone: 'gray' }, href: ctx.href('settings', 'advanced'), attrs: { id: 'weather-interval' },
       }], { lead: true }),
-      footer: ctx.t('weather.warnings.staleAfterHint', { minutes: s.staleAfterMinutes }),
+      footer: `${ctx.t('weather.warnings.staleAfterHint', { minutes: s.staleAfterMinutes })} ${ctx.t('weather.warnings.intervalWhere')}`,
     });
     const without = warnings.targetsWithoutLocation ?? [];
     const withoutCard = without.length

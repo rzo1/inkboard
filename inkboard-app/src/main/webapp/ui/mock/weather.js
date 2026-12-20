@@ -20,28 +20,28 @@ import { haversineKm, STATION_ID } from '../sections/weather/model.js';
 
 const ATTRIBUTION = { de: 'Quelle: Deutscher Wetterdienst', en: 'Source: Deutscher Wetterdienst' };
 
-/** Synthetic catalog in the DWD style (upper-case names, 4-5 character ids). */
+/** Synthetic catalog in the DWD style (upper-case names, 4-5 character ids). Made-up names and coordinates. */
 const CATALOG = [
-  { id: 'Q4711', name: 'NECKARTAL-MITTE', latitude: 49.08, longitude: 9.13, elevation: 172 },
-  { id: 'Q4712', name: 'NECKARTAL-NORD', latitude: 49.15, longitude: 9.22, elevation: 158 },
-  { id: 'Q4720', name: 'WEINBERG-HOEHE', latitude: 49.02, longitude: 9.05, elevation: 310 },
-  { id: 'Q4733', name: 'ZABERGAEU', latitude: 49.05, longitude: 8.98, elevation: 205 },
-  { id: 'Q4740', name: 'KOCHERTAL', latitude: 49.20, longitude: 9.40, elevation: 190 },
-  { id: 'Q4751', name: 'STROMBERG', latitude: 49.00, longitude: 8.90, elevation: 420 },
-  { id: 'Q4760', name: 'LOEWENSTEINER BERGE', latitude: 49.08, longitude: 9.38, elevation: 480 },
-  { id: 'Q4772', name: 'KRAICHGAU-OST', latitude: 49.18, longitude: 8.95, elevation: 230 },
-  { id: 'Q4780', name: 'ENZTAL', latitude: 48.95, longitude: 9.00, elevation: 240 },
-  { id: 'Q4791', name: 'FILDER-FLUGHAFEN', latitude: 48.69, longitude: 9.22, elevation: 371 },
-  { id: 'Q4802', name: 'RHEINEBENE-NORD', latitude: 49.51, longitude: 8.55, elevation: 96 },
-  { id: 'Q4810', name: 'MAINUFER', latitude: 50.05, longitude: 8.60, elevation: 100 },
+  { id: 'Q4711', name: 'TALAUE-MITTE', latitude: 50.51, longitude: 9.98, elevation: 172 },
+  { id: 'Q4712', name: 'TALAUE-NORD', latitude: 50.58, longitude: 10.07, elevation: 158 },
+  { id: 'Q4720', name: 'WEINBERG-HOEHE', latitude: 50.45, longitude: 9.90, elevation: 310 },
+  { id: 'Q4733', name: 'HUEGELLAND', latitude: 50.48, longitude: 9.83, elevation: 205 },
+  { id: 'Q4740', name: 'SEITENTAL', latitude: 50.63, longitude: 10.25, elevation: 190 },
+  { id: 'Q4751', name: 'WALDRUECKEN', latitude: 50.43, longitude: 9.75, elevation: 420 },
+  { id: 'Q4760', name: 'OSTHOEHEN', latitude: 50.51, longitude: 10.23, elevation: 480 },
+  { id: 'Q4772', name: 'KORNFELD-OST', latitude: 50.61, longitude: 9.80, elevation: 230 },
+  { id: 'Q4780', name: 'FLUSSBOGEN', latitude: 50.38, longitude: 9.85, elevation: 240 },
+  { id: 'Q4791', name: 'HOCHEBENE-FLUGPLATZ', latitude: 50.12, longitude: 10.07, elevation: 371 },
+  { id: 'Q4802', name: 'TIEFLAND-NORD', latitude: 49.51, longitude: 8.55, elevation: 96 },
+  { id: 'Q4810', name: 'FLUSSUFER', latitude: 50.05, longitude: 8.60, elevation: 100 },
   { id: 'Q4825', name: 'KUESTE-WEST', latitude: 53.63, longitude: 9.99, elevation: 11 },
   { id: 'Q4830', name: 'ALPENRAND', latitude: 47.80, longitude: 11.00, elevation: 720 },
   { id: 'Q4841', name: 'SPREEBOGEN', latitude: 52.47, longitude: 13.40, elevation: 48 },
-  { id: 'Q4850', name: 'NECKARTAL-SUED', latitude: 49.00, longitude: 9.18, elevation: 195 },
+  { id: 'Q4850', name: 'TALAUE-SUED', latitude: 50.43, longitude: 10.03, elevation: 195 },
 ];
 
 /** Location of the editor mock's targets when the devices mock did not give them one. */
-const DEFAULT_LOCATION = { t1: { latitude: 49.07, longitude: 9.15 }, t2: { latitude: 49.07, longitude: 9.15 } };
+const DEFAULT_LOCATION = { t1: { latitude: 50.5, longitude: 10.0 }, t2: { latitude: 50.5, longitude: 10.0 } };
 
 const fold = (s) => String(s).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 const round1 = (n) => Math.round(n * 10) / 10;
@@ -71,7 +71,7 @@ export default function install(mock) {
       settings: { intervalMinutes: 10, minIntervalMinutes: 10, maxIntervalMinutes: 60 },
       /** target ids that show the widget "Wetterwarnungen" on an active page */
       widgetTargets: fresh ? [] : ['t1', 't2'],
-      areaName: 'Landkreis Neckartal',
+      areaName: 'Landkreis Talaue',
       fetchedAt: fresh ? null : iso(6 * min),
       lastAttempt: fresh ? null : iso(6 * min),
       lastError: null,

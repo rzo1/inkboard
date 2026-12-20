@@ -1,13 +1,12 @@
 // Section "Fotos" (photos, AUDIT S2): the photos of the widget "Foto des Tages". '#/photos' is the grid (filter
 // chips, upload with progress, drag & drop on desktop), '#/photos/<id>' the detail (focal point, fields, turning,
-// device preview, save bar, danger zone), '#/photos/limits' the upload limits (until Einstellungen → Erweitert
-// takes them over). User strings only ever go in as text.
+// device preview, save bar, danger zone). The upload limits are edited under Einstellungen › Erweitert (the grid's
+// hint links there). User strings only ever go in as text.
 
 import { h, icon, group, emptyState, filterChips, personMarker, loadInto, errorText, toast, button } from '../components/index.js';
 import { paths, filterOptions, matchesFilter, validFilter, uploadErrorKey, retryableByHand } from './photos/model.js';
 import { uploadQueue } from './photos/upload.js';
 import { renderDetail } from './photos/detail.js';
-import { renderLimits } from './photos/limits.js';
 
 /** The filter of the grid, kept while the app runs (back from a detail page shows the same filter). */
 let currentFilter = 'all';
@@ -170,7 +169,7 @@ async function renderList(ctx) {
     const hint = h('p', { class: 'photos-hint' },
       icon('info-circle'), ' ',
       h('span', { text: ctx.t('photos.hint', { mb: settings.maxUploadMb }) }), ' ',
-      h('a', { href: ctx.href('photos', 'limits'), id: 'photos-limits-link', text: ctx.t('photos.limits.link') }));
+      h('a', { href: ctx.href('settings', 'advanced'), id: 'photos-limits-link', text: ctx.t('photos.limits.link') }));
     const nodes = [];
     if (ctx.query.get('upload') === '1' && photos.length) {
       nodes.push(h('div', { class: 'photos-pick' },
@@ -241,6 +240,5 @@ export const routes = {
     }
     return renderList(ctx);
   },
-  limits: (ctx) => renderLimits(ctx),
   ':id': (ctx) => renderDetail(ctx),
 };

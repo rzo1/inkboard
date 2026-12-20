@@ -1,8 +1,9 @@
-// Sheets of the section "Wetter" (weather): the searchable station picker and the warnings interval.
+// Sheets of the section "Wetter" (weather): the searchable station picker. (The warnings' polling interval is edited
+// under Einstellungen › Erweitert.)
 // User and DWD strings only ever go in as text.
 
-import { h, icon, uid, field, openSheet, toast, formAlert, errorText } from '../../components/index.js';
-import { stationQuery, latestOnly, intervalProblem } from './model.js';
+import { h, icon, uid, openSheet, formAlert, errorText } from '../../components/index.js';
+import { stationQuery, latestOnly } from './model.js';
 
 /** "Q4711 · 4,3 km entfernt · 172 m" for a station hit. */
 export function stationLine(ctx, station) {
@@ -129,33 +130,3 @@ export function stationPicker(ctx, target) {
     return saved;
   });
 }
-
-/**
- * The sheet "Abrufintervall" of the DWD warnings. Resolves with the saved settings or null.
- * @param {object} ctx page context
- * @param {{intervalMinutes: number, minIntervalMinutes: number, maxIntervalMinutes: number, staleAfterMinutes: number}} settings
- */
-export function intervalSheet(ctx, settings) {
-  const min = settings.minIntervalMinutes;
-  const max = settings.maxIntervalMinutes;
-  const f = field({
-    name: 'intervalMinutes', label: ctx.t('weather.warnings.intervalLabel'), type: 'text', value: settings.intervalMinutes, required: true,
-    hint: ctx.t('weather.warnings.intervalHint', { min, max }),
-    attrs: { inputmode: 'numeric', autocomplete: 'off', maxlength: 3, pattern: '[0-9]*' },
-    validate: (value) => {
-      const problem = intervalProblem(value, settings);
-      return problem ? ctx.t(problem.key, problem.params) : null;
-    },
-  });
-  return openSheet({
-    title: ctx.t('weather.warnings.intervalTitle'),
-    class: 'weather-interval',
-    content: [f, h('p', { class: 'ui-hint', text: ctx.t('weather.warnings.staleAfterHint', { minutes: Math.max(30, settings.intervalMinutes * 3) }) })],
-    onSubmit: async () => {
-      const saved = await ctx.api.request('PUT', '/api/admin/weather/warnings/settings', { body: { intervalMinutes: Number(f.control.value.trim()) } });
-      toast(ctx.t('weather.warnings.intervalSaved'), { kind: 'success' });
-      return saved;
-    },
-  });
-}
-

@@ -228,7 +228,7 @@ export async function renderDates(ctx, panel) {
         } }) : null,
       h('p', { text: ctx.t('waste.dates.hint') }),
       h('p', { class: 'waste-zone' }, icon('globe'), h('span', { text: ctx.t('waste.dates.zone', { zone: upcoming.timezone }) }), ' ',
-        h('a', { href: ctx.href('settings'), text: ctx.t('waste.dates.zoneLink') })));
+        h('a', { href: ctx.href('settings', 'advanced'), text: ctx.t('waste.dates.zoneLink') })));
     nodes.push(foot);
 
     if (past.length) {

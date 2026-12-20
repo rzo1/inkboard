@@ -130,8 +130,9 @@ export function isTimeZone(zone) {
   const z = String(zone ?? '').trim();
   if (!z || z.length > 64 || !/^[A-Za-z][A-Za-z0-9_+\-/]*$/.test(z)) return false;
   try {
-    new Intl.DateTimeFormat('en', { timeZone: z });
-    return true;
+    const resolved = new Intl.DateTimeFormat('en', { timeZone: z }).resolvedOptions().timeZone;
+    // Intl ignores case ('europe/berlin'), the server's ZoneId does not: the same id in another case is refused
+    return !(resolved && resolved !== z && resolved.toLowerCase() === z.toLowerCase());
   } catch {
     return false;
   }
@@ -147,32 +148,6 @@ export function knownTimeZones() {
     }
   }
   return ['Europe/Berlin', 'Europe/Vienna', 'Europe/Zurich', 'Europe/London', 'UTC'];
-}
-
-/** Longest meal slot name in code points (MealSlot on the server). */
-export const MAX_SLOT_NAME = 40;
-
-/**
- * Validates the names of a meal slot ({de, en?}, whitespace collapsed; English falls back to German):
- * {ok: true, body: {name: {de, en}}} or {ok: false, field: 'nameDe'|'nameEn', error: 'required'|'tooLong'}.
- */
-export function slotNameDraft(de, en) {
-  const clean = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
-  const d = clean(de);
-  const e = clean(en);
-  if (!d) return { ok: false, field: 'nameDe', error: 'required' };
-  if ([...d].length > MAX_SLOT_NAME) return { ok: false, field: 'nameDe', error: 'tooLong' };
-  if ([...e].length > MAX_SLOT_NAME) return { ok: false, field: 'nameEn', error: 'tooLong' };
-  return { ok: true, body: { name: { de: d, en: e || d } } };
-}
-
-/** The slot ids with the slot at `index` moved by `delta` (-1 up, +1 down); null when it cannot move. */
-export function movedIds(slots, index, delta) {
-  const ids = (slots ?? []).map((s) => s.id);
-  const to = index + delta;
-  if (index < 0 || index >= ids.length || to < 0 || to >= ids.length) return null;
-  [ids[index], ids[to]] = [ids[to], ids[index]];
-  return ids;
 }
 
 /** Limits of the photo settings (PhotoSettings on the server). */

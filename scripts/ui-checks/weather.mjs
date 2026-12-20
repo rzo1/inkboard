@@ -117,7 +117,7 @@ export default {
         document.querySelector('#weather-choose').click();
         setTimeout(() => {
           const i = document.querySelector('dialog.weather-picker[open] input[type=search]');
-          i.value = 'neckartal';
+          i.value = 'talaue';
           i.dispatchEvent(new Event('input', { bubbles: true }));
         }, 200);
         return true;
@@ -137,22 +137,18 @@ export default {
       if (!/Deutscher Wetterdienst/.test(s.attribution ?? '')) c.fail(`attribution ${s.attribution}`);
     } },
     { label: 'warnings-empty', hash: '#/weather/warnings', query: 'fresh=1', mockOnly: true, schemes: ['light'] },
-    { label: 'interval-sheet', hash: '#/weather/warnings', act: "document.querySelector('#weather-interval').click(), true", wait: 600,
-      expect: async (page, c) => {
-        const s = await page.evaluate(js(`() => {
-          const d = document.querySelector('dialog.weather-interval[open]');
-          return d && { value: d.querySelector('input[name=intervalMinutes]').value, buttons: [...d.querySelectorAll('.ui-sheet-foot .ui-btn')].map((b) => b.textContent) };
-        }`));
-        if (!s) return c.fail('no interval sheet');
-        if (!s.buttons.includes('Abbrechen') || !s.buttons.includes('Speichern')) c.fail(`buttons ${s.buttons}`);
-      } },
+    // the polling interval is edited in one place (Einstellungen › Erweitert): the row links there
+    { label: 'interval-link', hash: '#/weather/warnings', schemes: ['light'], expect: async (page, c) => {
+      const href = await page.evaluate("document.querySelector('#weather-interval')?.getAttribute('href')");
+      if (href !== '#/settings/advanced') c.fail(`interval row links to ${href}`);
+    } },
     { label: 'error', hash: '#/weather', query: 'fail=500', mockOnly: true, schemes: ['light'], allowConsole: [/500/],
       expect: async (page, c) => {
         if (!(await page.evaluate("!!document.querySelector('#ui-view .ui-error-state')"))) c.fail('no error state');
       } },
   ],
 
-  /** Flows: pick a station and go back to the nearest; an invalid interval stays in the sheet; save a valid one. */
+  /** Flows: pick a station and go back to the nearest; the warnings interval (edited in Einstellungen) refuses 5, saves 25. */
   async check(page, c) {
     if (!c.mock) return serverFlow(page, c);
     await open(page, c, '#/weather/t1');
@@ -163,26 +159,32 @@ export default {
     const picked = await page.evaluate(text('#weather-current-station'));
     if (!/WEINBERG-HOEHE/.test(picked)) c.fail(`picked station not shown: ${picked}`);
     await page.evaluate("document.querySelector('#weather-use-nearest').click(), true");
-    await page.waitFor("!document.querySelector('#weather-use-nearest') && /NECKARTAL-MITTE/.test(document.querySelector('#weather-current-station')?.textContent ?? '')");
+    await page.waitFor("!document.querySelector('#weather-use-nearest') && /TALAUE-MITTE/.test(document.querySelector('#weather-current-station')?.textContent ?? '')");
 
-    await open(page, c, '#/weather/warnings');
-    await page.evaluate("document.querySelector('#weather-interval').click(), true");
-    await page.waitFor("!!document.querySelector('dialog.weather-interval[open]')");
+    // the interval sheet of Einstellungen › Erweitert: an invalid value stays in the sheet, a valid one is saved and
+    // shown on the warnings page
+    await open(page, c, '#/settings/advanced');
+    await page.waitFor("!!document.querySelector('#settings-warnings-interval')");
+    await page.evaluate("document.querySelector('#settings-warnings-interval').click(), true");
+    await page.waitFor("!!document.querySelector('dialog.ui-sheet[open] input[name=intervalMinutes]')");
     await page.evaluate(js(`() => {
-      const i = document.querySelector('dialog.weather-interval input[name=intervalMinutes]');
+      const i = document.querySelector('dialog.ui-sheet[open] input[name=intervalMinutes]');
       i.value = '5';
       i.dispatchEvent(new Event('input', { bubbles: true }));
       i.form.requestSubmit();
       return true;
     }`));
-    await page.waitFor("document.querySelector('dialog.weather-interval input[name=intervalMinutes]')?.getAttribute('aria-invalid') === 'true'");
+    await page.waitFor("document.querySelector('dialog.ui-sheet[open] input[name=intervalMinutes]')?.getAttribute('aria-invalid') === 'true'");
     await page.evaluate(js(`() => {
-      const i = document.querySelector('dialog.weather-interval input[name=intervalMinutes]');
+      const i = document.querySelector('dialog.ui-sheet[open] input[name=intervalMinutes]');
       i.value = '25';
       i.dispatchEvent(new Event('input', { bubbles: true }));
       i.form.requestSubmit();
       return true;
     }`));
-    await page.waitFor("!document.querySelector('dialog.weather-interval') && /25/.test(document.querySelector('#weather-interval')?.textContent ?? '')");
+    await page.waitFor("!document.querySelector('dialog.ui-sheet[open]') && /25/.test(document.querySelector('#settings-warnings-interval')?.textContent ?? '')");
+    // same document (the mock keeps its state): in-app navigation to the warnings page
+    await page.evaluate("location.hash = '#/weather/warnings', true");
+    await page.waitFor("/25/.test(document.querySelector('#weather-interval')?.textContent ?? '')");
   },
 };

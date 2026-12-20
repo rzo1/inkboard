@@ -97,10 +97,17 @@ async function checkOff(ctx, item, input, refresh) {
       refresh();
       return;
     }
+    // deleted on another phone: the server answers 404 (TodoApi: TodoNotFoundException), the row goes away
+    if (gone(err)) {
+      rowEl?.closest('li')?.remove();
+      toast(ctx.t('start.todos.gone'), { kind: 'info' });
+      refresh();
+      return;
+    }
     input.disabled = false;
     input.checked = false;
     rowEl?.classList.remove('is-done');
-    if (err?.kind === 'conflict') toast(ctx.t(err.current ? 'start.todos.conflict' : 'start.todos.gone'), { kind: 'info' });
+    if (err?.kind === 'conflict') toast(ctx.t('start.todos.conflict'), { kind: 'info' });
     else ctx.handleError(err);
     refresh();
     return;
@@ -116,13 +123,19 @@ async function checkOff(ctx, item, input, refresh) {
       await api.setTodoDone(ctx.api, updated ?? item, false);
     } catch (err) {
       // reopened elsewhere already: nothing to undo; any other change there wins (the list shows it)
-      if (err?.kind === 'conflict') {
-        if (err.current?.done !== false) toast(ctx.t(err.current ? 'start.todos.conflict' : 'start.todos.gone'), { kind: 'info' });
+      if (gone(err)) toast(ctx.t('start.todos.gone'), { kind: 'info' });
+      else if (err?.kind === 'conflict') {
+        if (err.current?.done !== false) toast(ctx.t('start.todos.conflict'), { kind: 'info' });
       } else ctx.handleError(err);
     }
     refresh();
   } });
   refresh();
+}
+
+/** The to-do no longer exists: 404 not_found from the server, or (older servers, the mock before) 409 without current. */
+function gone(err) {
+  return err?.kind === 'not_found' || err?.status === 404 || (err?.kind === 'conflict' && !err.current);
 }
 
 function quickAdd(ctx, persons, refresh) {

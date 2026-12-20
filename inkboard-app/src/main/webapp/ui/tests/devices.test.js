@@ -13,7 +13,7 @@ import { createApi } from '../../lib/api.js';
 
 const TARGET = {
   id: 't9', name: 'Küche', width: 1072, height: 1448, rotation: 90, grayLevels: 16, locale: 'en-GB', timezone: 'Europe/Berlin',
-  latitude: 49.07, longitude: 9.15, refreshSeconds: 900, footerEnabled: false, footerCorner: 'top-left', footerBattery: true,
+  latitude: 50.52, longitude: 10.04, refreshSeconds: 900, footerEnabled: false, footerCorner: 'top-left', footerBattery: true,
   quietHours: { start: '22:30', end: '06:00' },
 };
 
@@ -32,13 +32,13 @@ export const tests = {
   'form values and the PUT body round-trip every field of the form'() {
     const v = formValues(TARGET);
     equal(v.rotation, '90');
-    equal(v.latitude, '49.07');
+    equal(v.latitude, '50.52');
     equal(v.quietEnabled, true);
     equal(v.footerEnabled, false);
     const body = updateBody({ ...v, name: '  Küche  ' });
     deepEqual(body, {
       name: 'Küche', rotation: 90, locale: 'en-GB', timezone: 'Europe/Berlin', footerEnabled: false, footerCorner: 'top-left',
-      footerBattery: true, latitude: 49.07, longitude: 9.15, refreshSeconds: 900, quietHours: { start: '22:30', end: '06:00' },
+      footerBattery: true, latitude: 50.52, longitude: 10.04, refreshSeconds: 900, quietHours: { start: '22:30', end: '06:00' },
       width: 1072, height: 1448, grayLevels: 16,
     });
     equal(updateBody({ ...v, quietEnabled: false }).quietHours, null);
@@ -63,7 +63,7 @@ export const tests = {
   },
 
   'coordinates accept a decimal comma and reject text, ranges and a single value'() {
-    equal(parseCoordinate('49,07', 90), 49.07);
+    equal(parseCoordinate('50,52', 90), 50.52);
     equal(parseCoordinate('-9.5', 180), -9.5);
     equal(parseCoordinate('', 90), null);
     ok(Number.isNaN(parseCoordinate('91', 90)));

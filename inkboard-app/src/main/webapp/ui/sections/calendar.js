@@ -15,7 +15,6 @@ import {
   h, icon, uid, button, busy, group, list, row, card, field, checkbox, help, openSheet, toast, saveBar, readForm,
   segmented, personMarker, toneColor, emptyState, loadInto, dangerZone, applyServerErrors, errorState, wireValidation,
 } from '../components/index.js';
-import { isTimeZone } from '../core/format.js';
 import {
   API, LIMITS, subscriptionState, STATE_TONE, failureText, failureKey, insecureBasicAuth, effectiveTone, subscriptionBody,
   testBody, testOutcome, refreshKey, refreshKind, sortSubscriptions, ownerOf, nextEvents, needsPasswordAgain, urlHasCredentials,
@@ -145,36 +144,14 @@ function renderList(ctx, subs, persons, settings) {
   }
   out.push(group({
     title: ctx.t('calendar.settings.title'),
-    footer: ctx.t('calendar.settings.timezoneHint'),
+    footer: `${ctx.t('calendar.settings.timezoneHint')} ${ctx.t('calendar.settings.timezoneWhere')}`,
+    // edited in one place for all modules: Einstellungen › Erweitert (AUDIT: time zones move there)
     children: list([row({
       title: ctx.t('calendar.settings.timezone'), value: settings?.timezone ?? '', icon: { name: 'globe', tone: 'gray' },
-      onClick: () => timeZoneSheet(ctx, settings?.timezone ?? ''), attrs: { id: 'calendar-timezone' },
+      href: ctx.href('settings', 'advanced'), attrs: { id: 'calendar-timezone' },
     })], { lead: true }),
   }));
   return out;
-}
-
-/** Sheet: the calendars' time zone (events without a zone, day boundaries of the cache). */
-async function timeZoneSheet(ctx, current) {
-  const zones = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
-  const listId = uid('calendar-zones');
-  const zone = field({
-    name: 'timezone', label: ctx.t('calendar.settings.timezone'), value: current, required: true, hint: ctx.t('calendar.settings.timezoneHint'),
-    attrs: { maxlength: 64, autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false', list: zones.length ? listId : undefined },
-    validate: (v) => (v.trim() && !isTimeZone(v.trim()) ? ctx.t('calendar.settings.timezoneInvalid') : null),
-  });
-  const saved = await openSheet({
-    title: ctx.t('calendar.settings.timezoneTitle'),
-    class: 'calendar-sheet',
-    content: [zone, zones.length ? h('datalist', { id: listId }, zones.map((z) => h('option', { value: z }))) : null],
-    onSubmit: async () => {
-      const r = await ctx.api.request('PUT', `${API}/settings`, { body: { timezone: zone.control.value.trim() } });
-      return r ?? true;
-    },
-  });
-  if (!saved) return;
-  toast(ctx.t('calendar.settings.saved'), { kind: 'success' });
-  ctx.current()?.rerender();
 }
 
 // ------------------------------------------------------------------ shared form parts (add sheet and detail)

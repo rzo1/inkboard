@@ -1,9 +1,9 @@
 // Einstellungen › Erweitert: the household-wide settings the backend has, moved here from the sections (AUDIT §5):
 // the time zones of calendars and waste collection, the photo upload limits, the polling interval of the weather
-// warnings, the meal slots (own page) and a link to the transit providers. Every group loads on its own, so one
+// warnings, a link to the meal slots (managed at '#/meals/slots') and a link to the transit providers. Every group loads on its own, so one
 // module that is missing or failing never hides the others. Each value is edited in a sheet (Abbrechen/Speichern).
 
-import { h, group, list, field, openSheet, toast, loadInto, skeleton, errorText, applyServerErrors } from '../../components/index.js';
+import { h, group, list, field, openSheet, toast, loadInto, skeleton, errorText, applyServerErrors, setFieldError } from '../../components/index.js';
 import { isTimeZone, knownTimeZones, PHOTO_LIMITS, wholeNumber, localized } from './model.js';
 
 const API = {
@@ -36,7 +36,14 @@ export function timeZoneSheet(ctx, { title, hint, value, path }) {
         return saved;
       } catch (err) {
         if (err?.kind === 'validation') {
-          applyServerErrors(form, err, { names: { timezone: 'timezone' }, messages: { invalid: 'settings.advanced.timezoneInvalid' } });
+          // the server explains in an English sentence ("must be a time zone id such as Europe/Berlin"), e.g. for
+          // ids the browser accepts but Java does not ('EST'): show the localized reason under the field
+          if (err.fields?.timezone) {
+            setFieldError(zone.control, ctx.t('settings.advanced.timezoneInvalid'));
+            zone.control.focus();
+            return false;
+          }
+          applyServerErrors(form, err, { names: { timezone: 'timezone' } });
           if (!form.querySelector('[aria-invalid="true"]')) throw err;
           return false;
         }
@@ -190,7 +197,7 @@ export function advancedPage(ctx) {
         title: ctx.t('settings.slots.title'),
         sub: (slots ?? []).filter((s) => s.active).map((s) => localized(s.name, ctx.lang, s.id)).join(', ') || ctx.t('settings.slots.none'),
         icon: { name: 'cup-hot', tone: 'orange' },
-        href: ctx.href('settings', 'advanced', 'meal-slots'),
+        href: ctx.href('meals', 'slots'),
         attrs: { id: 'settings-meal-slots' },
       }],
     }),
