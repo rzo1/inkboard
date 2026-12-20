@@ -4,8 +4,8 @@
 # image from the Dockerfile at the repository root.
 #
 #   scripts/build-image.sh                                  # local image inkboard:latest (this machine's platform)
-#   scripts/build-image.sh -t inkboard:0.1.0                # another tag
-#   scripts/build-image.sh --platform linux/amd64,linux/arm64 -t registry.example/inkboard:0.1.0 --push
+#   scripts/build-image.sh -t inkboard:1.0.0                # another tag
+#   scripts/build-image.sh --platform linux/amd64,linux/arm64 -t registry.example/inkboard:1.0.0 --push
 #                                                           # multi-arch (TrueNAS is amd64) with docker buildx; a
 #                                                           # multi-platform image must be pushed (or --output ...)
 #   INKBOARD_SKIP_MAVEN=1 scripts/build-image.sh            # reuse inkboard-app/target from an earlier build

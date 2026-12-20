@@ -191,8 +191,8 @@ status 1.
 
 ```sh
 scripts/build-image.sh                        # mvn package (no tests) + docker buildx build --load -t inkboard:latest .
-scripts/build-image.sh -t inkboard:0.1.0      # another tag
-scripts/build-image.sh --platform linux/amd64,linux/arm64 -t registry.example/inkboard:0.1.0 --push
+scripts/build-image.sh -t inkboard:1.0.0      # another tag
+scripts/build-image.sh --platform linux/amd64,linux/arm64 -t registry.example/inkboard:1.0.0 --push
                                               # multi-arch; requires a docker-container builder (docker buildx create --use)
 scripts/docker-check.sh inkboard:latest       # compose stack, smoke test, stop/restart checks; removes everything afterwards
 ```
