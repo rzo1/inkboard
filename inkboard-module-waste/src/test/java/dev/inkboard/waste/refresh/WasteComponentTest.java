@@ -32,6 +32,7 @@ import jakarta.inject.Inject;
 import jakarta.json.Json;
 import jakarta.json.JsonArray;
 import jakarta.json.JsonObject;
+import jakarta.json.JsonValue;
 import jakarta.ws.rs.core.Response;
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
@@ -411,6 +412,44 @@ public class WasteComponentTest {
         assertThat(png).startsWith((byte) 0x89, (byte) 'P', (byte) 'N', (byte) 'G');
         assertThatThrownBy(() -> resource.preview("13", "3", "huge", null, null, "yesterday"))
                 .isInstanceOfSatisfying(ApiError.class, e -> assertThat(e.details()).hasSize(3));
+    }
+
+    /** The subscription JSON of the web UI names the next scheduled fetch: interval, retry delay, none if off. */
+    @Test
+    void theSubscriptionJsonNamesTheNextRefresh() {
+        Subscription sub = create("{\"name\":\"Musterstadt\",\"url\":\"https://abfall.example/ical/7.ics\","
+                + "\"refreshHours\":12}");
+        String id = Long.toString(sub.id());
+        assertThat(entity(resource.get(id)).isNull("nextRefresh")).as("never tried: due at once").isTrue();
+        http.ics(null, Fixtures.text("musterstadt.ics"));
+        assertThat(refresher.refreshNow(sub.id())).isEqualTo(WasteRefresher.Result.UPDATED);
+
+        JsonObject listed = Json.createReader(new StringReader((String) resource.list().getEntity())).readArray()
+                .getJsonObject(0);
+        assertThat(listed.getString("nextRefresh")).isEqualTo("2026-12-14T21:00:00Z");
+
+        http.then(request -> {
+            throw new OutboundHttpException(OutboundHttpException.Kind.TIMEOUT, "timed out");
+        });
+        clock.set(Instant.parse("2026-12-14T22:00:00Z"));
+        assertThat(refresher.refreshNow(Long.parseLong(id))).isEqualTo(WasteRefresher.Result.FAILED);
+        assertThat(entity(resource.get(id)).getString("nextRefresh")).as("first retry after 15 minutes")
+                .isEqualTo("2026-12-14T22:15:00Z");
+
+        JsonObject disabled = entity(resource.update(id, body("{\"enabled\":false}")));
+        assertThat(disabled.isNull("nextRefresh")).isTrue();
+        assertThat(disabled.getJsonObject("status").getBoolean("failing")).isTrue();
+    }
+
+    @Test
+    void theTypesCarryTheShortNamesOfNarrowWidgets() {
+        JsonArray list = Json.createReader(new StringReader((String) resource.getTypes().getEntity())).readArray();
+        JsonObject packaging = list.stream().map(JsonValue::asJsonObject)
+                .filter(type -> type.getString("id").equals("packaging")).findFirst().orElseThrow();
+        assertThat(packaging.getJsonObject("shortName").getString("de")).isEqualTo("Gelb");
+        assertThat(packaging.getJsonObject("shortName").getString("en")).isNotBlank();
+        assertThat(packaging.getJsonObject("name").getString("de")).isEqualTo("Gelber Sack");
+        assertThat(list).hasSize(WasteType.values().length);
     }
 
     @Test

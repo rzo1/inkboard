@@ -60,6 +60,11 @@ public enum WasteType {
         return WasteMessages.get(locale, "type.short." + id);
     }
 
+    /** {@link #shortLabel(Locale)} in both languages ("Gelb" / "Yellow"), for the web UI. */
+    public LocalizedText shortLabelText() {
+        return WasteMessages.text("type.short." + id);
+    }
+
     public static Optional<WasteType> parse(String id) {
         if (id == null) {
             return Optional.empty();
