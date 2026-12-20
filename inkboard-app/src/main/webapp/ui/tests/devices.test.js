@@ -172,7 +172,7 @@ export const tests = {
       threw = true;
     }
     ok(threw);
-    equal(suggestedServerUrl('http://192.168.0.8:8080'), 'http://192.168.0.8:8080');
+    equal(suggestedServerUrl('http://192.168.1.10:8080'), 'http://192.168.1.10:8080');
     equal(suggestedServerUrl('https://inkboard.example.org'), '');
     ok(validServerUrl(''));
     ok(validServerUrl('http://truenas:8080'));
