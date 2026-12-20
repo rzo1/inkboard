@@ -200,7 +200,22 @@ async function viewport(cdp, vp, outDir, index, check, consoleErrors = true) {
     // bar, quick-add bar) once at the ORIGINAL viewport bottom, i.e. in the middle of the page over the content:
     // hide them for this file when the page is taller than the viewport (top bars land at the top, where they belong)
     const hide = !viewportOnly && Math.ceil(size.height) > vp.height;
-    if (hide) await evaluate(HIDE_BOTTOM_FIXED);
+    // ...which only holds at scrollY 0: a page scrolled before the capture (the meal plan scrolls to today) would get
+    // its app bar, a sticky bar and a focused skip link painted at the scroll position, over the content. So: top of
+    // the page, no focus ring, and one frame for the styles to apply before the capture; the scroll position is
+    // restored afterwards.
+    let scrolled = null;
+    if (hide) {
+      scrolled = await evaluate(`(() => { const y = scrollY; document.activeElement?.blur?.(); window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); return y; })()`);
+      await evaluate(HIDE_BOTTOM_FIXED);
+      // behavior 'instant': the UI sets scroll-behavior: smooth (without reduced motion), and a smooth scroll is still
+      // on its way while the capture runs
+      // a smooth scroll still running (e.g. from a focus() just before) can move the page again: hold it at the top
+      // until it stayed there for three frames
+      await evaluate(`new Promise((r) => { let still = 0, n = 0; const tick = () => {
+        if (window.scrollY !== 0) { still = 0; window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); } else still += 1;
+        if (still >= 3 || ++n > 60) r(true); else requestAnimationFrame(tick); }; requestAnimationFrame(tick); })`);
+    }
     let data;
     try {
       ({ data } = viewportOnly
@@ -208,7 +223,10 @@ async function viewport(cdp, vp, outDir, index, check, consoleErrors = true) {
         : await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true,
           clip: { x: 0, y: 0, width: vp.width, height: Math.min(Math.ceil(size.height), maxHeight), scale } }));
     } finally {
-      if (hide) await evaluate(UNHIDE_BOTTOM_FIXED).catch(() => {});
+      if (hide) {
+        await evaluate(UNHIDE_BOTTOM_FIXED).catch(() => {});
+        if (scrolled) await evaluate(`window.scrollTo({ top: ${Number(scrolled)}, left: 0, behavior: 'instant' }), true`).catch(() => {});
+      }
     }
     await mkdir(dir, { recursive: true });
     await writeFile(path.join(dir, `${vp.name}-${label}.png`), Buffer.from(data, 'base64'));
