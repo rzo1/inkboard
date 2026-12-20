@@ -270,7 +270,13 @@ export default {
     await page.evaluate('history.back(), true');
     await page.waitFor("!!document.querySelector('dialog.ui-sheet.is-alert[open]')");
     await page.evaluate(clickText('dialog.ui-sheet.is-alert[open] .ui-btn', 'Weiter bearbeiten'));
-    await sleep(300);
-    if (!(await page.evaluate("document.querySelector('dialog.ui-sheet[open] input[name=start]')?.value === '07:00'"))) c.fail('"Weiter bearbeiten" lost the typed time');
+    // the router restores the history entry first (asynchronous; slow when the whole check suite runs): wait for the
+    // question to be gone instead of a fixed pause
+    const kept = "!document.querySelector('dialog.ui-sheet.is-alert[open]') && document.querySelector('dialog.ui-sheet[open] input[name=start]')?.value === '07:00'";
+    await page.waitFor(kept, 3000).catch(() => {});
+    if (!(await page.evaluate(kept))) {
+      const st = await page.evaluate("JSON.stringify({ hash: location.hash, open: [...document.querySelectorAll('dialog[open]')].map((d) => d.className), start: document.querySelector('dialog.ui-sheet[open] input[name=start]')?.value })");
+      c.fail(`"Weiter bearbeiten" lost the typed time: ${st}`);
+    }
   },
 };

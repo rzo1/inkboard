@@ -150,6 +150,8 @@ export default {
   id: 'editor',
   pages: [
     { label: 'index', mockData: true, hash: '#/editor', full: true, expect: async (page, c) => {
+      // the device list loads after the page is ready (skeleton first): wait for it, slow when the whole suite runs
+      await page.waitFor("document.querySelectorAll('#ui-view .editor-device').length > 0 || !!document.querySelector('#ui-view .ui-empty, #ui-view .ui-error-state')", 5000).catch(() => {});
       const r = await page.evaluate(js(`() => ({
         h1: document.querySelector('#ui-view h1')?.textContent ?? '',
         groups: document.querySelectorAll('#ui-view .editor-device').length,

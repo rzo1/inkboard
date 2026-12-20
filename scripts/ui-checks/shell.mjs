@@ -419,10 +419,16 @@ const key = async (page, k, code, vk, shift = false) => {
 /** Regression flows of the verification findings, round 1 (admin UI refresh). Mock and real server. */
 async function probeVerificationR1(page, c) {
   const vp = c.vp.name;
+  // navigates and waits for the NEW document (right after Page.navigate the previous one may still answer "ready")
+  const go = async (hash, q = '') => {
+    const url = c.url(hash, q);
+    const stamp = new URL(url).searchParams.get('_');
+    await page.send('Page.navigate', { url });
+    await page.waitFor(`new URLSearchParams(location.search).get('_') === '${stamp}' && ${ready}`);
+  };
 
   // 1. the language segment keeps the keyboard focus when the arrow keys switch the language
-  await page.send('Page.navigate', { url: c.url('#/account') });
-  await page.waitFor(ready);
+  await go('#/account');
   await page.evaluate("document.querySelector('input[name=language][value=de]').focus(), true");
   await key(page, 'ArrowRight', 'ArrowRight', 39);
   await page.waitFor("document.documentElement.lang === 'en' && document.body.dataset.ready === '1'");
@@ -444,8 +450,7 @@ async function probeVerificationR1(page, c) {
     return bar && !bar.contains(a) ? (a.textContent || a.name || a.tagName).trim().slice(0, 40) + ' under #' + (bar.id || bar.className) : null;
   }`);
   for (const hash of ['#/more', '#/settings']) {
-    await page.send('Page.navigate', { url: c.url(hash) });
-    await page.waitFor(ready);
+    await go(hash);
     const hidden = new Set();
     for (const shift of [false, true]) {
       for (let i = 0; i < 30; i++) {
@@ -463,8 +468,7 @@ async function probeVerificationR1(page, c) {
   await page.send('Network.enable', {}).catch(() => {});
   await page.send('Network.setBlockedURLs', { urls: ['*/ui/sections/meals.css*'] });
   try {
-    await page.send('Page.navigate', { url: c.url('#/start') });
-    await page.waitFor(ready);
+    await go('#/start');
     await page.evaluate("location.hash = '#/meals', true");
     await page.waitFor(`${ready} && document.body.dataset.route === 'meals'`);
     const st = JSON.parse(await page.evaluate(js(`() => JSON.stringify({
@@ -486,8 +490,7 @@ async function probeVerificationR1(page, c) {
   if (css.sheets.length !== 1 || !css.sheets[0] || css.display !== 'flex') c.fail(`[${vp}] after Retry the section stylesheet is still missing: ${JSON.stringify(css)}`);
 
   // 4. a new message shows no stray "null" (the danger zone exists only for saved messages)
-  await page.send('Page.navigate', { url: c.url('#/messages/new') });
-  await page.waitFor(ready);
+  await go('#/messages/new');
   const stray = await page.evaluate(js(`() => {
     const w = document.createTreeWalker(document.getElementById('ui-view'), NodeFilter.SHOW_TEXT);
     while (w.nextNode()) if (w.currentNode.textContent.trim() === 'null') return true;
@@ -497,7 +500,7 @@ async function probeVerificationR1(page, c) {
 
   // 5. German coordinates use the decimal comma (mock: the kitchen device has 50.5 / 10.0)
   if (c.mock) {
-    await page.send('Page.navigate', { url: c.url('#/devices/t1') });
+    await go('#/devices/t1');
     await page.waitFor(`${ready} && !!document.querySelector('input[name=latitude]')`);
     const coords = await page.evaluate("[document.querySelector('input[name=latitude]').value, document.querySelector('input[name=longitude]').value].join(' / ')");
     if (coords !== '50,5 / 10') c.fail(`[${vp}] German device coordinates: ${coords}`);
@@ -507,8 +510,7 @@ async function probeVerificationR1(page, c) {
   if (c.vp.mobile) {
     await page.send('Emulation.setDeviceMetricsOverride', { width: 220, height: 478, deviceScaleFactor: c.vp.dpr * 2, mobile: true });
     try {
-      await page.send('Page.navigate', { url: c.url('#/todos') });
-      await page.waitFor(ready);
+      await go('#/todos');
       await sleep(200);
       const z = JSON.parse(await page.evaluate(js(`() => {
         const vw = document.documentElement.clientWidth;

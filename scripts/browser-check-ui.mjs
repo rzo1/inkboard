@@ -241,6 +241,9 @@ let counter = 0;
 const failed = await runViewports(OUT, async (page, vp) => {
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: HOOK });
   await page.send('Network.setCacheDisabled', { cacheDisabled: true }).catch(() => {});
+  // the page behaves as focused even when its window is not the browser's active one (three viewports, one browser):
+  // otherwise el.focus()/el.blur() fire no focus events and fields that normalize on blur (time fields) do nothing
+  await page.send('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {});
   if (!MOCK) await page.login(base, PASSWORD);
 
   for (const mod of modules) {
@@ -253,11 +256,13 @@ const failed = await runViewports(OUT, async (page, vp) => {
         await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
         const query = new URLSearchParams(spec.query ?? '');
         if (MOCK) query.set('mock', '1');
-        query.set('_', String(++counter)); // a new document per page (the mock keeps its state in memory)
+        const stamp = String(++counter);
+        query.set('_', stamp); // a new document per page (the mock keeps its state in memory)
         const url = `${base}/?${query}${spec.hash ?? ''}`;
         await page.send('Page.navigate', { url });
         try {
-          await page.waitFor('document.readyState === "complete" && document.body.dataset.ready === "1"', spec.timeout ?? 15000);
+          // right after Page.navigate the previous document (complete, ready) may still answer: wait for the new one
+          await page.waitFor(`new URLSearchParams(location.search).get('_') === '${stamp}' && document.readyState === "complete" && document.body.dataset.ready === "1"`, spec.timeout ?? 15000);
           await sleep(150);
           // mockData: the page's act/expect need the mock's synthetic data set or its fixed clock; against a real
           // server the page is still opened and audited (console, CSP, i18n, overflow, safe areas, contrast, ...)
