@@ -201,7 +201,7 @@ async function renderList(ctx) {
         h('a', { class: ['photos-tile', !p.enabled && 'is-hidden'], href: ctx.href('photos', p.id), dataset: { id: p.id },
           'aria-label': p.enabled ? photoName(ctx, p) : ctx.t('photos.tileHidden', { name: photoName(ctx, p) }) },
           h('img', { src: p.thumbUrl, alt: photoName(ctx, p), loading: 'lazy', decoding: 'async', width: p.width, height: p.height, draggable: 'false' }),
-          p.enabled ? null : h('span', { class: 'photos-badge' }, icon('eye-slash'), h('span', { text: ctx.t('photos.hiddenBadge') })),
+          p.enabled ? null : h('span', { class: 'photos-badge' }, icon('eye-slash'), h('span', { class: 'photos-badge-text', text: ctx.t('photos.hiddenBadge') })),
           p.caption ? h('span', { class: 'photos-caption', 'aria-hidden': 'true', text: p.caption }) : null))));
       if (!shown.length) grid.replaceChildren(h('li', { class: 'photos-none', text: ctx.t('photos.filter.none') }));
     };

@@ -19,15 +19,16 @@ a.devices-row.is-problem:hover { background: var(--ui-warn-soft); filter: bright
 .devices-state-slot > .ui-card { margin-bottom: 28px; }
 
 /* Zustand */
-.devices-hero { display: grid; gap: 12px 20px; grid-template-columns: auto 1fr; align-items: center; margin-bottom: 8px; }
-.devices-hero-status { display: grid; gap: 4px; justify-items: start; }
-.devices-hero-battery { display: grid; gap: 2px; justify-items: end; text-align: right; }
+/* flex + wrap: at 200 % zoom the battery moves below the status instead of running past the card */
+.devices-hero { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 20px; align-items: center; margin-bottom: 8px; }
+.devices-hero-status { display: grid; gap: 4px; justify-items: start; min-width: 0; max-width: 100%; }
+.devices-hero-battery { display: grid; gap: 2px; justify-items: end; text-align: right; min-width: 0; max-width: 100%; margin-left: auto; }
 .devices-battery-big .ui-battery { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .devices-battery-big .ui-battery .ui-icon { width: 28px; height: 28px; }
 .devices-seen { margin: 0; }
 .devices-hero-battery p { margin: 0; }
-.devices-trend { grid-column: 1 / -1; margin: 0; display: grid; gap: 4px; }
-.devices-trend-none { grid-column: 1 / -1; margin: 0; }
+.devices-trend { flex: 1 1 100%; min-width: 0; margin: 0; display: grid; gap: 4px; }
+.devices-trend-none { flex: 1 1 100%; margin: 0; }
 .devices-spark { width: 100%; height: 56px; display: block; overflow: visible; }
 .devices-spark-line { stroke: var(--ui-accent); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .devices-spark-area { fill: var(--ui-accent-soft); }
@@ -105,8 +106,10 @@ a.devices-row.is-problem:hover { background: var(--ui-warn-soft); filter: bright
 .devices-steps > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--ui-tap); font-weight: 600; cursor: pointer; list-style: none; }
 .devices-steps > summary::-webkit-details-marker { display: none; }
 .devices-steps[open] .devices-steps-chev { transform: rotate(180deg); }
-.devices-steps ol { margin: 8px 0 0; padding-left: 1.4rem; display: grid; gap: 10px; }
+.devices-steps ol { margin: 8px 0 0; padding-left: 1.4rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .devices-code { margin: 6px 0 0; padding: 8px 10px; border-radius: var(--ui-radius-sm); background: var(--ui-surface-2); font-family: var(--ui-mono); font-size: 0.8125rem; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ui-ink); }
+/* Bootstrap's code { word-wrap: break-word } would keep the longest path unbreakable (min-content) at 200 % zoom */
+.devices-code code { overflow-wrap: anywhere; word-break: normal; }
 .devices-links { margin: 12px 0 0; color: var(--ui-muted); }
 .devices-links a { display: inline-flex; align-items: center; gap: 4px; min-height: var(--ui-tap); font-weight: 600; }
 .devices-links a .ui-icon { width: 12px; height: 12px; }

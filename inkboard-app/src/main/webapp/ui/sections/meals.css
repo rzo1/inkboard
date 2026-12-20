@@ -55,6 +55,15 @@
   [data-section="meals"] .meals-slotname { flex-basis: 8rem; }
 }
 
+/* 200 % zoom on a phone (about 206-220 CSS px): slot name above the meal, chevron on the right (WCAG 1.4.4) */
+@media (max-width: 259.98px) {
+  [data-section="meals"] .meals-slot { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; row-gap: 2px; }
+  [data-section="meals"] .meals-slot .meals-slotname { grid-column: 1; }
+  [data-section="meals"] .meals-slot .meals-slotmain { grid-column: 1; }
+  [data-section="meals"] .meals-slot > .ui-chev { grid-column: 2; grid-row: 1 / span 2; }
+  [data-section="meals"] .meals-slotadd { flex-wrap: wrap; }
+}
+
 /* ------------------------------------------------------------------ slots page */
 [data-section="meals"] .meals-intro { margin: 0 0 20px; color: var(--ui-muted); max-width: 40rem; }
 [data-section="meals"] .meals-slotrow { display: flex; align-items: center; padding-right: 6px; }

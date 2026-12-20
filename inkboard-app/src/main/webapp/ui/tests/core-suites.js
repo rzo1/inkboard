@@ -20,4 +20,5 @@ export const coreSuites = [
   'verification-r1.test.js',
   'verification-r2.test.js',
   'adversary-mobile-r2.test.js',
+  'verification-r3.test.js',
 ];

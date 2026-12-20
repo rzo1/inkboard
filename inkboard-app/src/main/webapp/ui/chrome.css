@@ -41,5 +41,5 @@
   .ui-chrome .ui-chrome-back { max-width: 34vw; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ui-chrome, .ui-chrome * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  .ui-chrome, .ui-chrome * { transition-duration: 0s !important; transition-delay: 0s !important; animation-duration: 0.01ms !important; }
 }

@@ -142,6 +142,8 @@ a:hover { color: var(--ui-accent-hover); }
 .form-control, .form-select { font-size: max(1rem, 16px); min-height: var(--ui-tap); background-color: var(--ui-surface); color: var(--ui-ink); border-color: var(--ui-field); }
 .visually-hidden-focusable:not(:focus):not(:focus-within) { position: absolute !important; }
 
+/* reduced motion: no transitions at all (0s creates none; 0.01ms still started a CSSTransition for every changed
+   property, e.g. `visibility`, so a style change was not visible in the same task), animations end at once */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; transition-delay: 0s !important; scroll-behavior: auto !important; }
 }

@@ -57,6 +57,14 @@
   .messages-switch { position: static; justify-content: flex-end; padding: 0 16px 12px; }
 }
 
+/* 200 % zoom on a phone (about 206-220 CSS px): the thumbnail column would leave the text a few px, so the item
+   stacks like on desktop (thumbnail, text, switch below), WCAG 1.4.4 */
+@media (max-width: 259.98px) {
+  .messages-item { flex-direction: column; }
+  .messages-link { grid-template-columns: minmax(0, 1fr); min-height: 0; padding: 10px 10px 4px; }
+  .messages-switch { position: static; padding: 0 10px 8px; }
+}
+
 /* ------------------------------------------------------------------ detail */
 .messages-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
 .messages-card {

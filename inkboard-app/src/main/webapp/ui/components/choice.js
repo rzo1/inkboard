@@ -10,7 +10,8 @@ import { WEEKDAYS, formatWeekday } from '../core/format.js';
  * @param {object} o
  * @param {string} o.name radio name (tracked by the save bar)
  * @param {string} o.label accessible name of the group (shown when `showLabel`)
- * @param {Array<{value: string, label: string, icon?: string}>} o.options
+ * @param {Array<{value: string, label: string, icon?: string, lang?: string}>} o.options `lang`: language of the label
+ *   when it differs from the UI (e.g. "Deutsch" / "English", WCAG 3.1.2)
  * @param {string} [o.value]
  * @param {(value: string) => void} [o.onChange]
  * @param {boolean} [o.showLabel]
@@ -24,7 +25,7 @@ export function segmented(o) {
       return h('span', { class: 'ui-segment' },
         h('input', { type: 'radio', class: 'visually-hidden', id, name: o.name, value: opt.value, checked: String(opt.value) === String(o.value),
           on: { change: (e) => e.currentTarget.checked && o.onChange?.(opt.value) } }),
-        h('label', { for: id }, opt.icon ? icon(opt.icon) : null, h('span', { text: opt.label })));
+        h('label', { for: id }, opt.icon ? icon(opt.icon) : null, h('span', { text: opt.label, lang: opt.lang })));
     })));
   return el;
 }

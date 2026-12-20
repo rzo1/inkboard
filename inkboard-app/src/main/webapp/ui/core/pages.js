@@ -50,7 +50,7 @@ export function renderAccount(ctx, actions) {
       footer: t('account.languageHint'),
       children: segmented({
         name: 'language', label: t('account.language'), value: ctx.lang,
-        options: [{ value: 'de', label: 'Deutsch' }, { value: 'en', label: 'English' }],
+        options: [{ value: 'de', label: 'Deutsch', lang: 'de' }, { value: 'en', label: 'English', lang: 'en' }],
         onChange: async (l) => {
           // the switch re-renders the page (and focuses its title): a keyboard user stepping through the options with
           // the arrow keys keeps the focus on the language control

@@ -91,6 +91,12 @@
 @media (max-width: 380px) {
   .start-meals .start-meal-slot { flex-basis: 6rem; }
 }
+/* 200 % zoom on a phone (about 206-220 CSS px): slot name above the meal, chevron on the right (WCAG 1.4.4) */
+@media (max-width: 259.98px) {
+  .start-meals .start-meal { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; row-gap: 2px; }
+  .start-meals .start-meal > .start-meal-slot, .start-meals .start-meal > .ui-row-main { grid-column: 1; }
+  .start-meals .start-meal > .ui-chev { grid-column: 2; grid-row: 1 / span 2; }
+}
 
 /* the meal sheet (in body, outside [data-section]) */
 .start-meal-sheet .start-meal-suggest-box { margin: 4px 0 12px; }

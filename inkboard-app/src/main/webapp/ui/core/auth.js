@@ -19,7 +19,7 @@ function brand(t) {
 function languageSwitch(i18n, onChange) {
   return segmented({
     name: 'ui-auth-lang', label: i18n.t('account.language'), value: i18n.lang, class: 'ui-auth-lang',
-    options: [{ value: 'de', label: 'Deutsch' }, { value: 'en', label: 'English' }],
+    options: [{ value: 'de', label: 'Deutsch', lang: 'de' }, { value: 'en', label: 'English', lang: 'en' }],
     onChange: async (l) => {
       await i18n.setLang(l);
       onChange();

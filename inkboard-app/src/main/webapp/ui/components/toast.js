@@ -43,6 +43,42 @@ function region() {
 }
 
 /**
+ * Keyboard reach of an undo (WCAG 2.2.1): the toast sits at the end of <body>, after the whole page, and closes after
+ * 8 s, so a keyboard or screen reader user could never reach its "Rückgängig" in time. While an action toast of the
+ * page is open, the FIRST Tab moves to its action (the timer stops while it has focus); from there Shift+Tab goes back
+ * to where the focus was and Tab continues with the control after it, as if the toast sat right behind it.
+ */
+const reach = { toast: null, anchor: null };
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+function nextAfter(anchor) {
+  const all = [...document.querySelectorAll(FOCUSABLE)].filter((e) => !e.closest('.ui-toasts, [inert], [hidden]')
+    && e.getClientRects().length > 0);
+  return all.find((e) => anchor.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING && !anchor.contains(e)) ?? null;
+}
+function onTab(ev) {
+  if (ev.key !== 'Tab' || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+  const t = reach.toast;
+  if (!t?.isConnected || topModal()) return;
+  const btn = t.querySelector('.ui-toast-action');
+  if (!btn) return;
+  const active = document.activeElement;
+  if (active === btn) {
+    const anchor = reach.anchor?.isConnected ? reach.anchor : null;
+    const target = ev.shiftKey ? anchor : anchor && nextAfter(anchor);
+    if (target) {
+      ev.preventDefault();
+      target.focus();
+    }
+    return;
+  }
+  if (ev.shiftKey || reach.anchor !== null) return; // offered once per toast
+  reach.anchor = active && active !== document.body ? active : document.body;
+  ev.preventDefault();
+  btn.focus();
+}
+let listening = false;
+
+/**
  * @param {string} message
  * @param {object} [o]
  * @param {{label: string, run: Function}} [o.action] e.g. undo
@@ -70,10 +106,13 @@ export function toast(message, o = {}) {
   };
   if (action) {
     let done = false;
-    el.querySelector('.ui-toast-action').addEventListener('click', async () => {
+    const btn = el.querySelector('.ui-toast-action');
+    btn.addEventListener('click', async () => {
       if (done) return; // a double tap must not undo twice
       done = true;
+      const back = document.activeElement === btn && reach.toast === el ? reach.anchor : null;
       close();
+      if (back?.isConnected && back !== document.body) back.focus();
       await action.run?.();
     });
   }
@@ -92,6 +131,25 @@ export function toast(message, o = {}) {
     dialog.addEventListener('close', () => {
       if (el.parentNode === r) region().append(el);
     }, { once: true, capture: true });
+  }
+  if (action && !dialog) {
+    reach.toast = el;
+    reach.anchor = null;
+    if (!listening) {
+      listening = true;
+      document.addEventListener('keydown', onTab, true);
+    }
+  }
+  if (action && dialog) {
+    // moved to the page's region when the sheet closes: then it becomes the toast the first Tab reaches
+    dialog.addEventListener('close', () => {
+      reach.toast = el;
+      reach.anchor = null;
+      if (!listening) {
+        listening = true;
+        document.addEventListener('keydown', onTab, true);
+      }
+    }, { once: true });
   }
   arm();
   return close;

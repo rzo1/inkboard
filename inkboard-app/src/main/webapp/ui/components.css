@@ -51,7 +51,7 @@
 a.ui-row:hover, button.ui-row:hover, label.ui-row:hover { background: var(--ui-surface-2); color: var(--ui-ink); }
 a.ui-row, button.ui-row, label.ui-row { cursor: pointer; }
 .ui-row:focus-visible { outline-offset: -3px; border-radius: var(--ui-radius); }
-.ui-row-main { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.ui-row-main { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; }
 .ui-row-title { font-weight: 500; overflow-wrap: anywhere; }
 .ui-row-sub { font-size: 0.9375rem; color: var(--ui-muted); overflow-wrap: anywhere; }
 .ui-row-value { color: var(--ui-muted); text-align: right; flex: none; max-width: 55%; overflow-wrap: anywhere; }
@@ -144,10 +144,12 @@ textarea.ui-input { min-height: 6rem; resize: vertical; }
 .ui-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .ui-chips.is-scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 2px 16px 6px; }
 .ui-chips.is-scroll::-webkit-scrollbar { display: none; }
+/* a horizontal scroller keeps its chips on one line; everywhere else a chip wraps (200 % zoom, WCAG 1.4.4) */
+.ui-chips.is-scroll .ui-chip { white-space: nowrap; max-width: none; flex: none; }
 .ui-chip {
   display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; flex: none;
   border-radius: 999px; border: 1px solid var(--ui-line); background: var(--ui-surface); color: var(--ui-ink);
-  font: inherit; font-size: 0.9375rem; font-weight: 500; white-space: nowrap; text-decoration: none;
+  font: inherit; font-size: 0.9375rem; font-weight: 500; text-decoration: none; max-width: 100%; min-width: 0; overflow-wrap: anywhere;
 }
 .ui-chip .ui-icon { width: 16px; height: 16px; vertical-align: 0; }
 .ui-chip.is-action, .ui-chip.is-filter, .ui-chip.is-day, .ui-chip.is-preset { min-height: var(--ui-tap); padding: 0 16px; cursor: pointer; }
@@ -193,7 +195,8 @@ textarea.ui-input { min-height: 6rem; resize: vertical; }
 /* ------------------------------------------------------------------ status, battery */
 .ui-status {
   display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px;
-  font-size: 0.875rem; font-weight: 600; background: var(--ui-surface-2); color: var(--ui-ink); white-space: nowrap;
+  font-size: 0.875rem; font-weight: 600; background: var(--ui-surface-2); color: var(--ui-ink);
+  max-width: 100%; min-width: 0; overflow-wrap: anywhere; /* wraps at 200 % zoom instead of running past its card */
 }
 .ui-status .ui-icon { width: 14px; height: 14px; vertical-align: 0; }
 .ui-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ui-muted); flex: none; }
@@ -304,6 +307,10 @@ body[data-view="auth"] .ui-toasts, body.ui-focus-screen .ui-toasts { bottom: cal
 [data-bs-theme="dark"] .ui-toast.is-error .ui-icon { color: #a3352b; }
 .ui-toast-action { min-height: var(--ui-tap); padding: 0 14px; border: 0; border-radius: 10px; background: transparent; color: var(--ui-toast-action); font: inherit; font-weight: 700; cursor: pointer; }
 .ui-toast-action:hover { background: rgba(127, 127, 127, 0.2); }
+/* the global ring (--ui-focus) is drawn on the toast's inverted background, where it would reach only 2.3:1 (light) /
+   1.4:1 (dark): use the toast's own ink there, plus a fill (WCAG 1.4.11 / 2.4.7) */
+.ui-toast :focus-visible { outline-color: var(--ui-toast-ink); }
+.ui-toast-action:focus-visible { background: rgba(127, 127, 127, 0.28); }
 
 /* ------------------------------------------------------------------ sticky save bar */
 .ui-savebar {
@@ -328,3 +335,13 @@ body.ui-focus-screen .ui-savebar { bottom: calc(var(--safe-bottom) + 8px); }
 @media (min-width: 1024px) { .ui-grid-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
 .ui-stack { display: grid; gap: 12px; }
 .ui-row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ------------------------------------------------------------------ 200 % zoom on a phone (about 206-220 CSS px)
+   WCAG 1.4.4: no content may be cut off by its card. Tighter gutters leave the row text room to wrap. */
+@media (max-width: 259.98px) {
+  .ui-main { padding-left: calc(8px + var(--safe-left)); padding-right: calc(8px + var(--safe-right)); }
+  .ui-row { gap: 8px; padding: 8px 10px; }
+  .ui-list > li + li > .ui-row { box-shadow: inset 10px 1px 0 0 var(--ui-surface), inset 0 1px 0 0 var(--ui-line); }
+  .ui-list.has-lead > li + li > .ui-row { box-shadow: inset 54px 1px 0 0 var(--ui-surface), inset 0 1px 0 0 var(--ui-line); }
+  .ui-chips.is-scroll { margin: 0 -8px; padding: 2px 8px 6px; }
+}

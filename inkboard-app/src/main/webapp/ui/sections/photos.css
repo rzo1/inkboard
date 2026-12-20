@@ -26,9 +26,14 @@
 .photos-badge {
   position: absolute; left: 6px; top: 6px; display: inline-flex; align-items: center; gap: 4px;
   padding: 2px 8px; border-radius: 999px; background: rgba(0, 0, 0, 0.78); color: #fff;
-  font-size: 0.75rem; font-weight: 600; line-height: 1.5;
+  font-size: 0.75rem; font-weight: 600; line-height: 1.5; max-width: calc(100% - 12px);
 }
-.photos-badge .ui-icon { width: 14px; height: 14px; }
+.photos-badge .ui-icon { width: 14px; height: 14px; flex: none; }
+/* a narrow tile (small phone, 200 % zoom) shows only the icon; the word stays for screen readers */
+.photos-tile { container-type: inline-size; }
+@container (max-width: 139.98px) {
+  .photos-badge-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 .photos-caption { display: none; }
 @media (min-width: 1024px) {
   .photos-caption {
