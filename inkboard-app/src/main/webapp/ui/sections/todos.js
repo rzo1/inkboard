@@ -50,10 +50,12 @@ async function todosPage(ctx) {
   const t = ctx.t;
   // '#/todos?person=<id|shared|all>' (links from the start page) wins over the remembered filter
   const fromQuery = ctx.query?.get?.('person') || null;
+  // '#/todos?show=due' (the start page's "+n weitere fällige Aufgaben"): only what is due today or overdue, of everyone
+  const dueOnly = ctx.query?.get?.('show') === 'due';
   const S = {
     persons: [],
     owners: [],
-    filter: fromQuery || stored(FILTER_KEY) || M.ALL,
+    filter: fromQuery || (dueOnly ? M.ALL : stored(FILTER_KEY)) || M.ALL,
     showAllDone: false,
     loaded: false,
   };
@@ -244,6 +246,24 @@ async function todosPage(ctx) {
       foot.length ? h('div', { class: 'todos-done-foot' }, foot) : null);
   }
 
+  /** '?show=due': the open items due today or overdue of the visible owners, earliest first, with whose they are. */
+  function dueGroup(owners) {
+    const rows = owners.flatMap((owner) => owner.items
+      .filter((item) => !item.done && ['overdue', 'today'].includes(M.dueState(item.due, clock)))
+      .map((item) => ({ item, owner })))
+      .sort((a, b) => `${a.item.due.date} ${a.item.due.time ?? '99:99'}`.localeCompare(`${b.item.due.date} ${b.item.due.time ?? '99:99'}`));
+    const headId = uid('todos-due');
+    return h('section', { class: 'ui-group todos-group todos-due-view', 'aria-labelledby': headId },
+      h('div', { class: 'ui-group-head todos-group-head' },
+        h('h2', { id: headId, text: t('todos.dueView.heading') }),
+        h('span', { class: 'todos-count', text: ctx.tn('todos.count', rows.length) })),
+      rows.length
+        ? h('ul', { class: 'ui-list todos-list', 'aria-labelledby': headId }, rows.map(({ item, owner }) => itemRow(item, owner, { showOwner: true })))
+        : h('p', { class: 'todos-none', text: t('todos.dueView.none') }),
+      h('div', { class: 'todos-done-foot' },
+        button({ label: t('todos.dueView.showAll'), kind: 'plain', small: true, href: ctx.href('todos'), attrs: { id: 'todos-due-all' } })));
+  }
+
   /** The part of the viewport the list shows in: below the app bar, above the quick-add bar (drag edge scrolling). */
   function visibleEdges() {
     const top = document.getElementById('ui-appbar')?.getBoundingClientRect().bottom ?? 0;
@@ -291,6 +311,8 @@ async function todosPage(ctx) {
         icon: 'check2-square', title: t('todos.empty.title'), text: t('todos.empty.text'),
         action: { label: t('todos.empty.action'), icon: 'plus-lg', onClick: () => quick.input.focus() },
       }));
+    } else if (dueOnly) {
+      parts.push(dueGroup(visible));
     } else if (S.filter === M.ALL) {
       const withOpen = visible.filter((o) => o.open > 0);
       if (withOpen.length) parts.push(...withOpen.map((o) => ownerGroup(o, true)));
@@ -298,7 +320,7 @@ async function todosPage(ctx) {
     } else {
       parts.push(ownerGroup(visible[0], false));
     }
-    const done = nothing ? null : doneGroup(visible);
+    const done = nothing || dueOnly ? null : doneGroup(visible);
     if (done) parts.push(done);
     listSlot.replaceChildren(...parts);
     updateQuick();

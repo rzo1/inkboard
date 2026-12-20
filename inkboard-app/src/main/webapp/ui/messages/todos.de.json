@@ -70,5 +70,8 @@
   "todos.conflict.deleted": "Diese Aufgabe wurde inzwischen auf einem anderen Gerät gelöscht.",
   "todos.conflict.reloaded": "Die Aufgabe wurde auf einem anderen Gerät geändert. Die Liste ist jetzt aktuell.",
   "todos.conflict.isDone": "erledigt",
-  "todos.conflict.back": "Weiter bearbeiten"
+  "todos.conflict.back": "Weiter bearbeiten",
+  "todos.dueView.heading": "Heute fällig und überfällig",
+  "todos.dueView.none": "Nichts ist heute fällig.",
+  "todos.dueView.showAll": "Alle Aufgaben zeigen"
 }

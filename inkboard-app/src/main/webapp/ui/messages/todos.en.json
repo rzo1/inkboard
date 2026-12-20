@@ -70,5 +70,8 @@
   "todos.conflict.deleted": "This to-do was deleted on another device meanwhile.",
   "todos.conflict.reloaded": "The to-do was changed on another device. The list is up to date now.",
   "todos.conflict.isDone": "done",
-  "todos.conflict.back": "Keep editing"
+  "todos.conflict.back": "Keep editing",
+  "todos.dueView.heading": "Due today and overdue",
+  "todos.dueView.none": "Nothing is due today.",
+  "todos.dueView.showAll": "Show all to-dos"
 }

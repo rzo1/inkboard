@@ -17,6 +17,21 @@ const titles = (sel = '#ui-view .todos-group:not(.todos-done) .todos-title-text'
 export default {
   id: 'todos',
   pages: [
+    // the start page's "+n weitere fällige Aufgaben" link: only what is due today or overdue, of everyone
+    { label: 'due', hash: '#/todos?show=due', expect: async (page, c) => {
+      const s = await page.evaluate(js(`() => ({
+        view: !!document.querySelector('#ui-view .todos-due-view'),
+        rows: document.querySelectorAll('#ui-view .todos-due-view .todos-item').length,
+        notDue: document.querySelectorAll('#ui-view .todos-due-view .todos-item:not(.is-overdue) .todos-due:not(.is-today)').length,
+        done: !!document.querySelector('#ui-view .todos-done'),
+        all: document.querySelector('#todos-due-all')?.getAttribute('href'),
+      })`));
+      if (!s.view) c.fail('no due view for ?show=due');
+      if (c.mock && !s.rows) c.fail('the due view lists nothing in the mock');
+      if (s.notDue) c.fail(`${s.notDue} rows that are not due`);
+      if (s.done) c.fail('the due view shows the done group');
+      if (s.all !== '#/todos') c.fail(`"show all" links to ${s.all}`);
+    } },
     { label: 'list', hash: '#/todos?person=all', expect: async (page, c) => {
       const s = await page.evaluate(js(`() => ({
         h1: document.querySelector('#ui-view h1')?.textContent,
