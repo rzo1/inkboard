@@ -320,7 +320,7 @@ export const tests = {
       ok(dialog.querySelectorAll('.weather-pick').length > 1, 'nearest stations without input');
       ok(dialog.querySelector('.weather-pick[aria-current="true"]'), 'the current station is marked');
       const input = dialog.querySelector('input[type="search"]');
-      input.value = 'kocher';
+      input.value = 'seitental';
       input.dispatchEvent(new Event('input', { bubbles: true }));
       ok(!('dirty' in dialog.dataset), 'a search term is no leave guard');
       await tick(350);

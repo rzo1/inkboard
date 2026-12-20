@@ -64,7 +64,8 @@ export default {
         warnings: document.querySelector('#weather-warnings-link')?.getAttribute('href'),
         refresh: !!document.querySelector('#weather-refresh'),
       })`));
-      if (c.mock && s.rows !== 2) c.fail(`${s.rows} device rows, expected 2`);
+      // ui/mock/devices.js: Küche, Flur and Kinderzimmer (the latter without a location)
+      if (c.mock && s.rows !== 3) c.fail(`${s.rows} device rows, expected 3`);
       if (s.rows < 1 && c.mock) c.fail('no device rows');
       if (!/Deutscher Wetterdienst/.test(s.attribution ?? '')) c.fail(`attribution: ${s.attribution}`);
       if (c.mock && !s.warn) c.fail('the stale device is not in the amber card');
@@ -76,10 +77,21 @@ export default {
       const a = await page.evaluate(text('#ui-view .weather-attribution'));
       if (a !== 'Source: Deutscher Wetterdienst') c.fail(`attribution ${a}`);
     } },
+    // a fresh installation has no device yet: the page says so and leads to the devices
     { label: 'empty', hash: '#/weather', query: 'fresh=1', mockOnly: true, expect: async (page, c) => {
-      const s = await page.evaluate(text('#ui-view .weather-catalog'));
-      if (!/noch nicht geladen/.test(s)) c.fail(`catalog state: ${s}`);
+      const s = await page.evaluate(js(`() => ({ text: document.querySelector('#ui-view .ui-empty')?.textContent ?? '',
+        link: document.querySelector('#ui-view .ui-empty a')?.getAttribute('href') ?? '', catalog: !!document.querySelector('#ui-view .weather-catalog') })`));
+      if (!/Noch kein Gerät/.test(s.text)) c.fail(`empty state: ${s.text}`);
+      if (s.link !== '#/devices') c.fail(`empty state link: ${s.link}`);
+      if (s.catalog) c.fail('catalog group without a device');
     } },
+    // then the first device: the station catalog has not been loaded yet
+    { label: 'empty-catalog', hash: '#/weather', query: 'fresh=1', mockOnly: true,
+      act: "window.__inkboardUi.app.api.request('POST', '/api/admin/targets', { body: { name: 'Neu' } }).then(() => window.__inkboardUi.page.rerender()).then(() => true)",
+      wait: 800, expect: async (page, c) => {
+        const s = await page.evaluate(text('#ui-view .weather-catalog'));
+        if (!/noch nicht geladen/.test(s)) c.fail(`catalog state: ${s}`);
+      } },
     { label: 'device', hash: '#/weather/t2', mockOnly: true, full: true, expect: async (page, c) => {
       if ((await title(page)).trim() !== 'Flur (quer)') c.fail(`title ${await title(page)}`);
       const s = await page.evaluate(js(`() => ({
@@ -97,7 +109,7 @@ export default {
       const s = await page.evaluate(text('#ui-view .weather-station'));
       if (!/automatic/.test(s)) c.fail(`station group: ${s}`);
     } },
-    { label: 'device-no-location', hash: '#/weather/t1', query: 'fresh=1', mockOnly: true, expect: async (page, c) => {
+    { label: 'device-no-location', hash: '#/weather/t3', mockOnly: true, expect: async (page, c) => {
       const warn = await page.evaluate(text('#ui-view .weather-attention'));
       if (!/Kein Standort/.test(warn)) c.fail(`amber card: ${warn}`);
     } },

@@ -64,8 +64,13 @@ function startServer(csp) {
         res.end('not found');
         return;
       }
+      // the editor's DOM tests (editor/tests.html, dev-only) load editor/index.html into a same-origin iframe; the
+      // server's "frame-ancestors 'none'" would block that, so only an HTML document requested by that test page
+      // (Referer; Chrome sends no Sec-Fetch-* headers to a non-trustworthy http:// host) gets 'self'. No page of the
+      // app is framed by the checks, so their audit runs with the server's exact CSP.
+      const framed = path.extname(file) === '.html' && /\/editor\/tests\.html(?:[?#]|$)/.test(String(req.headers.referer ?? ''));
       res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-cache',
-        'Content-Security-Policy': csp, 'X-Content-Type-Options': 'nosniff' });
+        'Content-Security-Policy': framed ? csp.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : csp, 'X-Content-Type-Options': 'nosniff' });
       res.end(await readFile(file));
     } catch (e) {
       res.writeHead(500);
@@ -332,12 +337,15 @@ const failed = await runViewports(OUT, async (page, vp) => {
       await page.waitFor('window.__testResults !== undefined', 60000);
       const r = await page.evaluate('window.__testResults');
       report.tests[`editor-${vp.name}`] = r;
-      if (r.failed) r.failures.forEach((f) => page.errors.push(`editor/tests: ${typeof f === 'string' ? f : JSON.stringify(f)}`));
+      if (r.failed) r.failures.forEach((f) => page.errors.push(`editor/tests: ${typeof f === 'string' ? f : `${f.name}: ${String(f.error).split('\n')[0]}`}`));
       if (r.secureContext) page.errors.push('editor/tests: expected a non-secure context (plain HTTP)');
       console.log(`   editor/tests ${vp.name}: ${r.passed} passed, ${r.failed} failed, ${r.skipped} skipped`);
     } catch (e) {
-      page.errors.push(`editor/tests: ${e.message}`);
+      const state = await page.evaluate("({ summary: (document.getElementById('summary')?.textContent ?? '') + ' at ' + (document.body.dataset.running ?? '?'), problems: (window.__uiProblems || []).slice(0, 5).map((p) => p.kind + ': ' + String(p.text).split('\\n')[0]) })").catch(() => ({}));
+      page.errors.push(`editor/tests: ${e.message} (${state.summary ?? '?'}; ${(state.problems ?? []).join(' | ') || 'no console problems'})`);
     }
+    const editorProblems = (await page.evaluate('window.__uiProblems || []').catch(() => [])).filter((p) => p.kind === 'csp' || p.kind === 'exception');
+    editorProblems.forEach((p) => page.errors.push(`editor/tests ${p.kind}: ${String(p.text).split('\n')[0]}`));
   }
 
   // the browser test page (core + section suites, DOM tests included)

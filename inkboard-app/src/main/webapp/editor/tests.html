@@ -4,88 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Inkboard frontend tests</title>
-  <style>
-    body { font: 15px/1.4 system-ui, sans-serif; margin: 16px; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
-    h1 { font-size: 1.2rem; }
-    .pass { color: #1f5a2a; }
-    .fail { color: #8b1e1e; font-weight: 600; }
-    .skip { color: #666; }
-    pre { white-space: pre-wrap; background: #f4f4f4; padding: 6px; margin: 4px 0 8px; }
-    ul { padding-left: 18px; }
-    #summary { font-weight: 700; font-size: 1.05rem; }
-  </style>
+  <link rel="stylesheet" href="tests/tests.css">
 </head>
 <body>
   <h1>Inkboard frontend tests</h1>
   <p id="summary" role="status">Running …</p>
   <p id="context"></p>
   <div id="results"></div>
-  <script type="module">
-    import { suites } from './tests/suites.js';
-    import { SkipError } from './tests/assert.js';
-
-    const webappBase = new URL('../', import.meta.url);
-    const ctx = {
-      env: 'browser',
-      async readText(rel) {
-        const res = await fetch(new URL(rel, webappBase), { cache: 'no-store' });
-        if (!res.ok) throw new Error(`${rel}: HTTP ${res.status}`);
-        return res.text();
-      },
-    };
-    document.getElementById('context').textContent =
-      `${location.origin} · isSecureContext=${window.isSecureContext} · ${navigator.userAgent}`;
-
-    const results = { passed: 0, failed: 0, skipped: 0, failures: [], secureContext: window.isSecureContext };
-    const root = document.getElementById('results');
-    for (const file of suites) {
-      const section = document.createElement('section');
-      const h = document.createElement('h2');
-      h.textContent = file;
-      h.style.fontSize = '1rem';
-      const ul = document.createElement('ul');
-      section.append(h, ul);
-      root.append(section);
-      let mod;
-      try {
-        mod = await import(`./tests/${file}`);
-      } catch (e) {
-        results.failed++;
-        results.failures.push({ name: `${file} (import)`, error: String(e && e.stack || e) });
-        ul.innerHTML = `<li class="fail">import failed<pre></pre></li>`;
-        ul.querySelector('pre').textContent = String(e && e.stack || e);
-        continue;
-      }
-      for (const [name, fn] of Object.entries(mod.tests)) {
-        const li = document.createElement('li');
-        try {
-          await fn(ctx);
-          results.passed++;
-          li.className = 'pass';
-          li.textContent = `PASS ${name}`;
-        } catch (e) {
-          if (e instanceof SkipError) {
-            results.skipped++;
-            li.className = 'skip';
-            li.textContent = `SKIP ${name}: ${e.message}`;
-          } else {
-            results.failed++;
-            results.failures.push({ name: `${file} › ${name}`, error: String(e && e.stack || e) });
-            li.className = 'fail';
-            li.textContent = `FAIL ${name}`;
-            const pre = document.createElement('pre');
-            pre.textContent = String(e && e.stack || e);
-            li.append(pre);
-          }
-        }
-        ul.append(li);
-      }
-    }
-    const summary = document.getElementById('summary');
-    summary.textContent = `${results.failed ? 'FAILED' : 'OK'}: ${results.passed} passed, ${results.failed} failed, ${results.skipped} skipped`;
-    summary.className = results.failed ? 'fail' : 'pass';
-    document.title = `${results.failed ? 'FAIL' : 'PASS'} Inkboard frontend tests`;
-    window.__testResults = results;
-  </script>
+  <script type="module" src="tests/runner.js"></script>
 </body>
 </html>

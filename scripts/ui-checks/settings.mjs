@@ -188,29 +188,13 @@ export default {
     await page.evaluate(submitSheet);
     await page.waitFor(`!(${sheetOpen}) && document.querySelector('#settings-warnings-interval .ui-row-value')?.textContent === 'alle 30 Min.'`);
 
-    // 3. meal slots: add one, move it up, delete a slot in use (refused with the explanation), delete the new one
-    await page.send('Page.navigate', { url: c.url('#/settings/advanced/meal-slots') });
-    await page.waitFor(`${ready} && !!document.querySelector('[data-slot]')`);
-    await page.evaluate("document.querySelector('#settings-slot-add').click(), true");
-    await page.waitFor(sheetOpen);
-    await cancelAndSave(page, c, 'Hinzufügen');
-    await page.evaluate(setValue('dialog.ui-sheet[open] input[name=nameDe]', 'Brotzeit'));
-    await page.evaluate(submitSheet);
-    await page.waitFor(`!(${sheetOpen}) && document.querySelectorAll('#ui-view [data-slot]').length === 5`);
-    const added = await page.evaluate("[...document.querySelectorAll('#ui-view [data-slot]')].at(-1).dataset.slot");
-    await page.evaluate(`document.querySelector('[data-slot="${added}"]').click(), true`);
-    await page.waitFor(sheetOpen);
-    await page.evaluate(js(`() => { [...document.querySelectorAll('dialog.ui-sheet[open] .ui-sheet-foot .ui-btn')].find((b) => b.textContent.includes('Nach oben')).click(); return true; }`));
-    await page.waitFor(`!(${sheetOpen}) && [...document.querySelectorAll('#ui-view [data-slot]')].at(-2)?.dataset.slot === ${JSON.stringify(added)}`);
-    await page.evaluate("document.querySelector('[data-slot=lunch]').click(), true");
-    await page.waitFor(sheetOpen);
-    await page.evaluate(js(`() => { [...document.querySelectorAll('dialog.ui-sheet[open] .ui-sheet-foot .ui-btn')].find((b) => b.textContent.includes('Löschen')).click(); return true; }`));
-    await page.waitFor("[...document.querySelectorAll('dialog[open]')].length === 2");
-    await page.evaluate(js(`() => { const d = [...document.querySelectorAll('dialog[open]')].at(-1); [...d.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Löschen').click(); return true; }`));
-    await page.waitFor("document.querySelector('dialog.ui-sheet[open] .ui-form-alert')?.textContent.includes('noch Einträge')");
-    await page.evaluate("document.querySelector('dialog.ui-sheet[open] [data-cancel]').click(), true");
-    await page.waitFor(`!(${sheetOpen})`);
-    if ((await page.evaluate("document.querySelectorAll('#ui-view [data-slot]').length")) !== 5) c.fail('a slot in use was deleted');
+    // 3. meal slots are edited in the meal plan (#/meals/slots, scripts/ui-checks/meals.mjs covers add, move and the
+    // refused delete of a slot in use): the Erweitert row leads there
+    await page.send('Page.navigate', { url: c.url('#/settings/advanced') });
+    await page.waitFor(`${ready} && !!document.querySelector('#ui-view a[href="#/meals/slots"]')`);
+    await page.evaluate("document.querySelector('#ui-view a[href=\"#/meals/slots\"]').click(), true");
+    await page.waitFor(`location.hash === '#/meals/slots' && ${ready} && !!document.querySelector('.meals-slotrow')`)
+      .catch(() => c.fail('the meal slots row of Erweitert does not open the slots of the meal plan'));
 
     // 4. the reload action renders the status again without leaving the page
     await page.send('Page.navigate', { url: c.url('#/settings/sources') });

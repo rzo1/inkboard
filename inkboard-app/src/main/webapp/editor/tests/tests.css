@@ -1,0 +1,9 @@
+/* Styles of editor/tests.html (a file: the server's CSP allows no inline style). Dev-only, not in the WAR. */
+body { font: 15px/1.4 system-ui, sans-serif; margin: 16px; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+h1 { font-size: 1.2rem; }
+.pass { color: #1f5a2a; }
+.fail { color: #8b1e1e; font-weight: 600; }
+.skip { color: #666; }
+pre { white-space: pre-wrap; background: #f4f4f4; padding: 6px; margin: 4px 0 8px; }
+ul { padding-left: 18px; }
+#summary { font-weight: 700; font-size: 1.05rem; }

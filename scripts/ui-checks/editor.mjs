@@ -161,7 +161,7 @@ export default {
       if (!r.groups) c.fail('no device in the entry list');
       if (r.open.length !== r.groups || r.schedule.length !== r.groups) c.fail(`per device one editor and one schedule link: ${JSON.stringify(r)}`);
       if (c.mock) {
-        if (r.groups !== 2) c.fail(`mock: ${r.groups} devices, expected Küche and Flur`);
+        if (r.groups !== 3) c.fail(`mock: ${r.groups} devices, expected Küche, Flur and Kinderzimmer (ui/mock/devices.js)`);
         if (r.open[0] !== '../editor/?mock=1&target=t1') c.fail(`editor link ${r.open[0]}`);
         if (!r.pages.includes('../editor/?mock=1&target=t1&page=pg1')) c.fail(`page links ${r.pages.join(' ')}`);
         if (r.schedule[0] !== '../editor/?mock=1&target=t1&tab=playlist') c.fail(`schedule link ${r.schedule[0]}`);

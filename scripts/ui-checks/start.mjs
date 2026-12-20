@@ -1,6 +1,7 @@
 // Browser check of the section "Start" (start), run by scripts/browser-check-ui.mjs at Pixel 6a, iPhone 17 Pro Max
-// and desktop, light and dark. In mock mode the start page reads the meal plan, to-dos, waste and status endpoints
-// (their sections' mocks, or the fallback in ui/mock/start.js). Screenshots: target/ui-shots/start/.
+// and desktop, light and dark. In mock mode the start page reads the meal plan, to-dos, waste and device endpoints
+// from their sections' mocks (ui/mock/meals.js, todos.js, waste.js, devices.js: Küche online, Flur late with a low
+// battery, Kinderzimmer never seen; four open to-dos due today or earlier). Screenshots: target/ui-shots/start/.
 
 const js = (fn) => `(${fn})()`;
 const q = (s) => JSON.stringify(s);
@@ -22,6 +23,7 @@ async function checkStart(page, c, { fresh = false } = {}) {
       meals: v.querySelectorAll('.start-meal').length,
       emptyMeals: v.querySelectorAll('.start-meal.is-empty').length,
       todos: v.querySelectorAll('.start-todo').length,
+      more: v.querySelector('.start-todo-more')?.textContent ?? '',
       quick: !!v.querySelector('#start-todo-quick'),
       waste: v.querySelector('.start-waste-when')?.textContent ?? v.querySelector('.start-waste .start-muted')?.textContent ?? '',
       tiles: v.querySelectorAll('.start-tile').length,
@@ -50,9 +52,11 @@ async function checkStart(page, c, { fresh = false } = {}) {
     if (s.emptyMeals !== 3) c.fail('fresh install: meal slots should be empty');
   } else {
     if (s.steps) c.fail('"Erste Schritte" on a set-up installation');
-    if (s.deviceLinks.join('|') !== '#/devices/t2|#/devices/t1') c.fail(`device links (problems first): ${s.deviceLinks.join('|')}`);
+    // the late Flur first (amber), then Kinderzimmer (never seen: needs its setup), then the online Küche
+    if (s.deviceLinks.join('|') !== '#/devices/t2|#/devices/t3|#/devices/t1') c.fail(`device links (problems first): ${s.deviceLinks.join('|')}`);
     if (s.warnCards !== 1) c.fail(`amber device cards: ${s.warnCards}, expected 1`);
-    if (s.todos !== 5) c.fail(`to-dos shown: ${s.todos}, expected 5 (of 6 due)`);
+    if (s.todos !== 4) c.fail(`to-dos shown: ${s.todos}, expected 4 (all due)`);
+    if (s.more) c.fail(`"more" link with only 4 due to-dos: ${s.more}`);
     if (s.emptyMeals !== 1) c.fail(`empty meal slots: ${s.emptyMeals}, expected 1`);
   }
 }
@@ -89,7 +93,8 @@ export default {
     { label: 'fresh', mockOnly: true, hash: '#/start', query: 'fresh=1', full: true, expect: async (page, c) => {
       await checkStart(page, c, { fresh: true });
       const steps = await page.evaluate("[...document.querySelectorAll('.start-step')].map((a) => a.getAttribute('href') + (a.classList.contains('is-done') ? '+' : '')).join('|')");
-      if (steps !== '#/persons+|#/devices|#/editor|#/devices') c.fail(`steps: ${steps}`);
+      // a fresh installation has nobody in the household yet (persons mock with ?fresh=1): nothing is done
+      if (steps !== '#/persons|#/devices|#/editor|#/devices') c.fail(`steps: ${steps}`);
     } },
     { label: 'evening-putout', mockOnly: true, hash: '#/start', query: 'now=2026-12-21T18:30:00%2B01:00', schemes: ['light'], expect: async (page, c) => {
       const s = await page.evaluate("({ eyebrow: document.querySelector('.ui-eyebrow').textContent, putOut: !!document.querySelector('.start-waste-putout') })");
@@ -104,7 +109,8 @@ export default {
           chips: d.querySelectorAll('.start-meal-suggest .ui-chip').length };
       }`));
       if (!s) return c.fail('no meal sheet');
-      if (!/Abendessen/.test(s.title)) c.fail(`sheet title: ${s.title}`);
+      // today's empty slot in the meals mock is lunch
+      if (!/Mittagessen/.test(s.title)) c.fail(`sheet title: ${s.title}`);
       if (s.focus !== 'text') c.fail(`focus in the sheet: ${s.focus}`);
       if (!s.buttons.includes('Abbrechen') || !s.buttons.includes('Speichern')) c.fail(`sheet buttons: ${s.buttons}`);
       if (s.buttons.includes('Eintrag löschen')) c.fail('delete offered for an empty slot');
@@ -177,10 +183,21 @@ export default {
       i.form.requestSubmit();
     }`));
     await page.waitFor("[...document.querySelectorAll('.ui-toast')].some((t) => t.textContent.includes('Milch holen')) && !document.querySelector('.start-todos [aria-busy=true]')");
-    const more = await page.evaluate("document.querySelector('.start-todo-more')?.textContent ?? ''");
-    if (!/2 weitere/.test(more)) c.fail(`after a quick add for today the card counts ${more || 'no'} more due to-dos, expected 2`);
     const focus = await page.evaluate('document.activeElement?.id');
     if (focus !== 'start-todo-quick') c.fail(`focus after quick add: ${focus}`);
+    // five due now (the card's maximum): all shown; a sixth makes a "1 weitere" link to the due-today view
+    const shownAfter = await page.evaluate("document.querySelectorAll('.start-todo').length");
+    if (shownAfter !== 5) c.fail(`after a quick add for today the card shows ${shownAfter} to-dos, expected 5`);
+    await page.evaluate(js(`() => {
+      const i = document.querySelector('#start-todo-quick');
+      i.value = 'Brot backen';
+      i.dispatchEvent(new Event('input', { bubbles: true }));
+      i.form.requestSubmit();
+    }`));
+    await page.waitFor("[...document.querySelectorAll('.ui-toast')].some((t) => t.textContent.includes('Brot backen')) && !document.querySelector('.start-todos [aria-busy=true]')");
+    const more = await page.evaluate("({ text: document.querySelector('.start-todo-more')?.textContent ?? '', href: document.querySelector('.start-todo-more')?.getAttribute('href') ?? '' })");
+    if (!/1 weitere/.test(more.text)) c.fail(`after a second quick add the card counts "${more.text || 'no'}" more due to-dos, expected 1`);
+    if (more.href !== '#/todos?show=due') c.fail(`"more" link: ${more.href}`);
 
     // copy last week: conflicts → "Nur leere Plätze füllen" → toast with undo
     await page.evaluate(clickSel('[data-tile=copy-week]'));
