@@ -4,7 +4,7 @@
 import { ok, equal, deepEqual, skip } from './assert.js';
 import { routes } from '../sections/devices.js';
 import {
-  applyWindow, batteryTrend, editorHref, findWindow, flagKind, formValues, hasProblem, kindleDashPath, locationProblem,
+  applyWindow, batterySamples, batteryTrend, editorHref, findWindow, flagKind, formValues, hasProblem, kindleDashPath, locationProblem,
   parseCoordinate, refreshLabelParts, refreshOptions, scriptLabel, suggestedServerUrl, unfitPages, updateBody,
   uptimeParts, validServerUrl, wallTime, warningsOf, wifiBars, localeOptions,
 } from '../sections/devices/model.js';
@@ -279,5 +279,18 @@ export const tests = {
     ok(el.querySelector('figcaption').textContent.includes('"min":30'));
     const none = sparkline(ctx, []);
     equal(none.tagName, 'P');
+    ok(none.textContent.startsWith('devices.state.trendNone'));
+    // verification round 2: after the first fetch there is one sample; it is named, not "no history yet"
+    const one = sparkline(ctx, [{ time: '2026-12-19T11:00:00Z', level: 9 }]);
+    equal(one.tagName, 'P');
+    ok(one.textContent.startsWith('devices.state.trendOne') && one.textContent.includes('"level":9'), one.textContent);
+  },
+
+  'batterySamples: valid samples of the last 7 days, oldest first (verification round 2)'() {
+    const now = new Date('2026-12-19T12:00:00Z');
+    const s = batterySamples([{ time: '2026-12-19T11:00:00Z', level: 9 }, { time: 'x', level: 5 }, { time: '2026-12-01T00:00:00Z', level: 50 },
+      { time: '2026-12-18T11:00:00Z', level: 'n/a' }], now);
+    equal(s.length, 1);
+    equal(s[0].level, 9);
   },
 };
