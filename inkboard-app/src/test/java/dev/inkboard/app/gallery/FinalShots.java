@@ -142,9 +142,9 @@ final class FinalShots {
                         "guest Wi-Fi as a QR code with network name and password"),
                 new Alone(WasteNextWidget.ID, EVENING, "{}", new int[][] {{4, 3}, {6, 5}, {12, 6}},
                         "next pickups with the evening banner"),
-                new Alone(PhotoWidget.ID, EVENING, "{\"mode\":\"fixed\",\"photo\":\"" + PhotoDemoData.OUTING
+                new Alone(PhotoWidget.ID, EVENING, "{\"mode\":\"fixed\",\"photo\":\"" + PhotoDemoData.CAT
                         + "\",\"showDate\":true}", new int[][] {{4, 4}, {6, 6}, {12, 10}},
-                        "photo of the day (color photo converted on the server), caption band with date and persons"));
+                        "photo of the day (color photo converted on the server), caption band with date"));
         for (Alone widget : widgets) {
             for (int i = 0; i < 3; i++) {
                 int[] size = widget.sizes()[i];

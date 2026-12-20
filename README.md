@@ -96,9 +96,9 @@ default and English on request; this README gives the German label first and the
 
 ## Screenshots
 
-The Kindle images are produced by the production renderer from a synthetic demo data set; the photo is drawn, not
-real. The web application screenshots show its demo mode (`?mock=1`, synthetic data, fixed clock) at the Pixel 6a
-and desktop viewports.
+The Kindle images are produced by the production renderer from a synthetic demo data set. The cat photo is a public
+domain image (CC0, see [THIRD_PARTY.md](THIRD_PARTY.md)); the other photos are drawn. The web application screenshots
+show its demo mode (`?mock=1`, synthetic data, fixed clock) at the Pixel 6a and desktop viewports.
 
 <table>
   <tr>
@@ -116,7 +116,10 @@ and desktop viewports.
   <tr>
     <td align="center"><img src="assets/screenshots/pixel-6a-device-en.png" width="150" alt="Device page with status and battery history on a phone"><br><sub>Device status with battery history (Pixel 6a)</sub></td>
     <td align="center"><img src="assets/screenshots/pixel-6a-more-en.png" width="150" alt="The More tab listing all areas in groups"><br><sub><i>Mehr</i> (More) with all areas (Pixel 6a)</sub></td>
-    <td align="center" colspan="2"><img src="assets/screenshots/desktop-start-en.png" width="400" alt="Start page on a desktop with the sidebar"><br><sub>Start page with the sidebar (desktop)</sub></td>
+    <td align="center" colspan="2"><img src="assets/screenshots/pixel-6a-photos-en.png" width="150" alt="Photo library on a phone: albums as filters and a grid of photos"><br><sub>Photo library with album filters (Pixel 6a)</sub></td>
+  </tr>
+  <tr>
+    <td align="center" colspan="4"><img src="assets/screenshots/desktop-start-en.png" width="400" alt="Start page on a desktop with the sidebar"><br><sub>Start page with the sidebar (desktop)</sub></td>
   </tr>
   <tr>
     <td align="center" colspan="4"><img src="assets/screenshots/desktop-editor-en.png" width="560" alt="Layout editor with grid, widget palette and preview"><br><sub>Layout editor with widget palette and preview (desktop; in demo mode the preview is a simplified drawing, with a server it is the rendered Kindle image)</sub></td>

@@ -1,6 +1,7 @@
 // Mock endpoints of the section "Fotos" (photos) for ?mock=1: the photo API of the photo module
 // (/api/admin/photo/…), with painted landscapes as photos (SVG data URLs, synthetic: no real photo, place or
-// person). The upload accepts any file the browser sends, refuses PNG/WebP/HEIC by type or name like the server
+// person) and one real photo, a cat (ui/mock/tabby-cat.jpg: "Tabby cat with blue eyes" by AdinaVoicu, Wikimedia
+// Commons, CC0; see THIRD_PARTY.md). The upload accepts any file the browser sends, refuses PNG/WebP/HEIC by type or name like the server
 // refuses them by content, answers 503 busy once for a file whose name contains "busy" (the queue retries), and
 // paints the new photo. State: mock.state.photos = {items, settings}.
 
@@ -15,13 +16,49 @@ const SCHEMES = [
   ['#9aa4ac', '#d9dcdc', '#f2f2f2', '#9aa098', '#7d847c', '#5f665f'], // fog
 ];
 
+/** The cat photo (a static file next to this module, dev only like all of ui/mock/) and its size in pixels. */
+const CAT_URL = new URL('./tabby-cat.jpg', import.meta.url).href;
+const CAT_SIZE = [999, 1200];
+
+/**
+ * The cat as a data URL, for SVGs that show it turned or in gray: an SVG loaded as an image may not load other
+ * files, only embedded data. Loaded once on first use; null until then or where it cannot be loaded (Node tests).
+ */
+let catData = null;
+let catLoading = null;
+function loadCat() {
+  if (!catLoading) {
+    catLoading = (async () => {
+      try {
+        if (typeof FileReader === 'undefined' || !/^https?:/.test(CAT_URL)) return null;
+        const r = await fetch(CAT_URL);
+        if (!r.ok) return null;
+        const blob = await r.blob();
+        catData = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(reader.error);
+          reader.readAsDataURL(blob);
+        });
+      } catch {
+        catData = null;
+      }
+      return catData;
+    })();
+  }
+  return catLoading;
+}
+
 /** XML text escape (captions are user strings). */
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]);
 }
 
-/** The scene of a painted photo in a W x H box (no <svg> wrapper). */
+/** The scene of a painted photo in a W x H box (no <svg> wrapper); scheme 'cat' is the cat photo. */
 function scene(scheme, seed, W, H, uid) {
+  if (scheme === 'cat') {
+    return `<image href="${esc(catData ?? CAT_URL)}" width="${W}" height="${H}" preserveAspectRatio="none"/>`;
+  }
   const [skyTop, skyBottom, sun, h1, h2, h3] = SCHEMES[scheme % SCHEMES.length];
   const r = (i) => ((seed * 9301 + i * 49297) % 233280) / 233280;
   const sunX = Math.round(W * (0.15 + 0.7 * r(1)));
@@ -60,6 +97,7 @@ const dataUrl = (svg) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
 
 /** The thumbnail URL of a mock photo (a data URL: nothing to load from the server). */
 function thumbUrl(p) {
+  if (p.paint.scheme === 'cat' && p.paint.turn === 0) return CAT_URL;
   return dataUrl(paintSvg({ scheme: p.paint.scheme, seed: p.paint.seed, width: p.width, height: p.height, turn: p.paint.turn }));
 }
 
@@ -70,11 +108,12 @@ function toJson(p) {
 }
 
 const SEED = [
-  // caption, album, tags, persons, takenOn, enabled, scheme, size, focal
+  // caption, album, tags, persons, takenOn, enabled, scheme, size (x 6), focal, uploaded days before now (default 3 x n)
   ['Herbstspaziergang am Fluss', 'Herbst', ['wald', 'spaziergang'], ['p1', 'p2'], '2026-10-18', true, 0, [400, 300], [0.62, 0.4]],
   ['Laub im Park', 'Herbst', ['park'], ['p3'], '2026-10-25', true, 2, [400, 300], [0.5, 0.5]],
   ['Nebel am Morgen', 'Herbst', [], [], '2026-11-08', false, 6, [400, 300], [0.5, 0.5]],
-  ['Adventskranz', 'Advent', ['kerzen'], [], '2026-11-29', true, 4, [300, 400], [0.5, 0.35]],
+  // the cat: the newest upload (first in the grid), its real size
+  ['Katze mit blauen Augen', 'Tiere', ['katze'], [], '2026-11-29', true, 'cat', [CAT_SIZE[0] / 6, CAT_SIZE[1] / 6], [0.48, 0.45], 0.5],
   ['Plätzchen backen', 'Advent', ['backen', 'küche'], ['p1', 'p3'], '2026-12-06', true, 1, [400, 300], [0.4, 0.55]],
   ['Weihnachtsmarkt', 'Advent', ['abend'], ['p2'], '2026-12-12', true, 5, [400, 300], [0.5, 0.5]],
   ['Sommer am See', 'Sommer', ['see', 'baden'], ['p1', 'p2', 'p3'], '2026-07-19', true, 3, [400, 300], [0.3, 0.6]],
@@ -89,14 +128,15 @@ function uuid(n) {
 
 /** @param {object} mock see ui/core/mock.js */
 export default function install(mock) {
+  if (!mock.fresh) loadCat(); // in the background: ready when the cat is turned or previewed
   const now = mock.now();
-  const items = mock.fresh ? [] : SEED.map(([caption, album, tags, persons, takenOn, enabled, scheme, [width, height], [fx, fy]], i) => ({
+  const items = mock.fresh ? [] : SEED.map(([caption, album, tags, persons, takenOn, enabled, scheme, [width, height], [fx, fy], age], i) => ({
     id: uuid(i + 1),
     caption, album, tags, persons, takenOn, enabled,
     focal: { x: fx, y: fy },
     width: width * 6, height: height * 6, bytes: 900000 + i * 73411, version: 1,
-    createdAt: new Date(now.getTime() - (i + 1) * 86400000 * 3).toISOString(),
-    updatedAt: new Date(now.getTime() - (i + 1) * 86400000 * 3).toISOString(),
+    createdAt: new Date(now.getTime() - (age ?? (i + 1) * 3) * 86400000).toISOString(),
+    updatedAt: new Date(now.getTime() - (age ?? (i + 1) * 3) * 86400000).toISOString(),
     paint: { scheme, seed: i + 7, turn: 0 },
   }));
   const settings = { maxUploadMb: 25, maxMegapixels: 50 };
@@ -176,9 +216,10 @@ export default function install(mock) {
     return null;
   });
 
-  mock.route('POST', '/api/admin/photo/photos/:id/rotate', ({ params, body }) => {
+  mock.route('POST', '/api/admin/photo/photos/:id/rotate', async ({ params, body }) => {
     const p = find(params.id);
     if (!p) return notFound();
+    if (p.paint.scheme === 'cat') await loadCat();
     const degrees = body?.degrees;
     if (![90, 180, 270].includes(degrees)) return mock.error(400, 'validation_failed', { fields: { degrees: 'invalid' } });
     if (body?.version !== p.version) return mock.error(409, 'conflict', { current: toJson(p) });
@@ -192,9 +233,10 @@ export default function install(mock) {
 
   // the photo as the widget draws it: gray (16 levels), cropped at the focal point ("fill") or letterboxed ("fit"),
   // with the caption band; an SVG stands in for the server's PNG
-  mock.route('GET', '/api/admin/photo/photos/:id/preview.png', ({ params, query }) => {
+  mock.route('GET', '/api/admin/photo/photos/:id/preview.png', async ({ params, query }) => {
     const p = find(params.id);
     if (!p) return notFound();
+    if (p.paint.scheme === 'cat') await loadCat();
     const target = query.targetId ? mock.targets.find((t) => t.id === query.targetId) : mock.targets[0];
     if (query.targetId && !target) return notFound();
     const turned = target && (target.rotation === 90 || target.rotation === 270);

@@ -11,6 +11,9 @@ import java.awt.RenderingHints;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -18,19 +21,26 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Demo photos for the screenshot gallery and tests: color pictures drawn here (no real photos, no personal data),
- * stored as masters exactly like uploads (sRGB JPEG), served by an in-memory {@link PhotoLibrary}.
+ * Demo photos for the screenshot gallery and tests: color pictures drawn here plus one public-domain photo of a cat
+ * (no personal data), stored as masters exactly like uploads (sRGB JPEG), served by an in-memory
+ * {@link PhotoLibrary}.
+ *
+ * <p>The cat photo ({@code tabby-cat.jpg}, downscaled to 999 x 1200) is "Tabby cat with blue eyes" by AdinaVoicu
+ * (Pixabay), from Wikimedia Commons, CC0; see {@code THIRD_PARTY.md}.
  */
 public final class PhotoDemoData {
 
     public static final String SUNSET = "20000000-0000-4000-8000-000000000001";
     public static final String VINEYARD = "20000000-0000-4000-8000-000000000002";
     public static final String OUTING = "20000000-0000-4000-8000-000000000003";
+    public static final String CAT = "20000000-0000-4000-8000-000000000004";
+
+    private static final String CAT_RESOURCE = "tabby-cat.jpg";
 
     private PhotoDemoData() {
     }
 
-    /** The demo photos: a sunset at the river, vineyard hills, a family outing (persons 1 and 2). */
+    /** The demo photos: a sunset at the river, vineyard hills, a family outing (persons 1 and 2), a cat. */
     public static List<Photo> photos() {
         return List.of(
                 photo(SUNSET, "Sonnenuntergang am Neckar", LocalDate.of(2026, 8, 15), "Sommer", List.of("neckar"),
@@ -38,7 +48,9 @@ public final class PhotoDemoData {
                 photo(VINEYARD, "Weinberge im Herbst", LocalDate.of(2026, 10, 3), "Herbst", List.of("wandern"),
                         List.of(), 1600, 1067, 0.6, 0.5, 2),
                 photo(OUTING, "Ausflug zur Burg", LocalDate.of(2026, 9, 20), "Herbst", List.of("familie"),
-                        List.of(1L, 2L), 1600, 1200, 0.5, 0.6, 3));
+                        List.of(1L, 2L), 1600, 1200, 0.5, 0.6, 3),
+                photo(CAT, "Katze mit blauen Augen", LocalDate.of(2026, 7, 12), "Tiere", List.of("katze"),
+                        List.of(), 999, 1200, 0.48, 0.45, 4));
     }
 
     private static Photo photo(String id, String caption, LocalDate taken, String album, List<String> tags,
@@ -49,6 +61,9 @@ public final class PhotoDemoData {
 
     /** The master of a demo photo, drawn and JPEG-encoded like an upload. */
     public static byte[] master(String id) {
+        if (CAT.equals(id)) {
+            return catJpeg();
+        }
         BufferedImage image = switch (id) {
             case SUNSET -> sunset(1600, 1200);
             case VINEYARD -> vineyard(1600, 1067);
@@ -68,7 +83,7 @@ public final class PhotoDemoData {
     /** An in-memory library of the given photos (demo masters by id). */
     public static PhotoLibrary library(List<Photo> photos) {
         Map<String, byte[]> masters = Map.of(SUNSET, master(SUNSET), VINEYARD, master(VINEYARD), OUTING,
-                master(OUTING));
+                master(OUTING), CAT, master(CAT));
         return new PhotoLibrary() {
             @Override
             public List<Photo> enabledPhotos() {
@@ -90,6 +105,18 @@ public final class PhotoDemoData {
                 return Optional.ofNullable(masters.get(id));
             }
         };
+    }
+
+    /** The cat photo as stored in the module (already an sRGB baseline JPEG without metadata). */
+    private static byte[] catJpeg() {
+        try (InputStream in = PhotoDemoData.class.getResourceAsStream(CAT_RESOURCE)) {
+            if (in == null) {
+                throw new IllegalStateException("Missing demo photo resource " + CAT_RESOURCE);
+            }
+            return in.readAllBytes();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private static Graphics2D graphics(BufferedImage image) {

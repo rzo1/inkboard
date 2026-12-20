@@ -17,11 +17,14 @@ Exception, busybox in the Alpine base) are separate programs aggregated in the i
 | TeX hyphenation patterns, German reformed spelling (`hyph-de-1996.tex`, version 2024-02-28), © 2013-2024 Stephan Hennig, Werner Lemberg, Günter Milde, Sander van Geloven, Georg Pfeiffer, Gisbert W. Selke, Tobias Wendorf, Keno Wehr (Deutschsprachige Trennmustermannschaft) | `inkboard-spi/src/main/resources/dev/inkboard/spi/hyphenation/` | MIT; the licence text is in the file's header (shipped unchanged inside `inkboard-spi.jar`). From the hyph-utf8 package (TeX Live 2025) |
 | TeX hyphenation patterns, British English (`hyph-en-gb.tex`), © 1992, 1996, 2005, 2016 Dominik Wujastyk, Graham Toal | same directory | MIT; licence text in the file's header (shipped unchanged). From the hyph-utf8 package (TeX Live 2025) |
 | Windows time zone name → IANA zone table (`windows-zones.txt`), derived from Unicode CLDR `common/supplemental/windowsZones.xml` (the "001" default-territory entries), © Unicode, Inc. | `inkboard-module-calendar/src/main/resources/dev/inkboard/calendar/ical/` | Unicode License v3 (https://www.unicode.org/license.txt); reformatted as `name=zone` lines (shipped inside `inkboard-module-calendar.jar`) |
+| Photo "Tabby cat with blue eyes" (`tabby-cat.jpg`, downscaled to 999 × 1200 and recompressed, metadata removed), by AdinaVoicu (Pixabay), from Wikimedia Commons: https://commons.wikimedia.org/wiki/File:Tabby_cat_with_blue_eyes-3336579.jpg | `inkboard-module-photo/src/main/resources/dev/inkboard/photo/demo/` (demo photo of the screenshot gallery, shipped inside `inkboard-module-photo.jar`); `inkboard-app/src/main/webapp/ui/mock/` (demo mode of the web app, dev only, not in the WAR) | CC0 1.0 Universal (public domain dedication) |
 
 The font is used for every rendered Kindle image; it covers German umlauts, `ß`, `€` and `°`. The hyphenation
 patterns are read by Inkboard's own Liang implementation (`dev.inkboard.spi.render.Hyphenator`) to hyphenate long
 words in narrow widgets; the American English patterns (`hyph-en-us.tex`, custom licence) are deliberately not used.
-The CLDR table maps Windows time zone names (Outlook/Exchange `TZID`s in calendar feeds) to IANA zones.
+The CLDR table maps Windows time zone names (Outlook/Exchange `TZID`s in calendar feeds) to IANA zones. The cat photo is
+used only as demo data (gallery, tests, README screenshots); CC0 requires no attribution, the source is listed here
+anyway.
 
 ## Libraries in the WAR (`WEB-INF/lib`)
 

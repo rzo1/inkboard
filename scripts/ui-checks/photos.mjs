@@ -1,13 +1,15 @@
 // Browser check of the section "Fotos" (photos), run by scripts/browser-check-ui.mjs at Pixel 6a, iPhone 17 Pro Max
 // and desktop. Every page is opened in mock mode (or against a server with --base), audited (console errors, CSP,
 // missing i18n keys, contrast, labels, 44 px targets, overflow, safe areas) and screenshotted (light and dark) into
-// target/ui-shots/photos/. API: scripts/ui-checks/README.md. Synthetic data only (painted landscapes of the mock).
+// target/ui-shots/photos/. API: scripts/ui-checks/README.md. Mock data only (painted landscapes, one CC0 cat photo).
 
 const ready = 'document.body.dataset.ready === "1"';
 const js = (fn) => `(${fn})()`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** The first demo photo of the mock ("Herbstspaziergang am Fluss"). */
 const FIRST = '00000000-0000-4000-8000-000000000001';
+/** The cat (the newest demo photo, first in the grid; a real CC0 photo, ui/mock/tabby-cat.jpg). */
+const CAT = '00000000-0000-4000-8000-000000000004';
 
 /** Drops synthetic files on the grid like a desktop drag & drop (the file picker cannot be driven headless). */
 const drop = (files) => js(`() => {
@@ -161,6 +163,18 @@ export default {
         await page.waitFor("!document.querySelector('.photos-preview-img').hidden && document.querySelector('.photos-preview-img').naturalWidth > 0");
         const alt = await page.evaluate("document.querySelector('.photos-preview-img').alt");
         if (!/Küche/.test(alt)) c.fail(`preview alt ${alt}`);
+      } },
+    // the cat (the mock's one real photo, a JPEG file): thumbnail and gray preview both load
+    { label: 'detail-cat-preview', mockOnly: true, hash: `#/photos/${CAT}`, query: 'lang=en', schemes: ['light'], wait: 700, act: js(`() => {
+        const d = document.querySelector('#photos-preview');
+        d.open = true;
+        d.scrollIntoView();
+        return true;
+      }`), expect: async (page, c) => {
+        await page.waitFor("!document.querySelector('.photos-preview-img').hidden && document.querySelector('.photos-preview-img').naturalWidth > 0");
+        const s = await page.evaluate("({ h1: document.querySelector('#ui-view h1').textContent, thumb: document.querySelector('.photos-focal-img').naturalWidth })");
+        if (s.h1 !== 'Katze mit blauen Augen') c.fail(`title ${s.h1}`);
+        if (s.thumb !== 999) c.fail(`cat picture not loaded (natural width ${s.thumb})`);
       } },
     { label: 'detail-en', mockOnly: true, hash: `#/photos/${FIRST}`, query: 'lang=en', schemes: ['light'], expect: async (page, c) => {
       const sub = await page.evaluate("document.querySelector('.photos-subtitle').textContent");
