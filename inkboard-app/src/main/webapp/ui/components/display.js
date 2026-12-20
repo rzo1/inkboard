@@ -44,7 +44,7 @@ export function personMarker(person, o = {}) {
     class: ['ui-person', `is-${style}`, `is-${size}`],
     style: { '--tone': toneColor(marker.tone), '--tone-text': toneText(style, marker.tone) },
     ...(o.label ? { role: 'img', 'aria-label': person.name ?? person.shortLabel ?? '' } : { 'aria-hidden': 'true' }),
-  }, h('span', { class: 'ui-person-label', text: (person.shortLabel ?? '').slice(0, 3) }));
+  }, h('span', { class: 'ui-person-label', text: [...String(person.shortLabel ?? '')].slice(0, 3).join('') }));
   return el;
 }
 
