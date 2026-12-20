@@ -1,2 +1,119 @@
-/* Section "Geräte" (devices): loaded by the router when the section opens. Scope every rule to the section,
-   e.g. [data-section="devices"] .devices-… or classes prefixed "devices-". */
+/* Section "Geräte" (devices): list rows, device detail (Zustand, Seiten und Zeitplan, Vorschau, settings form, Kindle
+   setup), and the window/range sheets (class devices-sheet, they live in body). Every rule is scoped to the section
+   ([data-section="devices"] or a devices- class), see ui/README.md rule 3. Colours only from the --ui-* tokens. */
+
+/* ------------------------------------------------------------------ list */
+.devices-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 4px; color: var(--ui-muted); }
+.devices-ago { font-size: 0.9375rem; }
+.devices-row.is-problem { background: var(--ui-warn-soft); }
+/* the list's separator is an inset shadow in the surface colour over the lead column: keep the amber across it */
+.ui-list > li + li > .devices-row.is-problem { box-shadow: inset 0 1px 0 0 var(--ui-line); }
+a.devices-row.is-problem:hover { background: var(--ui-warn-soft); filter: brightness(0.98); }
+.devices-attention .ui-card-head .ui-icon { color: var(--ui-warn); }
+.devices-attention-row .ui-row-sub { color: var(--ui-ink); }
+.devices-list-actions { display: flex; justify-content: flex-start; margin: -12px 0 24px; }
+
+/* ------------------------------------------------------------------ detail layout */
+.devices-detail { align-items: start; }
+.devices-col { min-width: 0; }
+.devices-state-slot > .ui-card { margin-bottom: 28px; }
+
+/* Zustand */
+.devices-hero { display: grid; gap: 12px 20px; grid-template-columns: auto 1fr; align-items: center; margin-bottom: 8px; }
+.devices-hero-status { display: grid; gap: 4px; justify-items: start; }
+.devices-hero-battery { display: grid; gap: 2px; justify-items: end; text-align: right; }
+.devices-battery-big .ui-battery { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.devices-battery-big .ui-battery .ui-icon { width: 28px; height: 28px; }
+.devices-seen { margin: 0; }
+.devices-hero-battery p { margin: 0; }
+.devices-trend { grid-column: 1 / -1; margin: 0; display: grid; gap: 4px; }
+.devices-trend-none { grid-column: 1 / -1; margin: 0; }
+.devices-spark { width: 100%; height: 56px; display: block; overflow: visible; }
+.devices-spark-line { stroke: var(--ui-accent); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.devices-spark-area { fill: var(--ui-accent-soft); }
+.devices-spark-low { stroke: var(--ui-warn); stroke-width: 1; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
+.devices-spark-charging { fill: var(--ui-ok-soft); }
+.devices-problem { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--ui-line); }
+.devices-problem .ui-row-main { flex: 1 1 12rem; }
+.devices-problem.is-warn .ui-row-sub { color: var(--ui-ink); }
+.devices-fix { flex: none; }
+.devices-kvlist { margin-top: 8px !important; }
+.devices-kv .ui-row-title { font-weight: 400; color: var(--ui-muted); }
+.devices-kv .ui-row-value { color: var(--ui-ink); font-variant-numeric: tabular-nums; }
+.devices-kv.is-failed .ui-row-value { color: var(--ui-danger); font-weight: 600; }
+.devices-state.is-warn .devices-kvlist .ui-row { background: transparent; }
+/* the list separator hides its first 16 px with the surface colour: on the amber card that shows as a white notch */
+.devices-state.is-warn .devices-kvlist > li + li > .ui-row { box-shadow: inset 16px 1px 0 0 var(--ui-warn-soft), inset 0 1px 0 0 var(--ui-line); }
+
+/* Seiten und Zeitplan */
+.devices-pages { list-style: none; margin: 0; padding: 0; background: var(--ui-surface); border-radius: var(--ui-radius); box-shadow: 0 0 0 1px var(--ui-line); overflow: hidden; }
+.devices-page { padding: 8px 12px 12px 4px; background: var(--ui-surface); }
+.devices-page + .devices-page { border-top: 1px solid var(--ui-line); }
+.devices-page.is-off .devices-page-name { color: var(--ui-muted); }
+.devices-page.is-dragging { box-shadow: var(--ui-shadow-lift); position: relative; z-index: 1; border-radius: var(--ui-radius-sm); }
+.devices-page-head { display: flex; align-items: center; gap: 4px; min-height: var(--ui-row); }
+.devices-grip {
+  flex: none; width: var(--ui-tap); height: var(--ui-tap); display: inline-grid; place-items: center; border: 0; border-radius: var(--ui-radius-sm);
+  background: transparent; color: var(--ui-muted); cursor: grab; touch-action: none;
+}
+.devices-grip:hover { background: var(--ui-surface-2); color: var(--ui-ink); }
+.devices-grip:active { cursor: grabbing; }
+.devices-page-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.devices-page-name { font-weight: 600; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.devices-page-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; font-size: 0.9375rem; }
+.devices-page-link { display: inline-flex; align-items: center; gap: 2px; min-height: var(--ui-tap); font-weight: 600; text-decoration: none; }
+.devices-page-link .ui-icon { width: 14px; height: 14px; }
+.devices-switch.ui-checkrow { flex: none; display: inline-grid; place-items: center; min-width: 60px; min-height: var(--ui-tap); cursor: pointer; }
+.devices-chips { padding-left: calc(var(--ui-tap) + 4px); margin-top: 2px; }
+.devices-range.is-empty { color: var(--ui-muted); }
+.devices-pages-empty { list-style: none; }
+.devices-pages-foot { display: grid; gap: 8px; margin-top: 8px; }
+.devices-pages-foot .ui-group-foot { margin-top: 0; }
+.devices-note { display: flex; gap: 8px; align-items: flex-start; margin: 0 16px; padding: 10px 12px; border-radius: var(--ui-radius-sm); background: var(--ui-warn-soft); color: var(--ui-ink); font-size: 0.9375rem; }
+.devices-note .ui-icon { flex: none; margin-top: 3px; color: var(--ui-warn); }
+
+/* Vorschau */
+.devices-preview-bar { display: flex; align-items: flex-end; gap: 8px; }
+.devices-preview-bar .ui-field { flex: 1; }
+.devices-preview-frame { display: grid; place-items: center; min-height: 12rem; padding: 12px; border-radius: var(--ui-radius-sm); background: var(--ui-surface-2); }
+.devices-preview-frame[aria-busy="true"] .devices-preview-img { opacity: 0.55; }
+.devices-preview-img { display: block; width: 100%; max-width: 320px; height: auto; border: 1px solid var(--ui-line); background: #fff; box-shadow: var(--ui-shadow); }
+.devices-preview-frame.is-landscape .devices-preview-img { max-width: 440px; }
+@media (prefers-reduced-motion: no-preference) {
+  .devices-preview-img { transition: opacity 0.15s ease; }
+}
+
+/* settings form */
+.devices-form .ui-fields-2 { align-items: start; }
+.devices-sub-fields { display: grid; gap: 16px; padding-left: 12px; border-left: 3px solid var(--ui-line); }
+.devices-sub-fields[hidden] { display: none; }
+.devices-station { margin-top: 0; }
+.devices-station[hidden] { display: none; }
+.devices-plan:empty { display: none; }
+.devices-advanced > summary { list-style: none; }
+.devices-advanced > summary::-webkit-details-marker { display: none; }
+.devices-advanced[open] .devices-advanced-chev { transform: rotate(180deg); }
+.devices-advanced-body { display: grid; gap: 16px; padding: 4px 16px 16px; }
+.devices-advanced-body code { color: var(--ui-ink); }
+
+/* Kindle einrichten */
+.devices-setup.is-highlight .ui-fields { box-shadow: 0 0 0 2px var(--ui-accent); }
+.devices-intro { margin: 0; }
+.devices-downloads { display: flex; flex-wrap: wrap; gap: 8px; }
+.devices-url { gap: 4px; }
+.devices-url-value { display: block; padding: 8px 10px; border-radius: var(--ui-radius-sm); background: var(--ui-surface-2); color: var(--ui-ink); user-select: all; }
+.devices-steps > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--ui-tap); font-weight: 600; cursor: pointer; list-style: none; }
+.devices-steps > summary::-webkit-details-marker { display: none; }
+.devices-steps[open] .devices-steps-chev { transform: rotate(180deg); }
+.devices-steps ol { margin: 8px 0 0; padding-left: 1.4rem; display: grid; gap: 10px; }
+.devices-code { margin: 6px 0 0; padding: 8px 10px; border-radius: var(--ui-radius-sm); background: var(--ui-surface-2); font-family: var(--ui-mono); font-size: 0.8125rem; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ui-ink); }
+.devices-links { margin: 12px 0 0; color: var(--ui-muted); }
+.devices-links a { display: inline-flex; align-items: center; gap: 4px; min-height: var(--ui-tap); font-weight: 600; }
+.devices-links a .ui-icon { width: 12px; height: 12px; }
+
+/* ------------------------------------------------------------------ sheets (in body, outside [data-section]) */
+.devices-sheet .devices-times .ui-time { max-width: none; }
+.devices-sheet .devices-overnight { margin-top: -8px; }
+.devices-sheet .devices-overnight:empty { display: none; }
+.devices-sheet .devices-entry-details > summary { display: inline-flex; align-items: center; gap: 8px; min-height: var(--ui-tap); font-weight: 600; color: var(--ui-accent); cursor: pointer; }
+.devices-sheet .devices-sheet-stack { display: grid; gap: 12px; margin-top: 8px; }
