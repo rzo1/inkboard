@@ -32,6 +32,7 @@
   "devices.state.trend": "Akku, letzte 7 Tage",
   "devices.state.trendRange": "{min}–{max} %, zuletzt {last} %",
   "devices.state.trendNone": "Noch kein Akkuverlauf.",
+  "devices.state.trendOne": "Erst ein Messwert ({level} %), der Verlauf beginnt mit dem nächsten Abruf.",
   "devices.state.lastSeen": "Zuletzt gesehen",
   "devices.state.expectedNext": "Nächster Abruf erwartet",
   "devices.state.wifi": "WLAN",

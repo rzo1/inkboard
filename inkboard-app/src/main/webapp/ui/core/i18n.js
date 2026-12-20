@@ -47,7 +47,9 @@ export function createUiI18n(o = {}) {
     if (!pending.has(key)) {
       pending.set(key, (async () => {
         const res = await doFetch(`${baseUrl}${ns}.${l}.json`, { cache: 'no-cache' });
-        if (!res.ok) throw new Error(`messages ${ns}.${l}: HTTP ${res.status}`);
+        // loadFailure: the file could not be fetched (5xx, proxy error, 404 of a stale deploy); a section shows it like
+        // a failed module import ("Keine Verbindung zum Server", core/section-css.js sectionLoadError)
+        if (!res.ok) throw Object.assign(new Error(`messages ${ns}.${l}: HTTP ${res.status}`), { status: res.status, loadFailure: true });
         const data = await res.json();
         if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error(`messages ${ns}.${l}: not an object`);
         files[l].set(ns, data);

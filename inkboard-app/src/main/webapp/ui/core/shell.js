@@ -55,7 +55,9 @@ export function createShell(o) {
         g.titleKey ? h('div', { class: 'ui-side-heading', text: t(g.titleKey) }) : null,
         items.map(navLink));
     });
-    const toggle = h('button', { type: 'button', class: 'ui-side-link ui-side-toggle', 'aria-pressed': String(rail),
+    // the label names the action it performs next (expand / collapse); no aria-pressed on top of that, or a screen
+    // reader announces "ausklappen, gedrückt" (verification round 2)
+    const toggle = h('button', { type: 'button', class: 'ui-side-link ui-side-toggle',
       'aria-label': t(rail ? 'nav.expand' : 'nav.collapse'), title: t(rail ? 'nav.expand' : 'nav.collapse'),
       on: { click: () => setRail(!rail) } },
     icon(rail ? 'layout-sidebar' : 'layout-sidebar-inset'), h('span', { class: 'ui-side-label', text: t(rail ? 'nav.expand' : 'nav.collapse') }));

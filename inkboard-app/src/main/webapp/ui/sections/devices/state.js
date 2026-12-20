@@ -4,7 +4,7 @@
 
 import { h, icon, card, list, statusChip, battery, button } from '../../components/index.js';
 import {
-  BATTERY_LOW_PERCENT, LAST_RESULTS, batteryTrend, hasProblem, scriptLabel, stateOf, uptimeParts, warningsOf, wifiBars,
+  BATTERY_LOW_PERCENT, LAST_RESULTS, batterySamples, batteryTrend, hasProblem, scriptLabel, stateOf, uptimeParts, warningsOf, wifiBars,
 } from './model.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -22,7 +22,12 @@ const known = (v) => v !== null && v !== undefined && v !== '';
 /** The battery trend as a sparkline (charging periods shaded, the 20 % line dashed) with a text summary. */
 export function sparkline(ctx, history) {
   const trend = batteryTrend(history, ctx.now(), W, H);
-  if (!trend) return h('p', { class: 'devices-trend-none ui-muted ui-small', text: ctx.t('devices.state.trendNone') });
+  if (!trend) {
+    // one report so far (the first fetch): say so instead of "no history", the trend starts with the second
+    const one = batterySamples(history, ctx.now());
+    const text = one.length === 1 ? ctx.t('devices.state.trendOne', { level: one[0].level }) : ctx.t('devices.state.trendNone');
+    return h('p', { class: 'devices-trend-none ui-muted ui-small', text });
+  }
   const summary = ctx.t('devices.state.trendRange', { min: trend.min, max: trend.max, last: trend.last });
   const chart = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'devices-spark', preserveAspectRatio: 'none', 'aria-hidden': 'true', focusable: 'false' });
   for (const [x1, x2] of trend.charging) chart.append(svg('rect', { x: x1, y: 0, width: Math.max(1, x2 - x1), height: H, class: 'devices-spark-charging' }));

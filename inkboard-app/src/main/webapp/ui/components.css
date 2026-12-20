@@ -248,6 +248,15 @@ textarea.ui-input { min-height: 6rem; resize: vertical; }
 .ui-sheet-spacer { display: none; }
 .ui-sheet-foot .ui-btn:not(.is-extra) { flex: 1 1 8rem; }
 .ui-sheet-foot .ui-btn.is-extra { flex: 1 1 100%; justify-content: center; }
+/* compact sheet (sheet.js compactSheet: little height or page zoom): extra actions at the end of the scrolling form,
+   only Abbrechen/Speichern pinned, always side by side */
+.ui-sheet-extras { display: grid; gap: 10px; padding-top: 4px; }
+.ui-sheet-extras .ui-btn { width: 100%; justify-content: center; }
+.ui-sheet.is-compact .ui-sheet-foot { flex-wrap: nowrap; padding: 8px 12px 10px; gap: 8px; }
+.ui-sheet.is-compact .ui-sheet-foot .ui-btn:not(.is-extra) { flex: 1 1 0; min-width: 0; padding: 0 0.6rem; }
+.ui-sheet.is-compact .ui-sheet-foot .ui-btn:not(.is-extra) { overflow-wrap: anywhere; }
+.ui-sheet.is-compact .ui-sheet-head { padding: 2px 4px 2px 12px; }
+.ui-sheet.is-compact .ui-sheet-body { padding: 6px 12px 12px; }
 .ui-sheet.is-alert { max-width: min(24rem, calc(100% - 32px)); margin: auto; border-radius: var(--ui-radius-lg); padding-bottom: 0; }
 .ui-alert-body { padding: 24px 20px 8px; text-align: center; }
 .ui-alert-body h2 { font-size: 1.1875rem; font-weight: 700; margin: 0 0 8px; }
@@ -255,13 +264,20 @@ textarea.ui-input { min-height: 6rem; resize: vertical; }
 .ui-sheet-foot.is-alert { border-top: 0; padding-top: 16px; }
 .ui-actions { box-shadow: none; }
 @media (min-width: 768px) {
-  .ui-sheet { max-width: 34rem; margin: auto; border-radius: var(--ui-radius-lg); padding-bottom: 0; max-height: min(calc(90dvh - var(--ui-kb, 0px)), 52rem); }
+  /* centred in the part of the viewport the keyboard leaves free: a modal dialog is position: fixed with inset 0, so
+     moving its bottom edge up by --ui-kb makes margin: auto centre it above the keyboard */
+  .ui-sheet { max-width: 34rem; margin: auto; border-radius: var(--ui-radius-lg); padding-bottom: 0; bottom: var(--ui-kb, 0px);
+    max-height: min(calc(100dvh - var(--ui-kb, 0px) - 24px), 52rem); }
+  .ui-sheet:not(.is-compact) { max-height: min(calc(90dvh - var(--ui-kb, 0px)), 52rem); }
   .ui-sheet.is-wide { max-width: 48rem; }
   .ui-sheet-grip { display: none; }
   .ui-sheet-head { padding-top: 14px; }
   .ui-sheet-spacer { display: block; flex: 1; }
   .ui-sheet-foot .ui-btn.is-extra { flex: 0 1 auto; }
   .ui-sheet-foot .ui-btn:not(.is-extra) { flex: 0 1 auto; min-width: 7.5rem; }
+  .ui-sheet.is-compact .ui-sheet-grip { display: none; }
+  .ui-sheet.is-compact .ui-sheet-head { padding-top: 8px; }
+  .ui-sheet.is-compact .ui-sheet-foot .ui-btn:not(.is-extra) { flex: 0 1 auto; min-width: 7.5rem; }
 }
 
 /* ------------------------------------------------------------------ toasts */

@@ -11,6 +11,22 @@ export const HOST = 'inkboard.test';
 
 // User agents (plus client hints for the Pixel) as in browser-check-frontend/editor: without them desktop Chrome with
 // touch emulation reports "Macintosh" + maxTouchPoints > 1, which pwa/install.js rightly classifies as iPadOS.
+/** Hides visible position:fixed elements anchored at the viewport bottom (not dialogs); {@link UNHIDE_BOTTOM_FIXED} undoes it. */
+export const HIDE_BOTTOM_FIXED = `(() => {
+  for (const el of document.body.querySelectorAll('*')) {
+    if (el.closest('dialog')) continue;
+    const s = getComputedStyle(el);
+    if (s.position !== 'fixed' || s.visibility === 'hidden' || s.display === 'none') continue;
+    const r = el.getBoundingClientRect();
+    if (r.height > 0 && r.bottom >= innerHeight - 1 - innerHeight * 0.25 && r.top > innerHeight * 0.4) {
+      el.dataset.shotHidden = '';
+      el.style.setProperty('visibility', 'hidden', 'important');
+    }
+  }
+  return true;
+})()`;
+export const UNHIDE_BOTTOM_FIXED = `(() => { for (const el of document.querySelectorAll('[data-shot-hidden]')) { el.style.removeProperty('visibility'); delete el.dataset.shotHidden; } return true; })()`;
+
 export const VIEWPORTS = [
   { name: 'pixel-6a', width: 412, height: 915, dpr: 2.625, mobile: true, safeArea: { top: 24, bottom: 16, left: 0, right: 0 },
     ua: 'Mozilla/5.0 (Linux; Android 16; Pixel 6a) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36',
@@ -180,10 +196,20 @@ async function viewport(cdp, vp, outDir, index, check, consoleErrors = true) {
   const shot = async (label, { maxHeight = 4000, scale = 1, dir = outDir, viewportOnly = false } = {}) => {
     const m = await send('Page.getLayoutMetrics');
     const size = m.cssContentSize ?? m.contentSize;
-    const { data } = viewportOnly
-      ? await send('Page.captureScreenshot', { format: 'png' })
-      : await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true,
-        clip: { x: 0, y: 0, width: vp.width, height: Math.min(Math.ceil(size.height), maxHeight), scale } });
+    // a stitched full-page capture paints position:fixed bars anchored at the bottom of the viewport (tab bar, save
+    // bar, quick-add bar) once at the ORIGINAL viewport bottom, i.e. in the middle of the page over the content:
+    // hide them for this file when the page is taller than the viewport (top bars land at the top, where they belong)
+    const hide = !viewportOnly && Math.ceil(size.height) > vp.height;
+    if (hide) await evaluate(HIDE_BOTTOM_FIXED);
+    let data;
+    try {
+      ({ data } = viewportOnly
+        ? await send('Page.captureScreenshot', { format: 'png' })
+        : await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true,
+          clip: { x: 0, y: 0, width: vp.width, height: Math.min(Math.ceil(size.height), maxHeight), scale } }));
+    } finally {
+      if (hide) await evaluate(UNHIDE_BOTTOM_FIXED).catch(() => {});
+    }
     await mkdir(dir, { recursive: true });
     await writeFile(path.join(dir, `${vp.name}-${label}.png`), Buffer.from(data, 'base64'));
   };

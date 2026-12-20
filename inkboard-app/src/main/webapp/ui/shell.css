@@ -60,6 +60,12 @@
 .ui-back:hover { background: var(--ui-surface-2); color: var(--ui-accent-hover); }
 .ui-back .ui-icon { width: 22px; height: 22px; }
 .ui-back-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* page zoom ~200 % (< 300 CSS px): 42vw would leave one letter plus an ellipsis ("G…"); the chevron alone, the label
+   stays the accessible name (visually hidden) */
+@media (max-width: 299.98px) {
+  .ui-back { position: relative; padding: 0; justify-content: center; }
+  .ui-back-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
 
 /* ------------------------------------------------------------------ main */
 /* The document scrolls under the fixed app bar, tab bar and save bar: scroll-padding keeps a newly focused control
@@ -104,11 +110,15 @@ body.ui-focus-screen .ui-main { padding-bottom: calc(var(--safe-bottom) + 32px);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   /* min-width 0: five tabs must fit even at 200 % zoom (220 CSS px on an iPhone 17 Pro Max, 206 px on a Pixel 6a);
      a 48 px minimum made the bar 240 px wide and cut "Mehr" off */
-  min-height: var(--ui-tabbar-h); min-width: 0; color: var(--ui-muted); font-size: 0.75rem; font-weight: 600; text-decoration: none;
+  min-height: var(--ui-tabbar-h); min-width: 0; color: var(--ui-muted); font-size: 0.75rem; font-weight: 500; text-decoration: none;
 }
 .ui-tab:hover { color: var(--ui-ink); }
 .ui-tab .ui-icon { width: 26px; height: 26px; }
-.ui-tab[aria-current="page"] { color: var(--ui-accent); }
+.ui-tab .ui-icon { box-sizing: content-box; padding: 2px 12px; border-radius: 999px; }
+/* the current tab is marked by more than its hue (WCAG 1.4.1): a pill behind the icon and a bolder label */
+.ui-tab[aria-current="page"] { color: var(--ui-accent); font-weight: 750; }
+.ui-tab[aria-current="page"] .ui-icon { background: var(--ui-accent-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-accent) 45%, transparent); }
+@media (max-width: 359.98px) { .ui-tab .ui-icon { padding: 2px 6px; } }
 .ui-tab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body.ui-focus-screen .ui-tabbar { display: none; }
 /* very narrow (page zoom ~200 %): icon-only tabs; the label stays the accessible name (visually hidden) */

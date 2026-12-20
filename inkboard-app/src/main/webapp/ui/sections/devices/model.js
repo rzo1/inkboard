@@ -184,13 +184,20 @@ export function scriptLabel(script, expected) {
  * top): {points: 'x,y …', area: 'M… Z' (filled area under the line), charging: [[x1, x2]], first, last, min, max,
  * lowY} or null with fewer than 2 samples in the window.
  */
-export function batteryTrend(history, now, width = 280, height = 56, days = 7) {
+/** The valid battery samples of the last `days` days up to `now`, oldest first ({t, level, charging}). Pure. */
+export function batterySamples(history, now, days = 7) {
   const end = new Date(now).getTime();
   const start = end - days * 86400 * 1000;
-  const samples = (history || [])
+  return (history || [])
     .map((s) => ({ t: new Date(s.time).getTime(), level: Number(s.level), charging: s.charging === true }))
     .filter((s) => Number.isFinite(s.t) && s.t >= start && s.t <= end && Number.isFinite(s.level))
     .sort((a, b) => a.t - b.t);
+}
+
+export function batteryTrend(history, now, width = 280, height = 56, days = 7) {
+  const end = new Date(now).getTime();
+  const start = end - days * 86400 * 1000;
+  const samples = batterySamples(history, now, days);
   if (samples.length < 2) return null;
   const round = (v) => Math.round(v * 10) / 10;
   const x = (t) => round(((t - start) / (end - start)) * width);

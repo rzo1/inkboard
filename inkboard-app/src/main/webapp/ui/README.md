@@ -246,7 +246,12 @@ label, checked})` and `help(text)` (a disclosure "Hilfe") are also available.
 **Sheet and dialogs.** `await openSheet({title, content, onSubmit, submitLabel?, cancelLabel?, extraActions?,
 dismissible?, size?, persistent?})` is a bottom sheet on phones and a centred dialog from 768 px. It uses the native `<dialog>`
 (the page behind it is inert), traps focus, closes on Escape or the backdrop, returns focus to the opener, and puts
-"Abbrechen" next to "Speichern". `onSubmit(form)` runs after inline validation; return `false` to stay open. A
+"Abbrechen" next to "Speichern". If the list behind the sheet was redrawn, focus goes to the control with the same
+`data-focus-key` (or id, or class plus `data-*` attributes; see `restoreFocus`). If that control is gone, focus goes to
+the large title. Focus never falls back to `<body>`, so give rows that open sheets a stable `data-focus-key`. With the
+keyboard open the sheet stays above it at every width (`--ui-kb`). When height is short (phone landscape, 200 % zoom,
+keyboard; `compactSheet`), the extra actions move to the end of the scrolling form, and Abbrechen and Speichern stay
+pinned side by side. `onSubmit(form)` runs after inline validation; return `false` to stay open. A
 thrown API error is shown in the sheet. The promise resolves with the result, or `null` when the sheet was
 cancelled. `await confirmDialog({title, message, confirmLabel, danger?})` returns true or false; the message
 names the object and the consequence ("Die 12 Aufgaben von Ben werden dem Haushalt zugeordnet."), and focus starts

@@ -32,6 +32,7 @@
   "devices.state.trend": "Battery, last 7 days",
   "devices.state.trendRange": "{min}–{max} %, last {last} %",
   "devices.state.trendNone": "No battery history yet.",
+  "devices.state.trendOne": "Only one reading so far ({level} %); the trend starts with the next fetch.",
   "devices.state.lastSeen": "Last seen",
   "devices.state.expectedNext": "Next fetch expected",
   "devices.state.wifi": "Wi-Fi",

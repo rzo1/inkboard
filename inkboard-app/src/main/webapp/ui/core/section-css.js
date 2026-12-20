@@ -50,10 +50,10 @@ export function createSectionCssLoader({ doc = document, href, timeoutMs = 3000 
 
 /**
  * The error a section shows when its code, stylesheet or messages could not be loaded: a fetch failure (offline,
- * server gone; a TypeError from import() / fetch / the loader above) becomes the API client's network error, so the
+ * server gone, an HTTP error of the message file; a TypeError from import() / fetch / the loader above) becomes the API client's network error, so the
  * page says "Keine Verbindung zum Server" instead of "Unerwarteter Fehler". Other errors stay as they are.
  */
 export function sectionLoadError(err) {
-  if (err && !err.kind && err instanceof TypeError) return new ApiError({ kind: 'network', message: err.message });
+  if (err && !err.kind && (err instanceof TypeError || err.loadFailure === true)) return new ApiError({ kind: 'network', message: err.message });
   return err;
 }

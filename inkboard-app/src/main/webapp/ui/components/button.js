@@ -2,6 +2,7 @@
 // 'plain' (text only), 'danger' (filled red, only inside confirm dialogs), 'danger-plain' (red text).
 
 import { h, icon } from '../core/dom.js';
+import { restoreFocus } from './sheet.js';
 
 /**
  * @param {object} o
@@ -30,6 +31,10 @@ export function button(o) {
 
 /** Sets a button busy (disabled, aria-busy) while `fn` runs; returns fn's result. */
 export async function busy(btn, fn) {
+  // disabling the focused button drops the focus to <body> (and a sheet fn opens then has no opener to return to):
+  // when the button had the focus, it gets it back afterwards, or its redrawn twin (WCAG 2.4.3)
+  const doc = btn.ownerDocument;
+  const hadFocus = !!doc && doc.activeElement === btn;
   btn.disabled = true;
   btn.setAttribute('aria-busy', 'true');
   try {
@@ -37,5 +42,6 @@ export async function busy(btn, fn) {
   } finally {
     btn.disabled = false;
     btn.removeAttribute('aria-busy');
+    if (hadFocus && (!doc.activeElement || doc.activeElement === doc.body) && !doc.querySelector('dialog[open]')) restoreFocus(btn, doc);
   }
 }
