@@ -13,9 +13,9 @@ web application to configure them.
   <img src="assets/screenshots/page-family-portrait-en.png" width="230" alt="Family page: messages, agenda, TODO lists per person and the week">
   <img src="assets/screenshots/page-evening-portrait-en.png" width="230" alt="Evening page: meal plan of the week, open TODOs and tomorrow's appointments">
   &nbsp;
-  <img src="assets/screenshots/pixel-6a-todos-en.png" width="155" alt="Web app on a phone: TODO list per person">
+  <img src="assets/screenshots/pixel-6a-start-en.png" width="155" alt="Web app on a phone: start page with device status, today's meals and to-dos, bottom tab bar">
 </p>
-<p align="center"><sub>Kindle Paperwhite 3 images (1072 × 1448, 16 gray levels) and the web app on a phone, rendered from synthetic demo data.</sub></p>
+<p align="center"><sub>Kindle Paperwhite 3 images (1072 × 1448, 16 gray levels) and the start page of the web app on a phone, rendered from synthetic demo data.</sub></p>
 
 ## Overview
 
@@ -23,8 +23,9 @@ The Kindle wakes up, fetches one PNG over plain HTTP, displays it and suspends a
 JavaScript and no TLS client, so devices with an outdated TLS stack remain usable. All data (calendars, weather,
 departures, photos) is fetched and cached on the server. Rendering never waits for the network; data older than its
 expected refresh interval is marked in the image. Configuration happens in a responsive web application (German and
-English) whose layout editor previews pages with the same renderer that produces the Kindle image. The server runs as
-one Docker container next to a PostgreSQL container and uses no cloud services.
+English) whose layout editor previews pages with the same renderer that produces the Kindle image. On phones it uses
+a bottom tab bar, on desktops a sidebar (see [Web application](#web-application)). The server runs as one Docker
+container next to a PostgreSQL container and uses no cloud services.
 
 ## Features
 
@@ -50,14 +51,42 @@ one Docker container next to a PostgreSQL container and uses no cloud services.
 - A layout editor based on gridstack.js: widgets are placed on a 12-column grid, configured through forms generated
   from each widget's configuration schema, and previewed as server-rendered PNGs.
 - A playlist per device: page order, time windows and weekdays (e.g. the meal plan only 16:00–20:00), date ranges,
-  exclusive pages for special days, and a refresh interval per window.
+  exclusive pages for special days, and a refresh interval per window. It is edited on the device page and in the
+  layout editor's schedule tab.
 - Persons (household members) with grayscale markers that remain distinguishable in 16 gray levels. Widgets filter by
   person and mark the owner of each item.
+
+### Web application
+
+The web application is served at `http://<server>:8080/` and adapts to the screen width. Its labels are German by
+default and English on request; this README gives the German label first and the English one in parentheses.
+
+| Width | Navigation |
+|---|---|
+| Phones (below 768 px) | Bottom tab bar: *Start* (Home), *Essen* (Meals), *Aufgaben* (To-dos), *Geräte* (Devices), *Mehr* (More). *Mehr* lists all areas in the groups of the sidebar |
+| Tablets (768–1023 px) | Icon rail with the same entries as the sidebar |
+| Desktops (1024 px and wider) | Sidebar with *Start*; *Inhalte* (Content): meal plan, to-dos, photos, messages, calendars; *Anzeige* (Display): devices, layout editor; *Haushalt* (Household): persons, waste collection, departures, weather, guest Wi-Fi; *Einstellungen* (Settings). It can be collapsed to the rail |
+
+- *Start* shows the devices that need attention (amber card), today's meals and to-dos, the next waste pickup and
+  quick actions. Until a Kindle has fetched its first image, it also lists the four setup steps.
+- A device page (*Geräte* → device) combines status (battery history of 7 days, charging state, signal, firmware,
+  last contact), pages and schedule, a preview, display, location and refresh settings, the Kindle setup, and a
+  danger zone (new access token, deletion).
+- *Mehr* → *Einstellungen* → *Datenquellen & Status* (Data sources & status) shows the last successful fetch and the
+  last error of every data source. *Konto* (Account, the person icon at the top right) sets the language, light or
+  dark mode, and the password.
+- Short edits open in a bottom sheet on phones and in a dialog on wider screens, with *Abbrechen* (Cancel) next to
+  *Speichern* (Save). Longer forms are pages with a save bar.
+- The interface uses the system font at a 17 px base size and has a light and a dark mode. It targets WCAG 2.2 AA:
+  contrast, visible focus, labelled controls, 44 px touch targets, keyboard operation and reduced motion.
+- It is tested at the Pixel 6a (Chrome), iPhone 17 Pro Max (Safari and home-screen web clip, safe areas) and desktop
+  viewports.
+- The layout editor is a separate page (`/editor/`) with the same header, colours and dark mode.
 
 ### Rendering and security
 
 - 8-bit grayscale PNGs quantized to the target's gray levels (16 for the Paperwhite 3), rotated as configured, with
-  the bundled Atkinson Hyperlegible font. Text in the images is German or English.
+  the bundled Atkinson Hyperlegible font. Text in the images is German or English, set per device.
 - The web application works over plain HTTP on the LAN; no API that requires a secure context is used on a required
   path. HTTPS through a reverse proxy is optional.
 - One admin account with a forced password change on first login, PBKDF2 password hashing, login rate limiting, an
@@ -67,7 +96,9 @@ one Docker container next to a PostgreSQL container and uses no cloud services.
 
 ## Screenshots
 
-All images are produced by the production renderer from a synthetic demo data set; the photo is drawn, not real.
+The Kindle images are produced by the production renderer from a synthetic demo data set; the photo is drawn, not
+real. The web application screenshots show its demo mode (`?mock=1`, synthetic data, fixed clock) at the Pixel 6a
+and desktop viewports.
 
 <table>
   <tr>
@@ -79,8 +110,16 @@ All images are produced by the production renderer from a synthetic demo data se
   <tr>
     <td align="center"><img src="assets/screenshots/edge-waste-morning-banner-en.png" width="180" alt="Waste collection with banner"><br><sub>Waste collection with banner</sub></td>
     <td align="center"><img src="assets/screenshots/edge-wifi-guests-en.png" width="180" alt="Wi-Fi QR code for guests"><br><sub>Wi-Fi QR code for guests</sub></td>
-    <td align="center"><img src="assets/screenshots/pixel-6a-editor-en.png" width="150" alt="Layout editor on a phone"><br><sub>Layout editor with preview (Pixel 6a)</sub></td>
-    <td align="center"><img src="assets/screenshots/iphone-17-pro-max-status-en.png" width="150" alt="Status page on iPhone"><br><sub>Status page (iPhone)</sub></td>
+    <td align="center"><img src="assets/screenshots/pixel-6a-meals-en.png" width="150" alt="Meal plan week view on a phone"><br><sub>Meal plan, week view (Pixel 6a)</sub></td>
+    <td align="center"><img src="assets/screenshots/pixel-6a-todos-dark-en.png" width="150" alt="To-do lists per person on a phone in dark mode"><br><sub>To-dos per person, dark mode (Pixel 6a)</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="assets/screenshots/pixel-6a-device-en.png" width="150" alt="Device page with status and battery history on a phone"><br><sub>Device status with battery history (Pixel 6a)</sub></td>
+    <td align="center"><img src="assets/screenshots/pixel-6a-more-en.png" width="150" alt="The More tab listing all areas in groups"><br><sub><i>Mehr</i> (More) with all areas (Pixel 6a)</sub></td>
+    <td align="center" colspan="2"><img src="assets/screenshots/desktop-start-en.png" width="400" alt="Start page on a desktop with the sidebar"><br><sub>Start page with the sidebar (desktop)</sub></td>
+  </tr>
+  <tr>
+    <td align="center" colspan="4"><img src="assets/screenshots/desktop-editor-en.png" width="560" alt="Layout editor with grid, widget palette and preview"><br><sub>Layout editor with widget palette and preview (desktop; in demo mode the preview is a simplified drawing, with a server it is the rendered Kindle image)</sub></td>
   </tr>
 </table>
 
@@ -103,9 +142,12 @@ Requirements: a host with Docker, JDK 25 and Maven 3.9 to build the image, and a
    docker compose up -d && docker compose ps                                # "healthy" after about 15 s
    docker compose logs inkboard | grep -i bootstrap                         # the generated password, if any
    ```
-3. Open `http://<server>:8080`, log in with the bootstrap password and set a new one.
-4. Create persons, a target (*Geräte* / Devices; default 1072×1448, time zone, location for the weather), its pages
-   in the layout editor, and the data sources.
+3. Open `http://<server>:8080`, log in with the bootstrap password and set a new one. The start page then lists the
+   first setup steps.
+4. Add persons (*Mehr* → *Personen*; More → People) and a device (*Geräte* → *+* *Neues Gerät*; Devices → New
+   device; default 1072×1448). On the device page, set the time zone and the location for the weather, then design
+   its pages in the layout editor (*Layout bearbeiten*, Edit layout). Add the data sources under *Mehr*
+   (*Kalender*, *Abfahrten*, *Müllabfuhr*, *Wetter*; Calendars, Departures, Waste collection, Weather).
 5. Install the Kindle client (see [Kindle setup](#kindle-setup)).
 
 The Kindle requests one URL, contained in the generated package:
@@ -183,11 +225,12 @@ the file's owner and mode, and exits.
 The Kindle client is a configuration of kindle-dash generated per target. Summary:
 
 1. Jailbreak the Kindle and install kindle-dash (links in [kindle/README.md](kindle/README.md)).
-2. In Inkboard: Targets → *Kindle einrichten* → enter the server URL as the Kindle reaches it (an IP address, e.g.
-   `http://<server-ip>:8080`) → *Download package*.
+2. In Inkboard: *Geräte* → the device → section *Kindle einrichten* (Set up the Kindle) → enter the server URL as the
+   Kindle reaches it (an IP address, e.g. `http://<server-ip>:8080`) → *Paket (ZIP)* (Package (ZIP)).
 3. Copy `inkboard-kindle/` to the Kindle, run `sh /mnt/us/inkboard-kindle/install.sh /mnt/us/dashboard`, test with
    `/mnt/us/dashboard/local/fetch-dashboard.sh /tmp/test.png && eips -g /tmp/test.png`, then start kindle-dash.
-4. The Status page shows the device as *online* with battery, signal and firmware.
+4. The device page (*Geräte* → the device, section *Zustand*, Status) shows the device as *online* with battery,
+   signal and firmware. The start page lists devices that need attention.
 
 The full procedure, the telemetry sources, the refresh scheduling and the device tests are described in
 [kindle/README.md](kindle/README.md#installation-on-the-kindle).
@@ -234,7 +277,9 @@ The suspend current dominates at the default settings: with 2 mA instead of 1 mA
   contains them. On iPhone, Safari converts HEIC to JPEG when a photo is picked in the upload dialog.
 - **Special days.** A playlist entry with a date range, the option *exclusive* and an all-day window shows only that
   page (and other exclusive pages) on those dates, with its own refresh interval; afterwards the normal playlist
-  applies. *Was zeigt der Kindle wann?* in the playlist tab evaluates the rules for any point in time.
+  applies. *Was zeigt der Kindle wann?* (What does the Kindle show when?) in the layout editor's *Zeitplan* (Schedule)
+  tab evaluates the rules for any point in time. Date ranges and time windows can also be edited on the device page
+  under *Seiten und Zeitplan* (Pages and schedule).
 
 ## Updating
 
@@ -245,8 +290,12 @@ The suspend current dominates at the default settings: with 2 mA instead of 1 mA
 
 The web application's files are served with `Cache-Control: no-cache` and a content-hash ETag, so browsers load the
 new version on the next request. Browsers that cached the web application before 2026-12-19 need one hard reload.
-The Kindle needs no change unless the Status page reports *script outdated*; in that case download the package again
-and re-run `install.sh`.
+The interface with tab bar and sidebar keeps the address `http://<server>:8080/`, so bookmarks and home-screen web
+clips need no change. The former `/ui/` address and links to former sections (e.g. `#/targets`, `#/status`) are
+redirected to their new places.
+
+The Kindle needs no change unless its device page reports *Skript veraltet* (script outdated); in that case download
+the package again and re-run `install.sh`.
 
 ### PostgreSQL major upgrade
 
@@ -273,9 +322,10 @@ An installation consists of two parts, and both must be backed up:
    with it. Without the key, Inkboard starts with a new one, every Kindle is refused with 401 until its token is
    regenerated, and calendar subscriptions and transit API keys must be entered again.
 
-Settings → Backup → *Download backup* (`GET /api/admin/backup`) produces `inkboard-backup-<time>.sql.gz`, a
-consistent data-only dump in `psql` format. It contains no schema; the restore target must have been created by the
-same Inkboard version, which the script checks before changing anything. The script runs in one transaction.
+*Mehr* → *Einstellungen* → *Sicherung* → *Sicherung herunterladen* (More → Settings → Backup → Download backup;
+`GET /api/admin/backup`) produces `inkboard-backup-<time>.sql.gz`, a consistent data-only dump in `psql` format. It
+contains no schema; the restore target must have been created by the same Inkboard version, which the script checks
+before changing anything. The script runs in one transaction.
 
 ```sh
 docker compose stop inkboard
@@ -331,7 +381,8 @@ flowchart LR
   bulk or PostgreSQL-specific SQL. Flyway owns the schema, with one migration location per module.
 - **Rendering.** Java2D and TwelveMonkeys ImageIO. Each widget draws into its grid cell; the pipeline adds the
   footer, quantizes to the target's gray levels and rotates. The layout editor's preview uses the same renderer.
-- **Web application.** Vanilla JavaScript (ES modules) without a build step; gridstack.js is vendored.
+- **Web application.** Vanilla JavaScript (ES modules) without a build step. Bootstrap 5.3 CSS, a Bootstrap Icons
+  sprite and gridstack.js are vendored; strings are in German and English message files.
 
 The Maven modules:
 
@@ -386,9 +437,15 @@ scripts/gallery.sh [--pwa]          # screenshot gallery in target/gallery/final
 - `scripts/run-local.sh` starts a PostgreSQL container (data in the Docker volume `inkboard-run-local-pgdata`) and
   removes it when TomEE ends. With `INKBOARD_DB_URL` set it uses that database; `mvn -pl inkboard-app -am tomee:run`
   works the same way.
-- Browser checks with headless Chrome at the Pixel 6a, iPhone 17 Pro Max and desktop viewports over plain HTTP:
-  `scripts/browser-check-frontend.sh` (no server needed) and the `scripts/browser-check-*.sh` scripts against a
-  running server; each script documents its parameters in its header.
+- Browser checks with headless Chrome at the Pixel 6a, iPhone 17 Pro Max and desktop viewports over plain HTTP, in
+  light and dark mode: `scripts/browser-check-ui.sh` serves the web application from the source tree in demo mode
+  (`?mock=1`, synthetic data, fixed clock, no server or database) and checks every section (console and CSP errors,
+  missing strings, overflow, safe areas, contrast, labels, 44 px targets); screenshots go to `target/ui-shots/`. With
+  `--base <url> --password <password>` it checks a running server. `scripts/browser-check-frontend.sh` and
+  `scripts/browser-check-editor.sh` cover the remaining pages; each script documents its parameters in its header.
+- The demo mode exists only in the source tree; the WAR excludes it. The structure of the web application and the
+  rules for new sections are described in
+  [`inkboard-app/src/main/webapp/ui/README.md`](inkboard-app/src/main/webapp/ui/README.md).
 - `INKBOARD_OUTBOUND_ALLOW_LOOPBACK=true` (development and tests only, logged at WARN) allows outbound requests to
   stubs on 127.0.0.1, which the SSRF guard otherwise refuses.
 - `scripts/gallery.sh` renders the Kindle images of the demo data set at fixed clocks through the production
@@ -414,8 +471,8 @@ Request volumes are kept low: all data is cached, and departures are fetched onl
 
 Inkboard is licensed under the [Apache License, Version 2.0](LICENSE); see also [NOTICE](NOTICE). Bundled
 third-party components keep their own licenses, among them the Atkinson Hyperlegible font (SIL Open Font License
-1.1), gridstack.js (MIT) and kindle-dash's `dash.sh` (MIT). [THIRD_PARTY.md](THIRD_PARTY.md) lists all components
-with versions and licenses.
+1.1), Bootstrap and Bootstrap Icons (MIT), gridstack.js (MIT) and kindle-dash's `dash.sh` (MIT).
+[THIRD_PARTY.md](THIRD_PARTY.md) lists all components with versions and licenses.
 
 Inkboard is not affiliated with Amazon. Kindle is a trademark of Amazon.com, Inc. or its affiliates. Jailbreaking a
 device is done at the user's own risk.

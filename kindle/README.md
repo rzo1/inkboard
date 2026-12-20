@@ -95,19 +95,19 @@ plausible, unverified on a PW3.
 
 | Value | Command / file, in order | Query param | Where Inkboard shows it | Status |
 |---|---|---|---|---|
-| Battery % | 1. `lipc-get-prop com.lab126.powerd battLevel` (KOReader `frontend/device/kindle/powerd.lua:180-183`; KindleModding `com.lab126.powerd.md`: `battLevel Int r [51]`) 2. `gasgauge-info -c` → `73%` (kindle-dash `dash.sh:75`; on FW 5.11 a shell script that prints `$(cat /sys/class/power_supply/*bat*/capacity)%`) 3. `/sys/class/power_supply/*bat*/capacity`, `/sys/devices/system/wario_battery/wario_battery0/battery_capacity` (KOReader `device.lua:1421`, PW3) | `battery` (0-100) | battery widget, footer (optional battery), targets list, status page, 7-day history, *battery low* status | V (lipc on 5.x, sysfs path for PW3 in KOReader), gasgauge script V for FW 5.11 wario |
-| Charging | 1. `lipc-get-prop com.lab126.powerd isCharging` (KOReader `powerd.lua:197-205`; KindleModding `isCharging Int r [0]`) 2. `/sys/devices/system/wario_charger/wario_charger0/charging` (KOReader `device.lua:1422`, PW3) 3. `/sys/class/power_supply/*bat*/status` (`Charging` → 1; `Discharging`, `Not charging`, `Full` → 0; KOReader uses `max77696-battery/status` on the PW2, `device.lua:1341`) | `charging` (0/1) | battery widget (charging symbol), status page | V (1, 2), P (3) |
-| Wifi signal | 1. `lipc-get-prop com.lab126.wifid signalStrength` → `N/M` bars, sent as `N*100/M` (KindleModding `com.lab126.wifid.md`: `signalStrength Str r [5/5]`; KOReader `device.lua:226` shows `signalStrength "1/5"` events) 2. `/proc/net/wireless`, `wlan0` level in dBm 3. `wpa_cli -i wlan0 signal_poll` → `RSSI=-56`; dBm mapped to `2*(dBm+100)` clamped to 0-100 | `wifi` (0-100 %) | status page, targets list | V that the property exists (docs, newer FW); P for PW3 values, P for 2 and 3 |
-| Firmware | 1. `/etc/prettyversion.txt` `Kindle 5.16.2.1.1 (…)` → `5.16.2.1.1` (parsing as in KOReader `platform/kindle/koreader.sh:258`; PW2 dump: `Kindle 5.11.1.1 (~~otaVersion~~)`) 2. `/etc/version.txt` text after `:` (PW2 dump: `System Software Version: 001-juno_110101_pinot_wario-352853`), whitelisted, ≤ 40 chars | `fw` | status page | V |
-| Model code | `/proc/usid`: serial starting with `B` or `9` → characters 3-4, otherwise characters 4-6; PW3 codes `0G1 0G2 0G4 0G5 0G6 0G7 0KB 0KC 0KD 0KE 0KF 0KG 0LK 0LL` (KOReader `device.lua:2136-2209`). The serial itself is never sent or logged. | `model` | status page (server maps code → "Paperwhite 3") | V |
-| Uptime | `/proc/uptime`, integer part | `uptime` (s) | status page | V (standard Linux); P whether suspend time is included on the PW3's 3.0 kernel |
-| Battery temperature | `lipc-get-prop com.lab126.powerd battTemperature`, assumed °F (KindleModding: `battTemperature Int r [73]`), sent as °C. `gasgauge-info -k` is not used: on FW 5.11 it prints the raw sysfs value without a unit | `temp` (°C, optional extra) | status page (optional) | P (unit unverified) |
-| Free storage | `df -k /mnt/us`, "Available" column | `storage` (MiB, optional extra) | status page (optional) | P |
-| Free memory | `/proc/meminfo` `MemAvailable`, else `MemFree+Buffers+Cached` (MemAvailable needs kernel ≥ 3.14) | `mem` (MiB, optional extra) | status page (optional) | P |
-| Follows server schedule | `../next-wakeup` contains the Inkboard wrapper marker → 1, stock binary → 0 | `sched` (0/1) | status page; the server uses its schedule for *late/offline* only if `sched=1` | V (own file) |
-| Result of the previous fetch | written by the script itself to `local/state/inkboard-last` at the end of every run, validated against the list before sending: `ok`, `size` (valid PNG but not `INKBOARD_WIDTH`×`INKBOARD_HEIGHT`), `png` (not a PNG, truncated, empty or larger than `INKBOARD_MAX_BYTES`), `http4xx`, `http5xx` (any other non-200 status), `net` (no HTTP answer, or the image could not be written), `timeout` (per-attempt deadline hit) | `last` (left out before the first run) | status page ("last fetch failed: …"); `last=size` raises *Auflösung passt nicht – Skript neu installieren* / *Resolution mismatch – reinstall the script* (size or rotation of the target changed after the script was generated). The server learns about failed runs only with the next successful request. | V (own file) |
-| Script version | rendered constant `@@INKBOARD_SCRIPT_VERSION@@` | `script` | status page, *script outdated* status | V (own file) |
-| Last seen | server-side: time of the request | — | footer ("Stand"), status page, targets list, *never seen/online/late/offline* | — |
+| Battery % | 1. `lipc-get-prop com.lab126.powerd battLevel` (KOReader `frontend/device/kindle/powerd.lua:180-183`; KindleModding `com.lab126.powerd.md`: `battLevel Int r [51]`) 2. `gasgauge-info -c` → `73%` (kindle-dash `dash.sh:75`; on FW 5.11 a shell script that prints `$(cat /sys/class/power_supply/*bat*/capacity)%`) 3. `/sys/class/power_supply/*bat*/capacity`, `/sys/devices/system/wario_battery/wario_battery0/battery_capacity` (KOReader `device.lua:1421`, PW3) | `battery` (0-100) | battery widget, footer (optional battery), device list, device page, 7-day history, *battery low* status | V (lipc on 5.x, sysfs path for PW3 in KOReader), gasgauge script V for FW 5.11 wario |
+| Charging | 1. `lipc-get-prop com.lab126.powerd isCharging` (KOReader `powerd.lua:197-205`; KindleModding `isCharging Int r [0]`) 2. `/sys/devices/system/wario_charger/wario_charger0/charging` (KOReader `device.lua:1422`, PW3) 3. `/sys/class/power_supply/*bat*/status` (`Charging` → 1; `Discharging`, `Not charging`, `Full` → 0; KOReader uses `max77696-battery/status` on the PW2, `device.lua:1341`) | `charging` (0/1) | battery widget (charging symbol), device page | V (1, 2), P (3) |
+| Wifi signal | 1. `lipc-get-prop com.lab126.wifid signalStrength` → `N/M` bars, sent as `N*100/M` (KindleModding `com.lab126.wifid.md`: `signalStrength Str r [5/5]`; KOReader `device.lua:226` shows `signalStrength "1/5"` events) 2. `/proc/net/wireless`, `wlan0` level in dBm 3. `wpa_cli -i wlan0 signal_poll` → `RSSI=-56`; dBm mapped to `2*(dBm+100)` clamped to 0-100 | `wifi` (0-100 %) | device page, device list | V that the property exists (docs, newer FW); P for PW3 values, P for 2 and 3 |
+| Firmware | 1. `/etc/prettyversion.txt` `Kindle 5.16.2.1.1 (…)` → `5.16.2.1.1` (parsing as in KOReader `platform/kindle/koreader.sh:258`; PW2 dump: `Kindle 5.11.1.1 (~~otaVersion~~)`) 2. `/etc/version.txt` text after `:` (PW2 dump: `System Software Version: 001-juno_110101_pinot_wario-352853`), whitelisted, ≤ 40 chars | `fw` | device page | V |
+| Model code | `/proc/usid`: serial starting with `B` or `9` → characters 3-4, otherwise characters 4-6; PW3 codes `0G1 0G2 0G4 0G5 0G6 0G7 0KB 0KC 0KD 0KE 0KF 0KG 0LK 0LL` (KOReader `device.lua:2136-2209`). The serial itself is never sent or logged. | `model` | device page (server maps code → "Paperwhite 3") | V |
+| Uptime | `/proc/uptime`, integer part | `uptime` (s) | device page | V (standard Linux); P whether suspend time is included on the PW3's 3.0 kernel |
+| Battery temperature | `lipc-get-prop com.lab126.powerd battTemperature`, assumed °F (KindleModding: `battTemperature Int r [73]`), sent as °C. `gasgauge-info -k` is not used: on FW 5.11 it prints the raw sysfs value without a unit | `temp` (°C, optional extra) | device page (optional) | P (unit unverified) |
+| Free storage | `df -k /mnt/us`, "Available" column | `storage` (MiB, optional extra) | device page (optional) | P |
+| Free memory | `/proc/meminfo` `MemAvailable`, else `MemFree+Buffers+Cached` (MemAvailable needs kernel ≥ 3.14) | `mem` (MiB, optional extra) | device page (optional) | P |
+| Follows server schedule | `../next-wakeup` contains the Inkboard wrapper marker → 1, stock binary → 0 | `sched` (0/1) | device page; the server uses its schedule for *late/offline* only if `sched=1` | V (own file) |
+| Result of the previous fetch | written by the script itself to `local/state/inkboard-last` at the end of every run, validated against the list before sending: `ok`, `size` (valid PNG but not `INKBOARD_WIDTH`×`INKBOARD_HEIGHT`), `png` (not a PNG, truncated, empty or larger than `INKBOARD_MAX_BYTES`), `http4xx`, `http5xx` (any other non-200 status), `net` (no HTTP answer, or the image could not be written), `timeout` (per-attempt deadline hit) | `last` (left out before the first run) | device page ("last fetch failed: …"); `last=size` raises *Auflösung passt nicht – Skript neu installieren* / *Resolution mismatch – reinstall the script* (size or rotation of the target changed after the script was generated). The server learns about failed runs only with the next successful request. | V (own file) |
+| Script version | rendered constant `@@INKBOARD_SCRIPT_VERSION@@` | `script` | device page, *script outdated* status | V (own file) |
+| Last seen | server-side: time of the request | — | footer ("Stand"), device page, device list, *never seen/online/late/offline* | — |
 | Last wake reason | no reliable source found (powerd's `status` property has no wake reason; kindle-dash always wakes by RTC alarm) | not sent | — | not available |
 
 Failure behaviour: every reader suppresses stderr; a missing tool, missing file or garbage output
@@ -328,14 +328,14 @@ token), `Cache-Control: no-store`, `Content-Disposition: attachment`:
 | `GET /api/admin/targets/{id}/kindle-dash/env.sh` | the rendered `env.sh` (zone, POSIX rule, fallback and server schedule, wifi test host) |
 
 `server` is the URL the **Kindle** uses (scheme, host, port 1-65535 only: no path, query, user info; default: the
-URL the browser used). In the web app: Targets → *Kindle einrichten / Set up Kindle*. Only the token is secret, and only
+URL the browser used). In the web app: *Geräte* → the device → *Kindle einrichten* (Devices → Set up the Kindle). Only the token is secret, and only
 `local/fetch-dashboard.sh` contains it. Regenerating the token invalidates the downloaded script (the device then
 gets 401 and keeps its last image): download the package again. The refresh schedule in `env.sh` comes from the
 target's refresh hint and transit windows (`ScheduleGenerator`), the same as the `X-Inkboard-Schedule` header.
 
 `KindleDashIT` runs the downloaded `fetch-dashboard.sh` against the embedded server with a fake Kindle file system
 (`INKBOARD_SYSROOT`: sysfs battery and charging, `/proc/net/wireless`, `/etc/prettyversion.txt`, `/proc/usid`,
-`/proc/uptime`) and checks that the image is written and every value arrives on the status page.
+`/proc/uptime`) and checks that the image is written and every value arrives in the device status.
 
 ## Installation on the Kindle
 
@@ -349,8 +349,8 @@ app):
 - USBNetwork (SSH): https://www.mobileread.com/forums/showthread.php?t=225030
 - kindle-dash v1.0.0-beta.4: https://github.com/pascalw/kindle-dash/releases/tag/v1.0.0-beta.4
 
-1. In Inkboard: Targets → the Kindle target → *Kindle einrichten / Set up Kindle* → check the server URL the Kindle
-   will use (e.g. `http://192.168.1.10:8080`; the Kindle resolves no mDNS names) → *Download package*.
+1. In Inkboard: *Geräte* → the device → *Kindle einrichten* (Devices → Set up the Kindle) → check the server URL the
+   Kindle will use (e.g. `http://192.168.1.10:8080`; the Kindle resolves no mDNS names) → *Paket (ZIP)*.
 2. Unzip, copy `inkboard-kindle/` to the Kindle (USB drive mode or `scp -r inkboard-kindle kindle:/mnt/us/`).
 3. On the Kindle: `sh /mnt/us/inkboard-kindle/install.sh /mnt/us/dashboard`
    (keeps the stock `next-wakeup` as `next-wakeup.bin` and replaced foreign files as `*.orig`; an
@@ -446,9 +446,9 @@ By hand: `mv next-wakeup.bin next-wakeup`, `mv dash.sh.orig dash.sh`, `mv local/
   PW3 currents (1 mA suspended, 150 mA awake, 12 s per wake). Measure on the real device:
   1. Charge to 100 %, unplug, note the time; keep the defaults (30 min, quiet hours 23:00-05:00) and the
      commute window you really use.
-  2. After 3-4 days read the battery history on the Status page (Akku-Verlauf, one sample per 30 min) and
+  2. After 3-4 days read the battery history on the device page (*Zustand*, one sample per 30 min) and
      note the % per day; `uptime` and `last` there show whether wakes are missed.
-  3. Time one wake: *last seen* on the Status page (request arrival, to the second in the API) minus the
+  3. Time one wake: *last seen* on the device page (request arrival, to the second in the API) minus the
      scheduled cron time is resume + Wi-Fi + request; add about 1 s for `eips` and the 3 s abort window
      (expected total about 12 s; Wi-Fi association is the unknown). `logs/dash.log` shows
      "Abort window 3s" and the "Going to suspend" line of each cycle.
