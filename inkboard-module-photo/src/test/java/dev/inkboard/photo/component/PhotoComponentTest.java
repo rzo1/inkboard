@@ -149,7 +149,8 @@ public class PhotoComponentTest extends PhotoComponentTestBase {
         assertThat(photo.getString("caption")).isEmpty();
         assertThat(photo.getJsonObject("focal").getJsonNumber("x").doubleValue()).isEqualTo(0.5);
         String id = photo.getString("id");
-        assertThat(photo.getString("thumbUrl")).isEqualTo("/api/admin/photo/photos/" + id + "/thumb.jpg");
+        assertThat(photo.getString("thumbUrl")).isEqualTo("/api/admin/photo/photos/" + id + "/thumb.jpg?v="
+                + photo.getInt("version"));
 
         byte[] master = service.master(id).orElseThrow();
         assertThat(Exif.read(master)).isEqualTo(Exif.NONE);
@@ -266,6 +267,95 @@ public class PhotoComponentTest extends PhotoComponentTestBase {
         Response off = resource.patch(id, body("{\"enabled\":false}"));
         assertThat(json(off).getBoolean("enabled")).isFalse();
         assertError(resource.get("00000000-0000-4000-8000-000000000000"), 404, "not_found");
+    }
+
+    /** Mean gray of a rectangle given in fractions of the picture (0..1). */
+    private static double meanAt(BufferedImage image, double x0, double y0, double x1, double y1) {
+        return mean(image, (int) (x0 * image.getWidth()), (int) (y0 * image.getHeight()),
+                (int) (x1 * image.getWidth()), (int) (y1 * image.getHeight()));
+    }
+
+    private static BufferedImage gray(byte[] jpeg) throws Exception {
+        BufferedImage color = ImageIO.read(new ByteArrayInputStream(jpeg));
+        BufferedImage gray = new BufferedImage(color.getWidth(), color.getHeight(), BufferedImage.TYPE_BYTE_GRAY);
+        gray.getGraphics().drawImage(color, 0, 0, null);
+        return gray;
+    }
+
+    @Test
+    void aPhotoIsTurnedWithItsFocalPointThumbnailAndKindleImage() throws Exception {
+        // upright 200 x 400 with the dark block in the top right quarter
+        JsonObject photo = uploaded("orient6-gps.jpg");
+        String id = photo.getString("id");
+        Response focal = resource.update(id, body("{\"version\":" + photo.getInt("version") + ",\"caption\":\"Turm\","
+                + "\"focal\":{\"x\":0.75,\"y\":0.25}}"));
+        assertThat(focal.getStatus()).isEqualTo(200);
+        JsonObject before = json(focal);
+        assertThat(meanAt(gray(service.master(id).orElseThrow()), 0.6, 0.03, 0.95, 0.22)).as("block top right")
+                .isLessThan(60);
+
+        // the Kindle image of a fixed-photo widget is cached; turning the photo must evict it
+        String token = kindle.newToken();
+        String targetId = targets.createTarget(TargetData.defaults("Flur"), cipher.encrypt(token)).getId();
+        targets.createPage(targetId, "Foto", List.of(new WidgetData(null, PhotoWidget.ID, 0, 0, 12, 16,
+                "{\"mode\":\"fixed\",\"fit\":\"fit\",\"photo\":\"" + id + "\",\"showCaption\":false,"
+                        + "\"showPersons\":false}")));
+        BufferedImage portrait = ImageIO.read(new ByteArrayInputStream(kindle.fetch(targetId, token, Telemetry.NONE,
+                null).orElseThrow().png()));
+        assertThat(meanAt(portrait, 0.6, 0.05, 0.75, 0.2)).as("Kindle: block top right").isLessThan(60);
+
+        Response turned = resource.rotate(id, body("{\"version\":" + before.getInt("version") + ",\"degrees\":90}"));
+        assertThat(turned.getStatus()).as(String.valueOf(turned.getEntity())).isEqualTo(200);
+        JsonObject after = json(turned);
+        assertThat(after.getInt("width")).isEqualTo(400);
+        assertThat(after.getInt("height")).isEqualTo(200);
+        assertThat(after.getInt("version")).isGreaterThan(before.getInt("version"));
+        assertThat(after.getString("caption")).isEqualTo("Turm");
+        // (0.75, 0.25) turned clockwise is (0.75, 0.75)
+        assertThat(after.getJsonObject("focal").getJsonNumber("x").doubleValue()).isEqualTo(0.75);
+        assertThat(after.getJsonObject("focal").getJsonNumber("y").doubleValue()).isEqualTo(0.75);
+        assertThat(after.getString("thumbUrl")).isNotEqualTo(before.getString("thumbUrl"))
+                .endsWith("/thumb.jpg?v=" + after.getInt("version"));
+        byte[] master = service.master(id).orElseThrow();
+        assertThat(after.getInt("bytes")).isEqualTo(master.length);
+        assertThat(Exif.read(master)).isEqualTo(Exif.NONE);
+        BufferedImage turnedMaster = gray(master);
+        assertThat(turnedMaster.getWidth()).isEqualTo(400);
+        assertThat(meanAt(turnedMaster, 0.8, 0.6, 0.97, 0.95)).as("block bottom right").isLessThan(60);
+        assertThat(meanAt(turnedMaster, 0.6, 0.05, 0.95, 0.4)).as("top right light").isGreaterThan(160);
+        BufferedImage thumb = gray((byte[]) resource.thumb(id).getEntity());
+        assertThat(thumb.getWidth()).isEqualTo(400);
+        assertThat(thumb.getHeight()).isEqualTo(200);
+        assertThat(meanAt(thumb, 0.8, 0.6, 0.97, 0.95)).as("thumb: block bottom right").isLessThan(60);
+
+        BufferedImage landscape = ImageIO.read(new ByteArrayInputStream(kindle.fetch(targetId, token, Telemetry.NONE,
+                null).orElseThrow().png()));
+        assertThat(meanAt(landscape, 0.6, 0.05, 0.75, 0.2)).as("Kindle: not the old picture").isGreaterThan(160);
+
+        // stale version: 409 with the current photo, nothing turned
+        Response stale = resource.rotate(id, body("{\"version\":" + before.getInt("version") + ",\"degrees\":90}"));
+        assertThat(stale.getStatus()).isEqualTo(409);
+        assertThat(json(stale).getJsonObject("current").getInt("width")).isEqualTo(400);
+        assertThat(json(resource.get(id)).getInt("width")).isEqualTo(400);
+
+        assertError(resource.rotate(id, body("{\"version\":" + after.getInt("version") + ",\"degrees\":45}")), 400,
+                "validation_failed");
+        assertError(resource.rotate(id, body("{\"version\":" + after.getInt("version") + "}")), 400,
+                "validation_failed");
+        assertError(resource.rotate(id, body("{\"degrees\":90}")), 400, "validation_failed");
+        assertError(resource.rotate(id, body("{\"version\":" + after.getInt("version") + ",\"degrees\":90,"
+                + "\"x\":1}")), 400, "validation_failed");
+        assertError(resource.rotate("00000000-0000-4000-8000-000000000000", body("{\"version\":0,\"degrees\":90}")),
+                404, "not_found");
+
+        // three quarter turns more: upright again, focal point back where it was
+        Response back = resource.rotate(id, body("{\"version\":" + after.getInt("version") + ",\"degrees\":270}"));
+        assertThat(back.getStatus()).isEqualTo(200);
+        assertThat(json(back).getInt("width")).isEqualTo(200);
+        assertThat(json(back).getJsonObject("focal").getJsonNumber("x").doubleValue()).isEqualTo(0.75);
+        assertThat(json(back).getJsonObject("focal").getJsonNumber("y").doubleValue()).isEqualTo(0.25);
+        assertThat(meanAt(gray(service.master(id).orElseThrow()), 0.6, 0.03, 0.95, 0.22)).as("block top right again")
+                .isLessThan(60);
     }
 
     @Test

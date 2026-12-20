@@ -15,7 +15,8 @@ public final class ConversionCache {
 
     /**
      * One converted picture: which photo, the pixel size, the number of gray levels and every option (including the
-     * focal point) that changes the result. The master of a photo never changes, so its id identifies it.
+     * focal point) that changes the result. The master of a photo changes only when it is turned, and turning
+     * evicts the photo (like a focal point edit), so its id identifies it.
      */
     public record Key(String photoId, int width, int height, int levels, ConversionOptions options) {
 
@@ -81,7 +82,7 @@ public final class ConversionCache {
         }
     }
 
-    /** Drops every picture of a photo (deleted or its focal point changed). */
+    /** Drops every picture of a photo (deleted, turned, or its focal point changed). */
     public synchronized void evict(String photoId) {
         evictions++;
         Iterator<Map.Entry<Key, byte[]>> it = entries.entrySet().iterator();

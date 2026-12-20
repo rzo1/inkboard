@@ -2,6 +2,7 @@ package dev.inkboard.photo.store;
 
 import dev.inkboard.photo.PhotoModule;
 import dev.inkboard.photo.image.PhotoNormalizer;
+import dev.inkboard.photo.image.QuarterTurn;
 import dev.inkboard.spi.db.Jdbc;
 import dev.inkboard.spi.db.SqlStates;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -135,6 +136,30 @@ public class PhotoService implements PhotoLibrary {
         apply(entity, data);
         entity.setUpdatedMs(Math.max(entity.getUpdatedMs(), clock.millis()));
         flush();
+        return toPhoto(entity);
+    }
+
+    /**
+     * Replaces the image of a photo by its turned form (master, thumbnail, size) and moves the focal point with it,
+     * in one transaction with the metadata. The version is checked like in {@link #update} and goes up.
+     *
+     * @throws NotFoundException if there is no such photo
+     * @throws ConflictException if {@code version} is not the current one
+     */
+    public Photo replaceImage(String id, int version, QuarterTurn.Turned image, double focalX, double focalY) {
+        PhotoEntity entity = entity(id).orElseThrow(NotFoundException::new);
+        if (entity.getVersion() != version) {
+            throw new ConflictException(toPhoto(entity));
+        }
+        entity.setWidth(image.width());
+        entity.setHeight(image.height());
+        entity.setMasterBytes(image.master().length);
+        entity.setFocalX(focalX);
+        entity.setFocalY(focalY);
+        entity.setUpdatedMs(Math.max(entity.getUpdatedMs() + 1, clock.millis()));
+        flush();
+        jdbc.update("UPDATE photo_data SET master = ?, thumb = ? WHERE photo_id = ?", image.master(), image.thumb(),
+                id);
         return toPhoto(entity);
     }
 
