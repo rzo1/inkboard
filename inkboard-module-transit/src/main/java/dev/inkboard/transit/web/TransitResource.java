@@ -59,9 +59,9 @@ import java.util.Optional;
  * PUT    /api/admin/transit/providers/{id}            only the given properties -> Provider
  * DELETE /api/admin/transit/providers/{id}            204; 409 in_use while a commute uses it
  * GET    /api/admin/transit/providers/{id}/stops?q=…  Stop[] (3..100 characters; rate limited -> 429, cached 10 min)
- * GET    /api/admin/transit/commutes                  Commute[] by name
+ * GET    /api/admin/transit/commutes?zone=…           Commute[] by name; zone (default Europe/Berlin) for active/next
  * POST   /api/admin/transit/commutes                  see {@link CommuteInput} -> 201 Commute
- * GET    /api/admin/transit/commutes/{id}             Commute
+ * GET    /api/admin/transit/commutes/{id}?zone=…      Commute (zone as for the list; also on POST and PUT)
  * PUT    /api/admin/transit/commutes/{id}             {version, only the given properties} -> Commute; 409 conflict {current}
  * DELETE /api/admin/transit/commutes/{id}             204
  * POST   /api/admin/transit/commutes/{id}/preview     fetches now (bounded wait, rate limited) -> Preview
@@ -180,21 +180,24 @@ public class TransitResource {
     @POST
     @Path("/commutes")
     @Consumes("application/json")
-    public Response createCommute(byte[] body) {
+    public Response createCommute(@QueryParam("zone") String zone, byte[] body) {
+        ZoneId z = zone(zone);
         CommuteRecord created = commutes.create(CommuteInput.merge(null, JsonRequests.object(body)));
-        return ApiResponses.json(201, json(created, DEFAULT_ZONE).toString());
+        return ApiResponses.json(201, json(created, z).toString());
     }
 
     @GET
     @Path("/commutes/{id}")
-    public Response getCommute(@PathParam("id") String id) {
-        return ApiResponses.json(200, json(commutes.commute(PathIds.require(id, "Commute")), DEFAULT_ZONE).toString());
+    public Response getCommute(@PathParam("id") String id, @QueryParam("zone") String zone) {
+        ZoneId z = zone(zone);
+        return ApiResponses.json(200, json(commutes.commute(PathIds.require(id, "Commute")), z).toString());
     }
 
     @PUT
     @Path("/commutes/{id}")
     @Consumes("application/json")
-    public Response updateCommute(@PathParam("id") String id, byte[] body) {
+    public Response updateCommute(@PathParam("id") String id, @QueryParam("zone") String zone, byte[] body) {
+        ZoneId z = zone(zone);
         long commuteId = PathIds.require(id, "Commute");
         CommuteRecord base = commutes.commute(commuteId);
         JsonObject input = JsonRequests.object(body);
@@ -211,12 +214,12 @@ public class TransitResource {
         } catch (RuntimeException e) {
             for (Throwable cause : dev.inkboard.spi.util.Causes.chain(e)) {
                 if (cause instanceof CommuteService.ConflictException conflict) {
-                    throw ApiError.conflict(conflict.getMessage(), json(conflict.current(), DEFAULT_ZONE));
+                    throw ApiError.conflict(conflict.getMessage(), json(conflict.current(), z));
                 }
             }
             throw e;
         }
-        return ApiResponses.json(200, json(updated, DEFAULT_ZONE).toString());
+        return ApiResponses.json(200, json(updated, z).toString());
     }
 
     @DELETE
