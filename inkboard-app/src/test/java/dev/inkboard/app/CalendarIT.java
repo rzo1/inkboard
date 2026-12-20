@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.sun.net.httpserver.HttpServer;
 import jakarta.json.Json;
 import jakarta.json.JsonObject;
+import jakarta.json.JsonValue;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -207,6 +208,14 @@ class CalendarIT {
         JsonObject statusPage = ApiClient.json(admin.get("/api/admin/status"));
         assertThat(statusPage.getJsonArray("dataSources").toString()).contains("calendar.sub-" + subscriptionId,
                 "Familie Müller");
+        // the status page also tells when the source is fetched next: the 15-minute interval after the last fetch
+        JsonObject source = statusPage.getJsonArray("dataSources").stream().map(JsonValue::asJsonObject)
+                .filter(s -> s.getString("id").equals("calendar.sub-" + subscriptionId)).findFirst().orElseThrow();
+        java.time.Instant next = java.time.Instant.parse(source.getString("nextAttempt"));
+        java.time.Instant success = java.time.Instant.parse(source.getString("lastSuccess"));
+        // (the database keeps microseconds, the registry the clock's full precision)
+        assertThat(java.time.Duration.between(success.plus(java.time.Duration.ofMinutes(15)), next).abs())
+                .isLessThan(java.time.Duration.ofSeconds(1));
     }
 
     @Test

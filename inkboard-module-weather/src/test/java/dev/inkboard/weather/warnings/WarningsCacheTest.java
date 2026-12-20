@@ -80,6 +80,10 @@ class WarningsCacheTest {
         cache.refresh(HERE);
         assertThat(cache.isDue(HERE, interval, clock.instant().plusSeconds(60))).isFalse();
         assertThat(cache.isDue(new LocationKey(52.5, 13.4), interval, clock.instant())).as("never fetched").isTrue();
+        // the status page's "next fetch" is the moment isDue turns true
+        assertThat(cache.nextAttempt(HERE, interval, clock.instant())).isEqualTo(clock.instant().plus(interval));
+        assertThat(cache.nextAttempt(new LocationKey(52.5, 13.4), interval, clock.instant()))
+                .isEqualTo(clock.instant());
     }
 
     @Test

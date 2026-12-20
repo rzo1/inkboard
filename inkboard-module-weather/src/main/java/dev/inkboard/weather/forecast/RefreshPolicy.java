@@ -64,23 +64,33 @@ public record RefreshPolicy(Duration refreshInterval, Duration retryAfterFailure
      * @param now               current time
      */
     public boolean refreshDue(Instant lastSuccess, Instant lastAttempt, boolean lastAttemptFailed, Instant now) {
+        return !nextRefresh(lastSuccess, lastAttempt, lastAttemptFailed, now).isAfter(now);
+    }
+
+    /**
+     * When the next fetch is due (the rule of {@link #refreshDue}: due exactly when the result is not after
+     * {@code now}). {@code now} when nothing was fetched yet or the clock jumped backwards; after a failure the
+     * last attempt plus {@link #retryAfterFailure}; else the last success plus {@link #refreshInterval}. For the
+     * status page ("next fetch").
+     */
+    public Instant nextRefresh(Instant lastSuccess, Instant lastAttempt, boolean lastAttemptFailed, Instant now) {
         Objects.requireNonNull(now, "now");
         if (lastSuccess == null && lastAttempt == null) {
-            return true;
+            return now;
         }
         if (lastAttemptFailed && lastAttempt != null) {
             // a clock that jumped backwards must not suppress retries for as long as it is behind
             if (now.isBefore(lastAttempt.minus(retryAfterFailure))) {
-                return true;
+                return now;
             }
-            return !now.isBefore(lastAttempt.plus(retryAfterFailure));
+            return lastAttempt.plus(retryAfterFailure);
         }
         Instant reference = lastSuccess != null ? lastSuccess : lastAttempt;
         // a clock that jumped backwards must not suppress refreshes for long
         if (now.isBefore(reference.minus(retryAfterFailure))) {
-            return true;
+            return now;
         }
-        return !now.isBefore(reference.plus(refreshInterval));
+        return reference.plus(refreshInterval);
     }
 
     /**

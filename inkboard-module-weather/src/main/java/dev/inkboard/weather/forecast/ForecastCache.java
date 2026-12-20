@@ -77,6 +77,13 @@ public final class ForecastCache {
     }
 
     /** Whether a refresh of this station is running right now. */
+    /** When the scheduler fetches this station next at the earliest ({@link RefreshPolicy#nextRefresh}). */
+    public Instant nextRefresh(Station station) {
+        Entry e = entry(station);
+        Instant now = clock.instant();
+        return e.followUp ? now : e.state.nextRefresh(now);
+    }
+
     public boolean refreshInProgress(Station station) {
         return entry(station).refreshLock.isLocked();
     }
@@ -209,6 +216,11 @@ public final class ForecastCache {
         boolean refreshDue(Instant now) {
             Instant lastSuccess = cached == null ? null : cached.forecast().fetchedAt();
             return policy.refreshDue(lastSuccess, lastAttempt, lastAttemptFailed, now);
+        }
+
+        Instant nextRefresh(Instant now) {
+            Instant lastSuccess = cached == null ? null : cached.forecast().fetchedAt();
+            return policy.nextRefresh(lastSuccess, lastAttempt, lastAttemptFailed, now);
         }
 
         ForecastSnapshot snapshot(Instant now, boolean refreshing) {

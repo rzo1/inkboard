@@ -167,8 +167,22 @@ public final class ComponentDoubles {
 
         private final Map<String, String> last = Collections.synchronizedMap(new LinkedHashMap<>());
 
+        private final Map<String, Instant> next = Collections.synchronizedMap(new LinkedHashMap<>());
+
         public Map<String, String> last() {
             return last;
+        }
+
+        /** The reported next attempts (like the core registry: only for sources that have an entry). */
+        public Map<String, Instant> next() {
+            return next;
+        }
+
+        @Override
+        public void recordNextAttempt(String sourceId, Instant at) {
+            if (last.containsKey(sourceId)) {
+                next.put(sourceId, at);
+            }
         }
 
         @Override
@@ -184,6 +198,7 @@ public final class ComponentDoubles {
         @Override
         public void remove(String sourceId) {
             last.remove(sourceId);
+            next.remove(sourceId);
         }
     }
 

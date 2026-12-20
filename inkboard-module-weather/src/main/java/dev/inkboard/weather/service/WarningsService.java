@@ -48,6 +48,11 @@ public class WarningsService {
         return cache.state(location);
     }
 
+    /** When the location is due next (status page "next fetch"). */
+    public Instant nextAttempt(LocationKey location, Duration interval, Instant now) {
+        return cache.nextAttempt(location, interval, now);
+    }
+
     public boolean isDue(LocationKey location, Duration interval, Instant now) {
         return cache.isDue(location, interval, now);
     }

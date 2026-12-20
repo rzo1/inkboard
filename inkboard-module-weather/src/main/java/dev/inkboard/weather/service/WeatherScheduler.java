@@ -259,6 +259,12 @@ public class WeatherScheduler {
     }
 
     private void report(Station station, ForecastSnapshot snapshot) {
+        reportOutcome(station, snapshot);
+        // after the outcome: the registry only updates entries that exist
+        status.recordNextAttempt(SOURCE_PREFIX + station.id(), forecasts.nextRefresh(station));
+    }
+
+    private void reportOutcome(Station station, ForecastSnapshot snapshot) {
         String id = SOURCE_PREFIX + station.id();
         Instant attempt = snapshot.lastAttempt();
         if (attempt == null) {

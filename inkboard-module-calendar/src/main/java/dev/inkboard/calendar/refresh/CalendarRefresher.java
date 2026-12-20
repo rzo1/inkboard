@@ -168,6 +168,7 @@ public class CalendarRefresher {
                 if (!view.enabled()) {
                     continue;
                 }
+                status.recordNextAttempt(view.sourceId(), nextAttempt(view.state(), view.refreshMinutes(), now));
                 if (due(view.state(), view.refreshMinutes(), now)) {
                     due.add(view);
                 } else if (view.state().hasData() && !window.equals(view.state().window())) {
@@ -290,8 +291,17 @@ public class CalendarRefresher {
      * a failure over. A last attempt in the future (clock set back) counts as due.
      */
     static boolean due(FetchState state, int refreshMinutes, Instant now) {
+        return !nextAttempt(state, refreshMinutes, now).isAfter(now);
+    }
+
+    /**
+     * When a subscription is fetched next at the earliest (the same rule as {@link #due}): {@code now} if it was
+     * never tried or the last attempt lies in the future, else the last attempt plus the interval, or plus the
+     * retry delay after a failure (5, 10, 20 ... minutes, at most the interval). For the status page.
+     */
+    static Instant nextAttempt(FetchState state, int refreshMinutes, Instant now) {
         if (state.lastAttempt() == null || state.lastAttempt().isAfter(now)) {
-            return true;
+            return now;
         }
         Duration interval = Duration.ofMinutes(refreshMinutes);
         Duration wait = interval;
@@ -300,7 +310,17 @@ public class CalendarRefresher {
             Duration retry = FIRST_RETRY.multipliedBy(1L << (failures - 1));
             wait = retry.compareTo(interval) < 0 ? retry : interval;
         }
-        return !Duration.between(state.lastAttempt(), now).minus(wait).isNegative();
+        return state.lastAttempt().plus(wait);
+    }
+
+    /** Tells the status page when the subscription is fetched next (after a fetch, from the stored state). */
+    private void reportNext(Subscription subscription) {
+        try {
+            status.recordNextAttempt(subscription.sourceId(),
+                    nextAttempt(store.state(subscription.id()), subscription.refreshMinutes(), clock.instant()));
+        } catch (RuntimeException e) {
+            LOG.debug("Next fetch of calendar subscription {} not reported: {}", subscription.id(), e.toString());
+        }
     }
 
     Result refresh(long subscriptionId, Duration lockWait) {
@@ -357,6 +377,7 @@ public class CalendarRefresher {
                     return Result.SKIPPED;
                 }
                 status.recordSuccess(subscription.sourceId(), label, now);
+                reportNext(subscription);
                 LOG.debug("Calendar subscription {} refreshed: {} events, {} problems", subscription.id(),
                         snapshot.events().size(), snapshot.problems().size());
                 return Result.UPDATED;
@@ -376,6 +397,7 @@ public class CalendarRefresher {
                 return Result.SKIPPED;
             }
             status.recordSuccess(subscription.sourceId(), label, now);
+            reportNext(subscription);
             return Result.UNCHANGED;
         } catch (ParseGate.BusyException e) {
             // not the source's fault: no error, no backoff; the next tick tries again
@@ -394,6 +416,7 @@ public class CalendarRefresher {
         }
         status.recordFailure(subscription.sourceId(), label, now,
                 dev.inkboard.calendar.widget.CalendarMessages.failure(code), message);
+        reportNext(subscription);
         LOG.info("Calendar subscription {} ({}) failed: {} {}", subscription.id(), subscription.name(), code, message);
     }
 

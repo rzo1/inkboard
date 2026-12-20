@@ -55,9 +55,14 @@ public final class WarningsCache {
      * or the last attempt is at least {@code interval} ago.
      */
     public boolean isDue(LocationKey location, Duration interval, Instant now) {
+        return !nextAttempt(location, interval, now).isAfter(now);
+    }
+
+    /** When {@link #isDue} turns true: {@code now} if nothing is known, else the base plus the interval. */
+    public Instant nextAttempt(LocationKey location, Duration interval, Instant now) {
         WarningsState state = state(location);
         Instant base = state.lastAttempt() != null ? state.lastAttempt() : state.fetchedAt();
-        return base == null || !base.plus(interval).isAfter(now);
+        return base == null ? now : base.plus(interval);
     }
 
     /** Background only: fetches now and returns the new state. */

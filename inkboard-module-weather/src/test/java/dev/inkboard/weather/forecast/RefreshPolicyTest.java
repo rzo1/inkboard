@@ -46,6 +46,27 @@ class RefreshPolicyTest {
     }
 
     @Test
+    void theNextRefreshIsExactlyWhenARefreshTurnsDue() {
+        RefreshPolicy p = RefreshPolicy.of(Duration.ofHours(2));
+        assertThat(p.nextRefresh(null, null, false, T0)).isEqualTo(T0);
+        assertThat(p.nextRefresh(T0, T0, false, T0.plusSeconds(60))).isEqualTo(T0.plus(Duration.ofHours(2)));
+        Instant failedAt = T0.plus(Duration.ofHours(1));
+        assertThat(p.nextRefresh(T0, failedAt, true, failedAt.plusSeconds(60)))
+                .isEqualTo(failedAt.plus(p.retryAfterFailure()));
+        assertThat(p.nextRefresh(T0, T0, false, T0.minus(Duration.ofHours(1)))).as("clock set back")
+                .isEqualTo(T0.minus(Duration.ofHours(1)));
+        for (int minutes = -30; minutes <= 180; minutes++) {
+            Instant now = T0.plus(Duration.ofMinutes(minutes));
+            for (boolean failed : new boolean[] {false, true}) {
+                assertThat(p.refreshDue(T0, T0, failed, now))
+                        .isEqualTo(!p.nextRefresh(T0, T0, failed, now).isAfter(now));
+                assertThat(p.refreshDue(null, T0, failed, now))
+                        .isEqualTo(!p.nextRefresh(null, T0, failed, now).isAfter(now));
+            }
+        }
+    }
+
+    @Test
     void afterAFailureRetryEarlier() {
         RefreshPolicy p = RefreshPolicy.defaults();
         Instant failedAt = T0.plus(Duration.ofHours(1));
