@@ -80,6 +80,14 @@
 .todos-quick-input { flex: 1; min-width: 0; }
 .todos-quick-owner { flex: none; width: auto; max-width: 9.5rem; }
 .todos-quick-error { padding: 2px 6px 0; }
+/* narrow (page zoom ~200 %): the owner select gets its own line, so the title field keeps a usable width */
+@media (max-width: 359.98px) {
+  .todos-quick-row { flex-wrap: wrap; }
+  .todos-quick-owner { flex: 1 1 100%; max-width: none; }
+  /* the two-line bar is taller: the end of the list stays reachable above it (the page sets ui-has-savebar, whose
+     scroll-padding in shell.css grows below 360 px as well) */
+  [data-section="todos"] { padding-bottom: 56px; }
+}
 @media (min-width: 768px) {
   .todos-quickbar { bottom: max(20px, calc(var(--ui-kb, 0px) + 8px)); left: calc(var(--ui-rail-w) + var(--safe-left) + 32px); right: calc(32px + var(--safe-right)); max-width: 60rem; margin: 0 auto; }
   .todos-quick-owner { max-width: 14rem; }

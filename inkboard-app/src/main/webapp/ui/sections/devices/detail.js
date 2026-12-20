@@ -57,7 +57,7 @@ async function load(ctx, id) {
 
 /** The settings form (Anzeige, Standort, Aktualisierung, Erweitert) with the Kindle setup between them. */
 function settingsForm(ctx, target, setupNode) {
-  const v = formValues(target);
+  const v = formValues(target, ctx.lang);
   const form = h('form', { class: 'devices-form', id: 'devices-form', novalidate: true, 'aria-label': ctx.t('devices.form.label') });
 
   // ---- Anzeige

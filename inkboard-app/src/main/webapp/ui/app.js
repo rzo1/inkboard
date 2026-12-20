@@ -15,6 +15,7 @@ import { closeAllSheets, hasDirtySheet } from './components/sheet.js';
 import { householdTimeZone } from './core/format.js';
 import { SECTIONS, CORE_ROUTES, DEFAULT_ROUTE } from './sections/index.js';
 import { h } from './core/dom.js';
+import { createSectionCssLoader, sectionLoadError } from './core/section-css.js';
 
 const params = new URLSearchParams(location.search);
 const MOCK = params.get('mock') === '1';
@@ -195,23 +196,7 @@ async function logout() {
 
 // ------------------------------------------------------------------ routing
 
-const cssLoaded = new Map();
-function loadSectionCss(id) {
-  if (!cssLoaded.has(id)) {
-    cssLoaded.set(id, new Promise((resolveCss) => {
-      const link = h('link', { rel: 'stylesheet', href: new URL(`./sections/${id}.css`, import.meta.url).pathname, dataset: { sectionCss: id } });
-      const done = () => resolveCss();
-      link.addEventListener('load', done);
-      link.addEventListener('error', () => {
-        console.error(`section css ${id} failed to load`);
-        done();
-      });
-      setTimeout(done, 3000);
-      doc.head.append(link);
-    }));
-  }
-  return cssLoaded.get(id);
-}
+const loadSectionCss = createSectionCssLoader({ doc, href: (id) => new URL(`./sections/${id}.css`, import.meta.url).pathname });
 
 let disposePage = null;
 let currentCtx = null;
@@ -254,8 +239,13 @@ async function render(route, { signal, back, scrollY, reload }) {
       if (route.id === 'more') renderMore(page.ctx);
       else if (route.id === 'account') renderAccount(page.ctx, accountActions);
     } else if (route.kind === 'section') {
-      await Promise.all([i18n.load(route.id), loadSectionCss(route.id)]);
-      const mod = await import(new URL(`./sections/${route.id}.js`, import.meta.url).href);
+      let mod;
+      try {
+        await Promise.all([i18n.load(route.id), loadSectionCss(route.id)]);
+        mod = await import(new URL(`./sections/${route.id}.js`, import.meta.url).href);
+      } catch (err) {
+        throw sectionLoadError(err);
+      }
       if (signal.aborted) return;
       const routes = mod.routes ?? (typeof mod.default === 'function' ? { '': mod.default } : {});
       const m = matchRoutes(routes, route.sub);

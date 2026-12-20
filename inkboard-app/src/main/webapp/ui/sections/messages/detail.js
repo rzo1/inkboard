@@ -270,7 +270,8 @@ function buildForm(ctx, body, { id: initialId, message, persons, targets, knownT
   // ------------------------------------------------------------------ layout
   // phones: one column in this order (the preview right under the text); desktop: the preview sticks in a second
   // column next to the form (messages.css)
-  form.append(h('div', { class: 'messages-layout' }, textGroup, previewGroup, detailsGroup, addresseeGroup, scheduleGroup), danger);
+  // a new message has no danger zone: append only real nodes (append(null) would add the text "null")
+  form.append(...[h('div', { class: 'messages-layout' }, textGroup, previewGroup, detailsGroup, addresseeGroup, scheduleGroup), danger].filter(Boolean));
   body.append(form);
 
   // ------------------------------------------------------------------ preview rendering

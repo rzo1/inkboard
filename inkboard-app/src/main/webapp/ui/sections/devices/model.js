@@ -40,8 +40,18 @@ export function localeOptions(current) {
   return LOCALES.includes(current) || !current ? [...LOCALES] : [...LOCALES, current];
 }
 
-/** The editable values of a target (GET /api/admin/targets/{id}) as strings and booleans for the form controls. */
-export function formValues(target) {
+/** A stored coordinate as the form shows it: the decimal comma in German ("50,52"), full precision, no grouping. */
+export function formatCoordinate(value, uiLang = 'de') {
+  if (value === null || value === undefined || value === '' || !Number.isFinite(Number(value))) return '';
+  const s = String(Number(value));
+  return uiLang === 'de' ? s.replace('.', ',') : s;
+}
+
+/**
+ * The editable values of a target (GET /api/admin/targets/{id}) as strings and booleans for the form controls.
+ * `uiLang` formats the coordinates (parseCoordinate reads both forms back).
+ */
+export function formValues(target, uiLang = 'en') {
   return {
     name: target.name ?? '',
     rotation: String(target.rotation ?? 0),
@@ -50,8 +60,8 @@ export function formValues(target) {
     footerEnabled: target.footerEnabled !== false,
     footerCorner: target.footerCorner ?? 'bottom-right',
     footerBattery: !!target.footerBattery,
-    latitude: target.latitude === null || target.latitude === undefined ? '' : String(target.latitude),
-    longitude: target.longitude === null || target.longitude === undefined ? '' : String(target.longitude),
+    latitude: formatCoordinate(target.latitude, uiLang),
+    longitude: formatCoordinate(target.longitude, uiLang),
     refreshSeconds: String(target.refreshSeconds ?? DEFAULT_REFRESH_SECONDS),
     quietEnabled: !!target.quietHours,
     quietStart: target.quietHours?.start ?? DEFAULT_QUIET_HOURS.start,

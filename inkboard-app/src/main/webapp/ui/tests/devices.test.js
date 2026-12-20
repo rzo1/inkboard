@@ -50,6 +50,19 @@ export const tests = {
     equal(cleared.longitude, null);
   },
 
+  'the location fields show the decimal comma in German and round-trip (verification r1)'() {
+    const de = formValues(TARGET, 'de');
+    equal(de.latitude, '50,52');
+    equal(formValues({ latitude: 50.5, longitude: -7 }, 'de').latitude, '50,5');
+    equal(formValues({ latitude: 50.5, longitude: -7 }, 'de').longitude, '-7');
+    equal(formValues({ latitude: 50.5 }, 'en').latitude, '50.5');
+    equal(formValues({ latitude: 0 }, 'de').latitude, '0');
+    equal(formValues({ latitude: null }, 'de').latitude, '');
+    // the German text is read back as the same number
+    equal(updateBody({ ...de }).latitude, 50.52);
+    equal(updateBody({ ...de }).longitude, 10.04);
+  },
+
   'defaults of a target without the optional fields'() {
     const v = formValues({ name: 'Flur' });
     equal(v.width, '1072');

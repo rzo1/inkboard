@@ -334,4 +334,20 @@ export const tests = {
       dispose();
     }
   },
+
+  async 'DOM: a new message has no danger zone and no stray "null" text (verification r1)'() {
+    if (typeof document === 'undefined') skip('needs a DOM');
+    const backend = await mockApi();
+    const { ctx, view, dispose } = fakeCtx(backend);
+    try {
+      await routes.new(ctx);
+      const texts = [];
+      const walker = document.createTreeWalker(view, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) texts.push(walker.currentNode.textContent.trim());
+      ok(!texts.includes('null'), 'a text node "null" in the new-message page');
+      ok(!view.querySelector('.ui-danger-zone, [class*="danger-zone"]'), 'no danger zone for a message that does not exist yet');
+    } finally {
+      dispose();
+    }
+  },
 };

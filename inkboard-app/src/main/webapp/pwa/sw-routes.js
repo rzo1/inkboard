@@ -6,7 +6,7 @@
 
   /** Cache generation. Files are served network-first, so a release does not need a bump to be picked up; bumping it
    *  only drops old offline copies (and changes the worker script, which triggers the update prompt). */
-  var VERSION = '2026-12-20.1';
+  var VERSION = '2026-12-20.2';
   var CACHE_PREFIX = 'inkboard-shell-';
   var CACHE_NAME = CACHE_PREFIX + VERSION;
 
@@ -55,6 +55,7 @@
     '/ui/core/page.js',
     '/ui/core/pages.js',
     '/ui/core/router.js',
+    '/ui/core/section-css.js',
     '/ui/core/shell.js',
     '/ui/core/theme.js',
     '/ui/components/async.js',

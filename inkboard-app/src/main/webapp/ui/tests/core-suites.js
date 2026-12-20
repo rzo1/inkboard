@@ -16,4 +16,6 @@ export const coreSuites = [
   'adversary-start.test.js',
   'adversary-start-r2.test.js',
   'shared-helpers.test.js',
+  'adversary-a11y.test.js',
+  'verification-r1.test.js',
 ];
