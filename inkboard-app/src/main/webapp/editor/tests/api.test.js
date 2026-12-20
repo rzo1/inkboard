@@ -1,5 +1,5 @@
 import { equal, deepEqual, ok, rejects } from './assert.js';
-import { createApi, mapError, ApiError, buildQuery, CSRF_HEADER, errorMessageKey, safeNextPath, fromServerGrid } from '../../lib/api.js';
+import { createApi, mapError, ApiError, buildQuery, CSRF_HEADER, errorMessageKey, safeNextPath, fromServerGrid, safeExtraHeaders } from '../../lib/api.js';
 import { createMockBackend, MOCK_CSRF } from '../mock-api.js';
 
 function setup(opts = {}) {
@@ -220,5 +220,25 @@ export const tests = {
     equal(seen.url, '/api/admin/persons');
     equal(seen.init.cache, 'no-store');
     equal(seen.init.credentials, 'same-origin');
+  },
+  async 'request(): extra headers (If-None-Match) are sent, also on the CSRF retry; owned headers stay the client\'s'() {
+    const seen = [];
+    let csrfFailures = 1;
+    const api = createApi({ fetch: async (url, init) => {
+      seen.push({ url, init });
+      if (url.endsWith('/api/admin/session')) return new Response(JSON.stringify({ authenticated: true, csrfToken: 'tok' }), { status: 200 });
+      if (init.method === 'PUT' && csrfFailures-- > 0) return new Response(JSON.stringify({ code: 'csrf_invalid' }), { status: 403 });
+      return new Response('{}', { status: 200 });
+    } });
+    await api.request('PUT', '/api/x', { body: { a: 1 }, headers: { 'If-None-Match': '*', 'Content-Type': 'text/plain', [CSRF_HEADER]: 'evil' } });
+    const puts = seen.filter((s) => s.init.method === 'PUT');
+    equal(puts.length, 2, 'retried once after the CSRF refresh');
+    for (const p of puts) {
+      equal(p.init.headers['If-None-Match'], '*');
+      equal(p.init.headers['Content-Type'], 'application/json');
+      equal(p.init.headers[CSRF_HEADER], 'tok');
+    }
+    deepEqual(safeExtraHeaders({ accept: 'x', 'If-Match': 3, skip: null }), { 'If-Match': '3' });
+    deepEqual(safeExtraHeaders(undefined), {});
   },
 };

@@ -336,8 +336,10 @@ export function createApi(opts = {}) {
   let csrfToken = null;
   let previewCounter = 0;
 
-  async function raw(method, path, { body, query, signal, accept = 'application/json', retried = false, silent = false } = {}) {
-    const headers = { Accept: accept, 'Accept-Language': acceptLanguage() };
+  // `extra`: additional request headers of the caller (e.g. If-None-Match: * for a create-only PUT). They cannot
+  // replace the headers this client owns (Accept, Content-Type, the CSRF token).
+  async function raw(method, path, { body, query, signal, accept = 'application/json', headers: extra, retried = false, silent = false } = {}) {
+    const headers = { ...safeExtraHeaders(extra), Accept: accept, 'Accept-Language': acceptLanguage() };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (MUTATING.has(method)) {
       if (csrfToken === null && path !== paths.session()) await refreshSession();
@@ -368,7 +370,7 @@ export function createApi(opts = {}) {
     const desc = mapError(res.status, parsed, { retryAfter: res.headers?.get?.('Retry-After') ?? null });
     if (desc.kind === 'csrf' && !retried) {
       await refreshSession();
-      return raw(method, path, { body, query, signal, accept, retried: true, silent });
+      return raw(method, path, { body, query, signal, accept, headers: extra, retried: true, silent });
     }
     if (!silent) {
       if (desc.kind === 'unauthorized') onUnauthorized(desc);
@@ -398,7 +400,7 @@ export function createApi(opts = {}) {
   }
 
   return {
-    /** Low level access, e.g. for M1 sections that are not in the contract yet. */
+    /** Low level access (sections): request(method, path, {body, query, signal, headers}) -> parsed JSON or null. */
     request: json,
     get csrfToken() {
       return csrfToken;
@@ -509,6 +511,18 @@ export function createApi(opts = {}) {
       });
     },
   };
+}
+
+/** The caller's extra request headers without the ones the client owns. Pure, tested. */
+export function safeExtraHeaders(extra) {
+  const out = {};
+  if (!extra || typeof extra !== 'object') return out;
+  const owned = new Set(['accept', 'accept-language', 'content-type', CSRF_HEADER.toLowerCase()]);
+  for (const [k, v] of Object.entries(extra)) {
+    if (v === undefined || v === null || owned.has(String(k).toLowerCase())) continue;
+    out[k] = String(v);
+  }
+  return out;
 }
 
 export function buildQuery(query) {
