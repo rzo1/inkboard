@@ -140,10 +140,10 @@ export function stepRequest(openItems, id, dir) {
   return dir < 0 ? { move: 'before', anchorId: openItems[j].id } : { move: 'after', anchorId: openItems[j].id };
 }
 
-/** Code points of a string. */
-export function codePoints(s) {
-  return [...String(s ?? '')].length;
-}
+/** Code points of a string: the shared helper. */
+import { codePoints } from '../../components/text.js';
+
+export { codePoints };
 
 /** 'required' | 'tooLong' | null for a title (whitespace collapsed like the server, so never stricter). */
 export function titleProblem(text) {

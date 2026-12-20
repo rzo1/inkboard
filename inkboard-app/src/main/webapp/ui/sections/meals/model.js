@@ -10,16 +10,10 @@ export const MAX_SLOT_NAME = 40;
 const WEEK_RE = /^(\d{4})-W(\d{2})$/;
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-/** Number of code points (an emoji counts once, like on the server). */
-export function codePoints(s) {
-  return [...String(s ?? '')].length;
-}
+// code points (an emoji counts once, like on the server) and maxlength for code-point limits: the shared helpers
+import { codePoints, inputMaxLength } from '../../components/text.js';
 
-/** maxlength (UTF-16 units) for a field of `max` code points: room for surrogate pairs, so the code-point check
- *  with its own message decides, never a silent cut-off. */
-export function inputMaxLength(max) {
-  return max * 2;
-}
+export { codePoints, inputMaxLength };
 
 function utcDate(iso) {
   const m = DATE_RE.exec(iso || '');

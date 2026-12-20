@@ -2,9 +2,8 @@
 // ship with the application (GET /api/admin/about, GET /api/admin/about/licenses/{id}; THIRD_PARTY.md, LICENSE,
 // NOTICE), shown as plain text inside the app so they work offline and over plain HTTP.
 
-import { h, group, list, loadInto, hasKey } from '../../components/index.js';
+import { h, group, list, loadInto, hasKey, fetchRaw } from '../../components/index.js';
 import { LICENSE_DOCUMENTS } from './model.js';
-import { fetchRaw } from './net.js';
 
 /** '#/settings/about' */
 export async function aboutPage(ctx) {
@@ -59,7 +58,7 @@ export async function licensePage(ctx) {
     body.append(h('p', { class: 'ui-muted', text: ctx.t('common.notFound.text') }));
     return;
   }
-  await loadInto(body, async () => (await fetchRaw(ctx, `/api/admin/about/licenses/${encodeURIComponent(id)}`, { accept: 'text/plain', signal: ctx.signal })).text(),
+  await loadInto(body, async () => (await fetchRaw(ctx, 'GET', `/api/admin/about/licenses/${encodeURIComponent(id)}`, { accept: 'text/plain', signal: ctx.signal })).text(),
     (text) => body.append(h('pre', { class: 'settings-license ui-mono', tabindex: '0', 'aria-label': ctx.t(`settings.about.doc.${id}`), text })),
     { signal: ctx.signal, rows: 8 });
 }

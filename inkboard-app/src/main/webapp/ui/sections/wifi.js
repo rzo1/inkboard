@@ -10,13 +10,12 @@
 // GET/PUT/DELETE /api/admin/wifi/networks/{id} (PUT with `version`, 409 {current}), GET …/{id}/preview.png.
 import {
   h, icon, uid, group, list, row, card, emptyState, errorState, skeleton, loadInto, openSheet, field, checkbox, help,
-  toast, saveBar, dangerZone, setFieldError, clearErrors, formAlert, errorText, wireValidation, button,
+  toast, saveBar, dangerZone, setFieldError, clearErrors, formAlert, errorText, wireValidation, button, fetchPng,
 } from '../components/index.js';
 import {
   SECURITY, MAX_NAME, MAX_NETWORKS, androidStripsQuotes, afterConflict, nameProblem, networkBody, passwordProblem,
   previewPath, previewQuery, problemKey, serverProblems, ssidProblem, utf8Length, MAX_SSID_BYTES, MAX_PASSWORD,
 } from './wifi/model.js';
-import { fetchPng } from './wifi/png.js';
 
 const BASE = '/api/admin/wifi/networks';
 const enc = encodeURIComponent;
@@ -431,7 +430,7 @@ function qrPreview(ctx) {
     paper.setAttribute('aria-busy', 'true');
     if (!paper.querySelector('img')) paper.replaceChildren(h('span', { class: 'visually-hidden', text: t('common.loading') }));
     try {
-      const next = await fetchPng(ctx, previewPath(network), { query: previewQuery(network, ctx.lang), signal: ctx.signal });
+      const { url: next } = await fetchPng(ctx, 'GET', previewPath(network), { query: previewQuery(network, ctx.lang), signal: ctx.signal });
       if (mine !== request || ctx.signal.aborted) {
         URL.revokeObjectURL(next);
         return;

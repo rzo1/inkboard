@@ -12,7 +12,7 @@
 
 import {
   h, icon, group, emptyState, loadInto, openSheet, confirmDialog, actionSheet, toast, field, checkbox,
-  validateForm, applyServerErrors, formAlert, setFieldError, formatDate, errorText,
+  validateForm, applyServerErrors, formAlert, setFieldError, formatDate, errorText, latestOnly,
 } from '../components/index.js';
 import * as M from './meals/model.js';
 
@@ -245,11 +245,13 @@ function openMealSheet(ctx, store, { date, slotId }) {
     }, h('span', { text: s }))));
     suggest.hidden = texts.length === 0;
   };
+  // only the answer to the latest query may show its chips (a slow answer for 'Sup' must not replace 'Suppe mit')
+  const suggestions = latestOnly((q) => ctx.api.request('GET', `${BASE}/suggestions`, { query: { q, limit: 12 }, signal: closing.signal }));
   const fetchSuggestions = async () => {
     const q = M.normalizeText(text.control.value);
     try {
-      const list = await ctx.api.request('GET', `${BASE}/suggestions`, { query: { q, limit: 12 }, signal: closing.signal });
-      if (!closing.signal.aborted) showSuggestions(list, q.length > 0);
+      const r = await suggestions(q);
+      if (!r.stale && !closing.signal.aborted) showSuggestions(r.value, q.length > 0);
     } catch {
       // autocomplete is optional: no chips on any error
     }

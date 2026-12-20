@@ -8,7 +8,7 @@ import {
   utf8Length, androidStripsQuotes, nameProblem, ssidProblem, passwordProblem, networkBody, afterConflict, serverProblems,
   problemKey, previewQuery, previewPath, sortNetworks, PROBLEM_KEYS,
 } from '../sections/wifi/model.js';
-import { fetchPng } from '../sections/wifi/png.js';
+import { fetchPng } from '../components/download.js';
 import { createUiMock } from '../core/mock.js';
 
 const needsDom = () => {
@@ -247,11 +247,11 @@ export const tests = {
     const { mock } = await mockClient();
     let pinged = 0;
     const ctx = { lang: 'de', mock, api: { request: () => { pinged += 1; return Promise.resolve(); } } };
-    const url = await fetchPng(ctx, '/api/admin/wifi/networks/1/preview.png', { query: { w: 6, h: 5 }, createObjectURL: () => 'blob:wifi' });
+    const { url } = await fetchPng(ctx, 'GET', '/api/admin/wifi/networks/1/preview.png', { query: { w: 6, h: 5 }, createObjectURL: () => 'blob:wifi' });
     equal(url, 'blob:wifi');
     let err = null;
     try {
-      await fetchPng(ctx, '/api/admin/wifi/networks/99/preview.png', { createObjectURL: () => 'x' });
+      await fetchPng(ctx, 'GET', '/api/admin/wifi/networks/99/preview.png', { createObjectURL: () => 'x' });
     } catch (e) {
       err = e;
     }
@@ -259,7 +259,7 @@ export const tests = {
     mock.session.authenticated = false;
     err = null;
     try {
-      await fetchPng(ctx, '/api/admin/wifi/networks/1/preview.png', { createObjectURL: () => 'x' });
+      await fetchPng(ctx, 'GET', '/api/admin/wifi/networks/1/preview.png', { createObjectURL: () => 'x' });
     } catch (e) {
       err = e;
     }

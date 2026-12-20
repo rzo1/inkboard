@@ -39,10 +39,10 @@ export function parseMarkerKey(key) {
   return m ? { style: m[1], tone: Number(m[2]) } : null;
 }
 
-/** Length in code points (what the server counts). */
-export function codePoints(text) {
-  return [...String(text ?? '')].length;
-}
+/** Length in code points (what the server counts): the shared helper. */
+import { codePoints } from '../../components/text.js';
+
+export { codePoints };
 
 /** The short label the server derives from a name when none is given: first two letters/digits, upper case. */
 export function defaultShortLabel(name) {

@@ -54,11 +54,19 @@ export function readForm(root) {
   for (const [name, els] of groups) {
     const first = els[0];
     if (first.type === 'radio') out[name] = (els.find((e) => e.checked)?.value) ?? '';
-    else if (first.type === 'checkbox') out[name] = els.length === 1 ? String(first.checked) : els.filter((e) => e.checked).map((e) => e.value).sort().join(',');
+    else if (first.type === 'checkbox') out[name] = isSwitch(els) ? String(first.checked) : els.filter((e) => e.checked).map((e) => e.value).sort().join(',');
     else if (first.tagName === 'SELECT' && first.multiple) out[name] = [...first.selectedOptions].map((o) => o.value).sort().join(',');
     else out[name] = els.map((e) => e.value).join('\u0000');
   }
   return out;
+}
+
+/**
+ * A lone checkbox is a switch (read as "true"/"false"), unless it is marked as part of a multi-choice group with
+ * `data-group` (e.g. a persons picker that happens to offer one person): then it reads as the list of checked values.
+ */
+function isSwitch(els) {
+  return els.length === 1 && els[0].dataset.group === undefined;
 }
 
 /** The tracked controls of a form grouped by name, in document order (the same selection as readForm). */
@@ -83,7 +91,7 @@ export function restoreForm(root, snapshot) {
     const first = els[0];
     if (first.type === 'radio') for (const c of els) c.checked = c.value === v;
     else if (first.type === 'checkbox') {
-      if (els.length === 1) first.checked = v === 'true';
+      if (isSwitch(els)) first.checked = v === 'true';
       else {
         const on = v.split(',');
         for (const c of els) c.checked = on.includes(c.value);

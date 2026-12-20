@@ -4,8 +4,7 @@
 //   '#/messages/<id>'  detail: rich-text editor (the existing component of the old app), preview through the server's
 //                      renderer, title, tags, addressees, schedule, danger zone
 // User strings only ever go into the DOM as text.
-import { h, icon, emptyState, loadInto, filterChips, personMarker, toast } from '../components/index.js';
-import { fetchPng } from './messages/png.js';
+import { h, icon, emptyState, loadInto, filterChips, personMarker, toast, fetchPng } from '../components/index.js';
 import { renderDetail } from './messages/detail.js';
 import {
   THUMB, addresseePersons, allTags, filterMessages, messageState, previewLocale, scheduleSummary, sortMessages,

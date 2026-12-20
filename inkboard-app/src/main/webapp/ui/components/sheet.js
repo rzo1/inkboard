@@ -83,7 +83,8 @@ export function followKeyboard(dialog, win = window) {
  *        inline (field errors) and keeps it open. Its return value resolves the promise.
  * @param {string} [o.submitLabel] default "Speichern"
  * @param {string} [o.cancelLabel] default "Abbrechen"
- * @param {Array<{label: string, kind?: string, icon?: string, run: Function}>} [o.extraActions] e.g. "Eintrag löschen"
+ * @param {Array<{label: string, kind?: string, icon?: string, closes?: boolean, run: Function}>} [o.extraActions] e.g.
+ *        "Eintrag löschen"; while one runs the sheet is busy (no second tap, no cancel), like during onSubmit
  * @param {boolean} [o.dismissible] Escape/backdrop/Abbrechen close it (default true)
  * @param {boolean} [o.persistent] survives navigation (closeAllSheets with {navigation: true} skips it): the session
  *        re-login. Default false: a sheet belongs to the page that opened it.
@@ -103,8 +104,23 @@ export function openSheet(o) {
   const cancelBtn = dismissible ? h('button', { type: 'button', class: 'ui-btn is-secondary', 'data-cancel': '', text: o.onSubmit ? (o.cancelLabel ?? tr('common.cancel')) : tr('common.close') }) : null;
   const extras = (o.extraActions ?? []).map((a) => h('button', {
     type: 'button', class: ['ui-btn', `is-${a.kind ?? 'plain'}`, 'is-extra'],
-    on: { click: async () => {
-      const r = await a.run({ close, form, dialog });
+    on: { click: async (e) => {
+      // like Speichern: while an extra action runs (e.g. "Eintrag löschen" waiting for the server) a second tap, the
+      // other buttons, Escape and the backdrop do nothing, so a cancelled sheet never gets a late result and a double
+      // tap never sends the request twice
+      if (busy) return;
+      const btn = e.currentTarget;
+      busy = true;
+      btn.setAttribute('aria-busy', 'true');
+      for (const b of form.querySelectorAll('.ui-sheet-foot .ui-btn')) b.disabled = true;
+      let r;
+      try {
+        r = await a.run({ close, form, dialog });
+      } finally {
+        busy = false;
+        btn.removeAttribute('aria-busy');
+        for (const b of form.querySelectorAll('.ui-sheet-foot .ui-btn')) b.disabled = false;
+      }
       if (r !== false && a.closes !== false) close(r ?? null);
     } },
   }, a.icon ? icon(a.icon) : null, h('span', { text: a.label })));

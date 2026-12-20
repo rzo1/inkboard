@@ -26,10 +26,10 @@ export function previewLocale(lang) {
   return lang === 'en' ? 'en-GB' : 'de-DE';
 }
 
-/** Length in code points (as the server counts). */
-export function codePoints(text) {
-  return [...String(text ?? '')].length;
-}
+/** Length in code points (as the server counts): the shared helper. */
+import { codePoints } from '../../components/text.js';
+
+export { codePoints };
 
 /**
  * The tags typed into the field ("Morgen, gruss ,, morgen") as the server will store them: trimmed, lower case,

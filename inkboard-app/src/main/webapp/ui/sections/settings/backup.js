@@ -2,9 +2,8 @@
 // explains the restore. The answer is fetched first and saved only when it is a backup: an error (409 another backup
 // is running, 500 backup_failed, 503) is shown instead of being saved as the "backup" file.
 
-import { h, group, card, button, toast, errorText, icon } from '../../components/index.js';
+import { h, group, card, button, toast, errorText, icon, fetchRaw, saveBlob } from '../../components/index.js';
 import { backupFileName } from './model.js';
-import { fetchRaw, saveBlob } from './net.js';
 
 /** The restore command of the README ("Backup and restore"), with the file name of the last download. */
 export function restoreCommand(name) {
@@ -36,7 +35,7 @@ export function backupPage(ctx) {
       alert.hidden = true;
       statusLine.textContent = ctx.t('settings.backup.running');
       try {
-        const res = await fetchRaw(ctx, '/api/admin/backup', { accept: 'application/gzip', signal: ctx.signal });
+        const res = await fetchRaw(ctx, 'GET', '/api/admin/backup', { accept: 'application/gzip', signal: ctx.signal });
         const name = backupFileName(res.headers.get('Content-Disposition'));
         const blob = await res.blob();
         if (ctx.signal.aborted) return;

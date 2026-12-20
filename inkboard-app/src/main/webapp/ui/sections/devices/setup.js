@@ -3,41 +3,8 @@
 // of being saved as a file), the image URL with the access token (shown ONLY here, never on the list) and the five
 // installation steps (collapsed once the device has been seen). Over plain HTTP: blob + object URL, no clipboard.
 
-import { h, icon, group, button, busy, toast, setFieldError } from '../../components/index.js';
-import { ApiError, mapError } from '../../../lib/api.js';
+import { h, icon, group, button, busy, toast, setFieldError, fetchRaw, saveBlob } from '../../components/index.js';
 import { kindleDashPath, suggestedServerUrl, validServerUrl, stateOf } from './model.js';
-
-/** Saves a blob under `name` through an object URL (works over plain HTTP). */
-function saveBlob(blob, name) {
-  const url = URL.createObjectURL(blob);
-  const link = h('a', { href: url, download: name, hidden: true });
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
-}
-
-/** GET of a binary admin resource with the session cookie (no CSRF needed for GET); errors as ApiError. */
-async function fetchBinary(ctx, path, accept) {
-  const doFetch = ctx.mock ? ctx.mock.fetch : (u, i) => fetch(u, i);
-  let res;
-  try {
-    res = await doFetch(path, { method: 'GET', headers: { Accept: accept, 'Accept-Language': ctx.lang }, credentials: 'same-origin', cache: 'no-store', signal: ctx.signal });
-  } catch (e) {
-    if (e?.name === 'AbortError') throw e;
-    throw new ApiError(mapError(0, null));
-  }
-  if (!res.ok) {
-    let body = null;
-    try {
-      body = await res.json();
-    } catch {
-      body = null;
-    }
-    throw new ApiError(mapError(res.status, body, { retryAfter: res.headers?.get?.('Retry-After') ?? null }));
-  }
-  return res.blob();
-}
 
 /**
  * @param {object} ctx
@@ -71,7 +38,7 @@ export function setupSection(ctx, target, o = {}) {
       }
       setFieldError(server, null);
       try {
-        const blob = await fetchBinary(ctx, kindleDashPath(target.id, file, server.value), isZip ? 'application/zip' : 'text/x-shellscript');
+        const blob = await (await fetchRaw(ctx, 'GET', kindleDashPath(target.id, file, server.value), { accept: isZip ? 'application/zip' : 'text/x-shellscript' })).blob();
         const name = isZip ? `inkboard-kindle-${target.id}.zip` : file;
         saveBlob(blob, name);
         toast(ctx.t('devices.setup.downloaded', { file: name }), { kind: 'success' });

@@ -96,24 +96,8 @@ export function stationQuery(text, target, limit = 15) {
   return query;
 }
 
-/**
- * Wraps an async function so that only the result of the latest call is delivered: a slow answer to an older search
- * never replaces the hits of a newer one. `run(...args)` resolves `{stale: true}` for superseded calls, else
- * `{stale: false, value}`; errors of the latest call are thrown, errors of older calls are swallowed.
- */
-export function latestOnly(fn) {
-  let seq = 0;
-  return async (...args) => {
-    const mine = ++seq;
-    try {
-      const value = await fn(...args);
-      return mine === seq ? { stale: false, value } : { stale: true };
-    } catch (err) {
-      if (mine !== seq) return { stale: true };
-      throw err;
-    }
-  };
-}
+/** Only the latest search answer counts: the shared helper. */
+export { latestOnly } from '../../components/async.js';
 
 /** Haversine distance in km (the server's GeoMath; used by the mock). */
 export function haversineKm(lat1, lon1, lat2, lon2) {

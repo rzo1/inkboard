@@ -119,7 +119,10 @@
     '/ui/components/savebar.js',
     '/ui/components/sheet.js',
     '/ui/components/timefield.js',
-    '/ui/components/toast.js'
+    '/ui/components/toast.js',
+    '/ui/components/download.js',
+    '/ui/components/text.js',
+    '/ui/components/async.js'
   ];
 
   var STATIC_EXT = /\.(?:js|mjs|css|json|svg|webmanifest|woff2?|ttf|html)$/i;

@@ -9,7 +9,7 @@ import {
 } from '../sections/settings/model.js';
 import { restoreCommand, backupError } from '../sections/settings/backup.js';
 import { renderStatus, sourceRow, deviceRow } from '../sections/settings/sources.js';
-import { fetchRaw } from '../sections/settings/net.js';
+import { fetchRaw } from '../components/download.js';
 import { demoSources, statusTarget } from '../mock/settings.js';
 import { createUiMock, DEMO_NOW } from '../core/mock.js';
 import { createApi } from '../../lib/api.js';
@@ -180,14 +180,14 @@ export const tests = {
   async 'mock: the backup is a gzip download; busy and failed answer like the server'() {
     const { mock } = await mockApi();
     const ctx = fakeCtx({ mock, api: { request: async () => null } });
-    const res = await fetchRaw(ctx, '/api/admin/backup', { accept: 'application/gzip' });
+    const res = await fetchRaw(ctx, 'GET', '/api/admin/backup', { accept: 'application/gzip' });
     equal(backupFileName(res.headers.get('Content-Disposition')), 'inkboard-backup-20261219-064200Z.sql.gz');
     const bytes = new Uint8Array(await (await res.blob()).arrayBuffer());
     deepEqual([bytes[0], bytes[1]], [0x1f, 0x8b]);
     mock.state.settings.backupBusy = true;
     let err = null;
     try {
-      await fetchRaw(ctx, '/api/admin/backup', { accept: 'application/gzip' });
+      await fetchRaw(ctx, 'GET', '/api/admin/backup', { accept: 'application/gzip' });
     } catch (e) {
       err = e;
     }
@@ -195,7 +195,7 @@ export const tests = {
     equal(backupError(ctx, err), 'settings.backup.busy');
     const failing = await mockApi('backup=fail');
     try {
-      await fetchRaw(fakeCtx({ mock: failing.mock }), '/api/admin/backup', { accept: 'application/gzip' });
+      await fetchRaw(fakeCtx({ mock: failing.mock }), 'GET', '/api/admin/backup', { accept: 'application/gzip' });
     } catch (e) {
       err = e;
     }
@@ -208,7 +208,7 @@ export const tests = {
     const ctx = fakeCtx({ mock, api: { request: async (...a) => calls.push(a) } });
     let err = null;
     try {
-      await fetchRaw(ctx, '/api/admin/about/licenses/notice', { accept: 'text/plain' });
+      await fetchRaw(ctx, 'GET', '/api/admin/about/licenses/notice', { accept: 'text/plain' });
     } catch (e) {
       err = e;
     }
@@ -221,11 +221,11 @@ export const tests = {
     const about = await api.request('GET', '/api/admin/about');
     deepEqual(about.licenses, ['license', 'notice', 'third-party']);
     ok(about.version);
-    const res = await fetchRaw(fakeCtx({ mock }), '/api/admin/about/licenses/third-party', { accept: 'text/plain' });
+    const res = await fetchRaw(fakeCtx({ mock }), 'GET', '/api/admin/about/licenses/third-party', { accept: 'text/plain' });
     ok((await res.text()).includes('TwelveMonkeys'));
     let err = null;
     try {
-      await fetchRaw(fakeCtx({ mock }), '/api/admin/about/licenses/pom.xml', { accept: 'text/plain' });
+      await fetchRaw(fakeCtx({ mock }), 'GET', '/api/admin/about/licenses/pom.xml', { accept: 'text/plain' });
     } catch (e) {
       err = e;
     }

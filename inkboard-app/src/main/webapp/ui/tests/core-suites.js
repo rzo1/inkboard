@@ -15,4 +15,5 @@ export const coreSuites = [
   'chrome.test.js',
   'adversary-start.test.js',
   'adversary-start-r2.test.js',
+  'shared-helpers.test.js',
 ];

@@ -282,6 +282,17 @@ normalises the input to `07:30` on blur. With `allow24` (for the end of a time w
 - `dangerZone({title?, actions: [{label, description, confirm: {title, message, confirmLabel}, run}]})` lists
   destructive actions; each one asks for confirmation first.
 
+**Requests that are not JSON.** `fetchRaw(ctx, method, path, {accept, body?, query?, signal?})` resolves with the
+`Response` (downloads, plain texts), `fetchPng(ctx, method, path, o)` with `{url, headers}` (an object URL the caller
+revokes), and `saveBlob(blob, name)` saves through an object URL. Same rules as `lib/api.js` (Accept-Language, CSRF
+header with one retry, ApiError, a lost session goes to the shell's re-login); they use the mock in `?mock=1`.
+
+**Small helpers.** `codePoints(text)` and `inputMaxLength(max)` for the server's code-point limits; `latestOnly(fn)`
+delivers only the latest call's answer (search fields). A lone checkbox is read by `readForm` as a switch
+(`"true"`/`"false"`); mark checkboxes of a multi-choice group with `dataset: {group: ''}` so a group with one option
+still reads as the list of checked values. Extra actions of a sheet run like `onSubmit`: the sheet is busy (no
+second tap, no cancel) until they finish.
+
 **Formatting** without `ctx`: `formatDate(v, {lang, timeZone, style})`, `formatTime`, `formatRelative(v, now,
 {lang})`, `formatWeekdays(['MON', …], {lang})` (gives "Mo–Fr" or "Mo, Mi, Fr–So"), `isoDay(v, timeZone)` and
 `addDays(isoDay, n)`.

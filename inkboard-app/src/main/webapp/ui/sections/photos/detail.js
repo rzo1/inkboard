@@ -60,7 +60,7 @@ function personChips(ctx, persons, photo) {
   return h('fieldset', { class: 'ui-field photos-persons', 'aria-labelledby': legendId },
     h('legend', { class: 'ui-label', id: legendId, text: ctx.t('photos.persons.label') }),
     h('div', { class: 'photos-person-chips' }, shown.map((p) => h('label', { class: 'photos-person-chip' },
-      h('input', { type: 'checkbox', class: 'visually-hidden', name: 'persons', value: String(p.id), checked: hasPerson(photo, p.id) }),
+      h('input', { type: 'checkbox', class: 'visually-hidden', name: 'persons', value: String(p.id), checked: hasPerson(photo, p.id), dataset: { group: '' } }),
       personMarker(p, { size: 'sm' }),
       h('span', { text: p.name }),
       icon('check-lg', { class: 'photos-person-check' })))),

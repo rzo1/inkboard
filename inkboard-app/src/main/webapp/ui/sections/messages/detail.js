@@ -5,10 +5,9 @@
 // the text included (a hidden input holds the document model as JSON).
 import {
   h, icon, uid, field, checkbox, help, group, loadInto, saveBar, weekdayPicker, timeField, personMarker,
-  dangerZone, toast, setFieldError, formAlert, clearErrors, wireValidation, errorText,
+  dangerZone, toast, setFieldError, formAlert, clearErrors, wireValidation, errorText, fetchPng,
 } from '../../components/index.js';
 import { createRichEditor } from '../../../messages/rich-editor.js';
-import { fetchPng } from './png.js';
 import {
   MAX_CHARACTERS, MAX_TITLE, addTag, addresseeOptions, buildPayload, characterCount, formatTags, isBlank,
   normalizeModel, parseTags, previewBody, scheduleSummary, serverProblems, tagProblem, tagSuggestions, warningTexts,
@@ -195,7 +194,7 @@ function buildForm(ctx, body, { id: initialId, message, persons, targets, knownT
     h('legend', { class: 'visually-hidden', id: addresseeLegendId, text: t('messages.addressees') }),
     options.length
       ? h('div', { class: 'messages-chips' }, options.map((option) => {
-        const box = h('input', { type: 'checkbox', class: 'visually-hidden messages-chip-input', name: 'addressees', value: option.id, checked: option.selected });
+        const box = h('input', { type: 'checkbox', class: 'visually-hidden messages-chip-input', name: 'addressees', value: option.id, checked: option.selected, dataset: { group: '' } });
         addresseeBoxes.push(box);
         box.addEventListener('change', schedulePreview);
         return h('label', { class: ['messages-chip', option.inactive && 'is-inactive'] },

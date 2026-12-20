@@ -13,6 +13,17 @@ function fakeForm(controls) {
 }
 
 export const tests = {
+  'readForm: a lone checkbox marked data-group reads as the list of checked values (one-person picker)'() {
+    const f = fakeForm([
+      { name: 'persons', type: 'checkbox', value: '7', checked: true, dataset: { group: '' } },
+      { name: 'enabled', type: 'checkbox', checked: true },
+    ]);
+    deepEqual(readForm(f), { persons: '7', enabled: 'true' });
+    f.els[0].checked = false;
+    equal(readForm(f).persons, '');
+    restoreForm(f, { persons: '7' });
+    ok(f.els[0].checked);
+  },
   'restoreForm: text fields that share a name get their own value back (discard of repeated names)'() {
     const f = fakeForm([{ name: 'title', value: 'A' }, { name: 'slot', value: 'Frühstück' }, { name: 'slot', value: 'Mittag' }, { name: 'slot', value: '', disabled: true }]);
     const t = createDirtyTracker(() => readForm(f));

@@ -124,15 +124,10 @@ export function undoStep(op, current) {
   return sameMeal(current, op.expect) ? 'apply' : 'skip';
 }
 
-/** maxlength (UTF-16 code units) for a field the server limits to `max` code points: room for surrogate pairs. */
-export function inputMaxLength(max) {
-  return String(max * 2);
-}
+// maxlength for code-point limits and the code-point length (as the server counts): the shared helpers
+import { inputMaxLength, codePoints as codePointLength } from '../../components/text.js';
 
-/** Length in code points, as the server counts its text limits. */
-export function codePointLength(text) {
-  return [...String(text ?? '')].length;
-}
+export { inputMaxLength, codePointLength };
 
 /** Server text limits (code points): meal text and note (MealEntry), to-do title (TodoContent). */
 export const LIMITS = Object.freeze({ mealText: 200, mealNotes: 2000, todoTitle: 200 });
