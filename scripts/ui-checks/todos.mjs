@@ -25,8 +25,11 @@ export default {
         notDue: document.querySelectorAll('#ui-view .todos-due-view .todos-item:not(.is-overdue) .todos-due:not(.is-today)').length,
         done: !!document.querySelector('#ui-view .todos-done'),
         all: document.querySelector('#todos-due-all')?.getAttribute('href'),
+        empty: !!document.querySelector('#ui-view .ui-empty'),
       })`));
-      if (!s.view) c.fail('no due view for ?show=due');
+      // a household without any to-do shows the page's empty state (with quick add) instead
+      if (!s.view && !(s.empty && !c.mock)) c.fail('no due view for ?show=due');
+      if (!s.view) return;
       if (c.mock && !s.rows) c.fail('the due view lists nothing in the mock');
       if (s.notDue) c.fail(`${s.notDue} rows that are not due`);
       if (s.done) c.fail('the due view shows the done group');
