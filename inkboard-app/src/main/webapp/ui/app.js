@@ -15,7 +15,7 @@ import { closeAllSheets, hasDirtySheet } from './components/sheet.js';
 import { householdTimeZone } from './core/format.js';
 import { SECTIONS, CORE_ROUTES, DEFAULT_ROUTE } from './sections/index.js';
 import { h } from './core/dom.js';
-import { createSectionCssLoader, sectionLoadError } from './core/section-css.js';
+import { createSectionCssLoader, sectionLoadFailure } from './core/section-css.js';
 
 const params = new URLSearchParams(location.search);
 const MOCK = params.get('mock') === '1';
@@ -244,7 +244,7 @@ async function render(route, { signal, back, scrollY, reload }) {
         await Promise.all([i18n.load(route.id), loadSectionCss(route.id)]);
         mod = await import(new URL(`./sections/${route.id}.js`, import.meta.url).href);
       } catch (err) {
-        throw sectionLoadError(err);
+        throw await sectionLoadFailure(err);
       }
       if (signal.aborted) return;
       const routes = mod.routes ?? (typeof mod.default === 'function' ? { '': mod.default } : {});

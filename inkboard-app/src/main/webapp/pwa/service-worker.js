@@ -53,14 +53,16 @@ self.addEventListener('activate', function (event) {
 });
 
 function networkFirst(req, fallbackPath) {
+  // one entry per file: the content version of module URLs (?v=…) is not part of the key
+  var key = fallbackPath || R.cacheKey(req.url);
   return caches.open(R.CACHE_NAME).then(function (cache) {
     return fetch(req)
       .then(function (res) {
-        if (res.ok && res.type === 'basic') cache.put(fallbackPath || req, res.clone());
+        if (res.ok && res.type === 'basic') cache.put(key, res.clone());
         return res;
       })
       .catch(function () {
-        return cache.match(fallbackPath || req, { ignoreSearch: !!fallbackPath }).then(function (hit) {
+        return cache.match(key, { ignoreSearch: !!fallbackPath }).then(function (hit) {
           if (hit) return hit;
           throw new Error('offline and not cached');
         });

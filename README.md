@@ -292,7 +292,10 @@ The suspend current dominates at the default settings: with 2 mA instead of 1 mA
    backup taken with the older version.
 
 The web application's files are served with `Cache-Control: no-cache` and a content-hash ETag, so browsers load the
-new version on the next request. Browsers that cached the web application before 2026-12-19 need one hard reload.
+new version on the next request. In addition, every JavaScript module is loaded under a URL that contains a hash of
+its content (an import map in the HTML pages), because Safari can keep a module in memory despite `no-cache`. A page
+that was opened before the update and loads a section afterwards says that a new version is available and offers a
+reload button. Browsers that cached the web application before 2026-12-19 need one hard reload.
 The interface with tab bar and sidebar keeps the address `http://<server>:8080/`, so bookmarks and home-screen web
 clips need no change. The former `/ui/` address and links to former sections (e.g. `#/targets`, `#/status`) are
 redirected to their new places.

@@ -3,6 +3,7 @@ package dev.inkboard.core.web;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.FilterConfig;
+import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
@@ -14,12 +15,17 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpServletResponseWrapper;
 import jakarta.servlet.http.MappingMatch;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import java.util.function.Function;
 
 /**
  * Caching of the static web-app files (everything Tomcat's {@code DefaultServlet} serves: the admin UI ({@code index.html}, {@code ui/}),
@@ -30,8 +36,10 @@ import java.util.Set;
  * asking) and uses in its weak ETag {@code W/"<length>-<mtime>"} (a changed file of the same length would even be
  * answered with 304). So, for these files only:
  * <ul>
- *   <li>{@code Cache-Control: no-cache}: browsers may keep a copy but must revalidate it on every use. No URL is
- *       content-versioned, so there is nothing that could be cached for longer;</li>
+ *   <li>{@code Cache-Control: no-cache}: browsers may keep a copy but must revalidate it on every use. That is not
+ *       enough for ES modules (Safari reused a stale module across a deploy), so module URLs are additionally
+ *       content-versioned ({@link ModuleVersions}): the HTML pages are served with an import map and versioned module
+ *       scripts, and a module requested with a version that is not the current one gets 404 ({@code no-store});</li>
  *   <li>an ETag from the SHA-256 of the content ({@link ContentEtags}); a matching {@code If-None-Match}
  *       is answered with 304 here, without the servlet;</li>
  *   <li>HTTP compression (the connector's {@code compression="on"} in {@code conf/server.xml}): Tomcat never
@@ -66,10 +74,16 @@ public class StaticCacheFilter implements Filter {
             "if-unmodified-since", "if-range");
 
     private ContentEtags etags;
+    private ModuleVersions modules;
+    private Function<String, InputStream> open;
+    private final ConcurrentMap<String, Optional<byte[]>> pages = new ConcurrentHashMap<>();
 
     @Override
     public void init(FilterConfig config) {
-        etags = new ContentEtags(path -> config.getServletContext().getResourceAsStream(path));
+        ServletContext context = config.getServletContext();
+        open = context::getResourceAsStream;
+        etags = new ContentEtags(context::getResourceAsStream);
+        modules = new ModuleVersions(context::getResourcePaths, etags::etag);
     }
 
     @Override
@@ -90,8 +104,19 @@ public class StaticCacheFilter implements Filter {
             chain.doFilter(req, res);
             return;
         }
+        if (modules.staleRequest(path, versionParameter(request.getQueryString()))) {
+            // a module URL of an older release: never serve the new content under it (see ModuleVersions)
+            response.setHeader("Cache-Control", "no-store");
+            response.sendError(HttpServletResponse.SC_NOT_FOUND);
+            return;
+        }
         boolean compressible = compressible(request.getServletContext().getMimeType(path));
         boolean gzip = compressible && acceptsGzip(request.getHeaders("Accept-Encoding"));
+        Optional<byte[]> page = path.endsWith(".html") ? page(path) : Optional.empty();
+        if (page.isPresent()) {
+            servePage(request, response, page.get(), gzip);
+            return;
+        }
         String tag = gzip ? "W/" + etag.get() : etag.get();
         response.setHeader("Cache-Control", CACHE_CONTROL);
         response.setHeader("ETag", tag);
@@ -105,6 +130,62 @@ public class StaticCacheFilter implements Filter {
         String ifRange = request.getHeader("If-Range");
         boolean dropRange = gzip || (ifRange != null && !ifRange.trim().equals(etag.get()));
         chain.doFilter(new WithoutConditionals(request, dropRange), new WithoutTomcatValidators(response));
+    }
+
+    /** The page at {@code path} with versioned modules, empty when it loads no module (served as the file is). */
+    private Optional<byte[]> page(String path) {
+        return pages.computeIfAbsent(path, p -> {
+            try (InputStream in = open.apply(p)) {
+                if (in == null) {
+                    return Optional.empty();
+                }
+                String html = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+                String served = modules.page(p, html);
+                return served.equals(html) ? Optional.empty() : Optional.of(served.getBytes(StandardCharsets.UTF_8));
+            } catch (IOException e) {
+                return Optional.empty();
+            }
+        });
+    }
+
+    /**
+     * Writes a page with versioned modules: the same validators and caching as the files (ETag of the bytes sent,
+     * weak when the connector may compress), the security headers with the import map's hash in the CSP, and the
+     * build id for the client's "new version" check.
+     */
+    private void servePage(HttpServletRequest request, HttpServletResponse response, byte[] body, boolean gzip)
+            throws IOException {
+        String strong = ContentEtags.of(body);
+        SecurityHeadersFilter.apply(response, modules.scriptHash());
+        response.setHeader("Cache-Control", CACHE_CONTROL);
+        response.setHeader("ETag", gzip ? "W/" + strong : strong);
+        response.setHeader("Vary", "accept-encoding");
+        response.setHeader(ModuleVersions.BUILD_HEADER, modules.build());
+        if (ContentEtags.noneMatchHits(request.getHeader("If-None-Match"), strong)) {
+            response.setStatus(HttpServletResponse.SC_NOT_MODIFIED);
+            return;
+        }
+        response.setStatus(HttpServletResponse.SC_OK);
+        response.setContentType("text/html;charset=UTF-8");
+        response.setContentLength(body.length);
+        if (!"HEAD".equals(request.getMethod())) {
+            response.getOutputStream().write(body);
+        }
+    }
+
+    /** The value of the first {@code v} parameter of a query string, null without one. */
+    static String versionParameter(String query) {
+        if (query == null) {
+            return null;
+        }
+        for (String pair : query.split("&")) {
+            int eq = pair.indexOf('=');
+            String name = eq < 0 ? pair : pair.substring(0, eq);
+            if (ModuleVersions.VERSION_PARAMETER.equals(name)) {
+                return eq < 0 ? "" : java.net.URLDecoder.decode(pair.substring(eq + 1), StandardCharsets.UTF_8);
+            }
+        }
+        return null;
     }
 
     /** Is the media type (parameters ignored) one the connector compresses? */

@@ -111,4 +111,10 @@ export const tests = {
     deepEqual(R.staleCaches([R.CACHE_NAME, `${R.CACHE_PREFIX}old`, 'other-app']), [`${R.CACHE_PREFIX}old`]);
     deepEqual(R.staleCaches(['inkboard-shell-v8']), ['inkboard-shell-v8'], 'the former second worker\'s cache is dropped');
   },
+  'content-versioned module URLs share one cache entry with the precached file (offline over HTTPS)'() {
+    equal(R.cacheKey(`${ORIGIN}/ui/app.js?v=Ab3_xY9-k2Lm`), `${ORIGIN}/ui/app.js`);
+    equal(R.cacheKey(`${ORIGIN}/editor/playlist-model.js?v=old&x=1`), `${ORIGIN}/editor/playlist-model.js?x=1`);
+    equal(R.cacheKey(`${ORIGIN}/ui/messages/common.de.json`), `${ORIGIN}/ui/messages/common.de.json`);
+    equal(c('/ui/app.js?v=Ab3_xY9-k2Lm'), 'network-first');
+  },
 };

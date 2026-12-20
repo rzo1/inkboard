@@ -45,6 +45,42 @@ export default {
         if (!s.chips.includes(want)) c.fail(`list misses the chip ${want}: ${s.chips}`);
       }
     } },
+    // production bug 2026-12-20 (Safari ran a stale editor/playlist-model.js, the list showed "Unerwarteter Fehler"):
+    // against a server every module of the page must have been loaded under its content-versioned URL (import map
+    // of ModuleVersions.java); the mock's static server has no import map
+    { label: 'list-modules', hash: '#/devices', schemes: ['light'], expect: async (page, c) => {
+      const s = JSON.parse(await page.evaluate(js(`() => JSON.stringify({
+        map: !!document.querySelector('script[type="importmap"]'),
+        build: document.querySelector('meta[name="inkboard-build"]')?.content ?? null,
+        modules: performance.getEntriesByType('resource').map((e) => new URL(e.name))
+          .filter((u) => u.origin === location.origin && /[.]js$/.test(u.pathname) && !u.pathname.startsWith('/vendor/'))
+          .map((u) => u.pathname + u.search),
+        rows: document.querySelectorAll('#ui-view .devices-row').length,
+      })`)));
+      if (!s.rows) c.fail('no device rows');
+      if (c.mock) return;
+      if (!s.map || !s.build) c.fail(`no import map or build id: ${JSON.stringify(s)}`);
+      const unversioned = s.modules.filter((m) => !/[?]v=[A-Za-z0-9_-]{12}$/.test(m) && m !== '/ui/theme-init.js');
+      if (!s.modules.some((m) => m.startsWith('/ui/sections/devices.js?v='))) c.fail(`devices.js not loaded versioned: ${s.modules}`);
+      if (!s.modules.some((m) => m.startsWith('/editor/playlist-model.js?v='))) c.fail(`playlist-model.js not loaded versioned: ${s.modules}`);
+      if (unversioned.length) c.fail(`modules loaded without content version: ${unversioned}`);
+      // a tab of an older release asks for a module version the server no longer has: 404, and with another build
+      // served the page reports "new version, reload" (kind outdated) instead of "Unerwarteter Fehler"
+      const stale = await page.evaluate(`(async () => {
+        const { sectionLoadFailure } = await import('/ui/core/section-css.js');
+        const { errorState } = await import('/ui/components/display.js');
+        document.querySelector('meta[name="inkboard-build"]').setAttribute('content', 'OlderBuild01');
+        try {
+          await import('/ui/sections/todos.js?v=OldRelease01');
+          return 'loaded';
+        } catch (e) {
+          const err = await sectionLoadFailure(e);
+          const el = errorState({ error: err, reload: () => {} });
+          return err.kind + '|' + el.textContent;
+        }
+      })()`);
+      if (!/^outdated\|.*(neue Version|new version).*(Neu laden|Reload)/i.test(stale)) c.fail(`stale module version: ${stale}`);
+    }, allowConsole: [/404/, /OldRelease01/, /Failed to load resource/, /module script/i] },
     { label: 'list-en', hash: '#/devices', query: 'lang=en', schemes: ['light'], expect: async (page, c) => {
       if ((await page.evaluate(h1)) !== 'Devices') c.fail(`English list title: ${await page.evaluate(h1)}`);
     } },

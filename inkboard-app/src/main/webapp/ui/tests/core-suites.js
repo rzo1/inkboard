@@ -21,4 +21,5 @@ export const coreSuites = [
   'verification-r2.test.js',
   'adversary-mobile-r2.test.js',
   'verification-r3.test.js',
+  'module-versions.test.js',
 ];

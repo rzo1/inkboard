@@ -57,3 +57,50 @@ export function sectionLoadError(err) {
   if (err && !err.kind && (err instanceof TypeError || err.loadFailure === true)) return new ApiError({ kind: 'network', message: err.message });
   return err;
 }
+
+/** Name of the meta element and the response header with the build id of the served pages (ModuleVersions.java). */
+export const BUILD_META = 'inkboard-build';
+export const BUILD_HEADER = 'X-Inkboard-Build';
+
+/**
+ * Is a newer release of the web app served than the one this page runs? Compares the build id of this document
+ * (`<meta name="inkboard-build">`, injected by the server) with the one of a fresh HEAD request for `/`. False when
+ * either is unknown (mock mode, the static test server, offline) or the request fails or takes longer than
+ * `timeoutMs`.
+ * @param {{doc?: Document, fetch?: Function, timeoutMs?: number}} [o]
+ */
+export async function newVersionAvailable(o = {}) {
+  const doc = o.doc ?? (typeof document === 'undefined' ? null : document);
+  const current = doc?.querySelector?.(`meta[name="${BUILD_META}"]`)?.getAttribute('content');
+  const doFetch = o.fetch ?? (typeof fetch === 'function' ? fetch : null);
+  if (!current || !doFetch) return false;
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = setTimeout(() => controller?.abort(), o.timeoutMs ?? 4000);
+  try {
+    const res = await doFetch('/', { method: 'HEAD', cache: 'no-store', credentials: 'same-origin', signal: controller?.signal });
+    const latest = res?.headers?.get?.(BUILD_HEADER);
+    return !!latest && latest !== current;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * sectionLoadError plus the "new version" case (kind `outdated`, shown with a reload button):
+ * - a SyntaxError of import() means the modules of the page do not fit together (an export one module imports is
+ *   missing in the copy the browser has: production bug 2026-12-20, Safari reused a stale module across a deploy).
+ *   Only loading the page again helps;
+ * - a failed fetch while the server already serves another build: the page belongs to an older release (the server
+ *   answers 404 to module URLs of an older release).
+ * Everything else as sectionLoadError.
+ * @param {unknown} err
+ * @param {{doc?: Document, fetch?: Function, timeoutMs?: number}} [o]
+ */
+export async function sectionLoadFailure(err, o = {}) {
+  if (err && !err.kind && err instanceof SyntaxError) return new ApiError({ kind: 'outdated', message: err.message });
+  const mapped = sectionLoadError(err);
+  if (mapped?.kind === 'network' && (await newVersionAvailable(o))) return new ApiError({ kind: 'outdated', message: mapped.message });
+  return mapped;
+}

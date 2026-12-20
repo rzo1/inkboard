@@ -199,11 +199,93 @@ class StaticCacheIT {
         assertThat(gunzip(ranged.body())).isEqualTo(full.body());
     }
 
+    private static String sha256Base64(String text) throws Exception {
+        return Base64.getEncoder().encodeToString(
+                MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    private static String version(byte[] body) throws Exception {
+        return sha256Etag(body).replace("\"", "").substring(0, 12);
+    }
+
+    private static String between(String text, String start, String end) {
+        int from = text.indexOf(start);
+        assertThat(from).as("missing " + start).isNotNegative();
+        from += start.length();
+        return text.substring(from, text.indexOf(end, from));
+    }
+
+    /**
+     * Production bug 2026-12-20: after the deploy of 1.0.0 Safari reused a stale editor/playlist-model.js from its
+     * module cache (no-cache and the ETag did not help), so the new sections/devices/playlist.js failed with
+     * "Importing binding name 'validateEntry' is not found" and the devices list showed "Unerwarteter Fehler". Every
+     * page that loads modules now maps each module to a content-versioned URL.
+     */
     @Test
-    void theAppShellNamesNoContentVersionedUrls() throws Exception {
-        String shell = new String(get("/").body(), StandardCharsets.UTF_8);
-        // nothing is content-versioned (no "?v=" or hashed file names), so nothing may be cached for long
-        assertThat(shell).doesNotContain("?v=");
+    void thePagesMapEveryModuleToAContentVersionedUrl() throws Exception {
+        for (String page : List.of("/", "/editor/")) {
+            HttpResponse<byte[]> response = get(page);
+            String html = new String(response.body(), StandardCharsets.UTF_8);
+            String map = between(html, "<script type=\"importmap\">", "</script>");
+            // before every other script of the page
+            assertThat(html.indexOf("<script type=\"importmap\">")).as(page).isEqualTo(html.indexOf("<script"));
+            // the CSP allows exactly this inline script by its hash; no 'unsafe-inline'
+            String csp = response.headers().firstValue("Content-Security-Policy").orElseThrow();
+            assertThat(csp).as(page).contains("script-src 'self' 'sha256-" + sha256Base64(map) + "'")
+                    .doesNotContain("unsafe-inline").contains("frame-ancestors 'none'");
+            assertThat(response.headers().firstValue("X-Frame-Options")).as(page).hasValue("DENY");
+            String build = response.headers().firstValue("X-Inkboard-Build").orElseThrow();
+            assertThat(html).as(page).contains("<meta name=\"inkboard-build\" content=\"" + build + "\">");
+
+            jakarta.json.JsonObject imports;
+            try (jakarta.json.JsonReader reader = jakarta.json.Json.createReader(new java.io.StringReader(map))) {
+                imports = reader.readObject().getJsonObject("imports");
+            }
+            for (String module : List.of("/ui/app.js", "/ui/sections/devices.js", "/ui/sections/devices/playlist.js",
+                    "/editor/playlist-model.js", "/lib/api.js", "/editor/editor.js")) {
+                byte[] content = get(module).body();
+                String versioned = module + "?v=" + version(content);
+                assertThat(imports.getString(module)).as(page + " " + module).isEqualTo(versioned);
+                // the versioned URL serves the same file with the same validators
+                HttpResponse<byte[]> byVersion = get(versioned);
+                assertThat(byVersion.statusCode()).as(versioned).isEqualTo(200);
+                assertThat(byVersion.body()).as(versioned).isEqualTo(content);
+                assertThat(byVersion.headers().firstValue("Cache-Control")).as(versioned).hasValue("no-cache");
+                assertThat(byVersion.headers().firstValue("ETag")).as(versioned).hasValue(sha256Etag(content));
+            }
+            assertThat(imports.keySet()).as(page).noneMatch(k -> k.startsWith("/vendor/") || k.contains("/tests/")
+                    || k.startsWith("/WEB-INF/"));
+        }
+        String index = new String(get("/").body(), StandardCharsets.UTF_8);
+        assertThat(index).contains("<script type=\"module\" src=\"/ui/app.js?v=" + version(get("/ui/app.js").body()) + "\">");
+        String editor = new String(get("/editor/").body(), StandardCharsets.UTF_8);
+        assertThat(editor).contains("<script type=\"module\" src=\"editor.js?v=" + version(get("/editor/editor.js").body()) + "\">");
+        // the build id is the same on every page and answers a HEAD (the client's "new version?" check)
+        HttpResponse<Void> head = HTTP.send(HttpRequest.newBuilder(URI.create(server.baseUrl() + "/"))
+                .timeout(Duration.ofSeconds(20)).method("HEAD", HttpRequest.BodyPublishers.noBody()).build(),
+                HttpResponse.BodyHandlers.discarding());
+        assertThat(head.statusCode()).isEqualTo(200);
+        assertThat(head.headers().firstValue("X-Inkboard-Build")).isEqualTo(get("/editor/").headers().firstValue("X-Inkboard-Build"));
+    }
+
+    @Test
+    void aModuleUrlOfAnotherReleaseIsNotFoundInsteadOfServingNewContentUnderIt() throws Exception {
+        HttpResponse<byte[]> stale = get("/editor/playlist-model.js?v=OldRelease01");
+        assertThat(stale.statusCode()).isEqualTo(404);
+        assertThat(stale.headers().firstValue("Cache-Control")).hasValue("no-store");
+        assertThat(stale.headers().firstValue("ETag")).isEmpty();
+        // without a version (mock-mode checks, the service worker's precache) the file is served as before
+        assertThat(get("/editor/playlist-model.js").statusCode()).isEqualTo(200);
+        // the parameter means nothing for files that are no modules
+        assertThat(get("/ui/shell.css?v=anything").statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void pagesWithoutModulesAreServedAsTheyAre() throws Exception {
+        HttpResponse<byte[]> redirect = get("/ui/");
+        String html = new String(redirect.body(), StandardCharsets.UTF_8);
+        assertThat(html).doesNotContain("importmap").doesNotContain("?v=");
+        assertThat(redirect.headers().firstValue("Content-Security-Policy").orElseThrow()).doesNotContain("script-src");
     }
 
     @Test

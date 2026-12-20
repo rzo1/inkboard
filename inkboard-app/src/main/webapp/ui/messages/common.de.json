@@ -138,6 +138,7 @@
   "error.database_timeout": "Die Datenbank hat zu lange gebraucht. Bitte erneut versuchen.",
   "error.retryAfter": "Bitte in {s} s erneut versuchen.",
   "error.server": "Serverfehler. Bitte später erneut versuchen.",
+  "error.outdated": "Eine neue Version von Inkboard ist verfügbar. Bitte die Seite neu laden.",
   "error.unknown": "Unerwarteter Fehler.",
   "common.mockUnavailable": "Der Mock-Modus ist in dieser Installation nicht verfügbar. Bitte ohne „?mock=1“ öffnen.",
   "account.install.title": "Als App auf dem Home-Bildschirm",

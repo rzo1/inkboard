@@ -267,7 +267,8 @@ class HealthIT {
         HttpResponse<String> index = server.get("/");
 
         assertThat(index.statusCode()).isEqualTo(200);
-        assertThat(index.body()).contains("<script type=\"module\" src=\"/ui/app.js\"></script>");
+        // the entry module with its content version (StaticCacheIT checks the versioning)
+        assertThat(index.body()).containsPattern("<script type=\"module\" src=\"/ui/app.js\\?v=[A-Za-z0-9_-]{12}\"></script>");
         assertThat(index.headers().firstValue("Content-Security-Policy").orElse("")).contains("default-src 'self'");
         assertThat(index.headers().firstValue("X-Frame-Options")).contains("DENY");
         for (String path : List.of("/ui/app.js", "/ui/theme-init.js", "/ui/tokens.css", "/ui/theme.css", "/ui/shell.css",

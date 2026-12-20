@@ -114,7 +114,9 @@ check_static() {
     pass "GET $path -> 200${needle:+ (contains '$needle')}"
   fi
 }
-check_static / '<script type="module" src="/ui/app.js"></script>'
+# the modules are content-versioned (import map + versioned entry script, ModuleVersions.java)
+check_static / '<script type="module" src="/ui/app.js?v='
+check_static / '<script type="importmap">'
 check_static /ui/app.js 'createRouter'
 check_static /ui/sections/index.js ''
 check_static /ui/messages/common.de.json '"auth.login.title": "Anmelden"'

@@ -114,10 +114,20 @@ export function skeleton(o = {}) {
 }
 
 /**
- * Error state with "Erneut versuchen".
- * @param {{error?: object, message?: string, onRetry?: Function}} o
+ * Error state with "Erneut versuchen". An error of kind `outdated` (a newer release is served, or the modules of the
+ * page do not fit together: core/section-css.js sectionLoadFailure) says so and offers "Neu laden" instead: retrying
+ * in the same document cannot help, only loading the page again does.
+ * @param {{error?: object, message?: string, onRetry?: Function, reload?: Function}} o reload: for tests (default
+ *        location.reload)
  */
 export function errorState(o = {}) {
+  if (o.error?.kind === 'outdated') {
+    const reload = o.reload ?? (() => globalThis.location?.reload());
+    return h('div', { class: 'ui-error-state is-outdated', role: 'alert' },
+      icon('arrow-repeat'),
+      h('p', { text: o.message ?? tr('error.outdated') }),
+      h('button', { type: 'button', class: 'ui-btn is-primary', dataset: { action: 'reload' }, on: { click: () => reload() } }, icon('arrow-clockwise'), h('span', { text: tr('common.update.reload') })));
+  }
   return h('div', { class: 'ui-error-state', role: 'alert' },
     icon('exclamation-triangle-fill'),
     h('p', { text: o.message ?? errorText(o.error) }),

@@ -131,6 +131,22 @@
     return '/';
   }
 
+  /**
+   * Cache key of a static asset: its URL without the content version `?v=…` the server adds to module URLs
+   * (ModuleVersions.java), so one offline copy per file is kept (refreshed by every fetch) and the precached
+   * unversioned entry answers a versioned request offline. Other queries stay part of the key.
+   */
+  function cacheKey(href) {
+    var url;
+    try {
+      url = new URL(href);
+    } catch (e) {
+      return href;
+    }
+    url.searchParams.delete('v');
+    return url.href;
+  }
+
   /** Old caches of this app to delete on activate. */
   function staleCaches(names) {
     return names.filter(function (n) {
@@ -145,6 +161,7 @@
     PRECACHE: PRECACHE,
     classify: classify,
     offlineFallback: offlineFallback,
+    cacheKey: cacheKey,
     staleCaches: staleCaches
   };
 })(typeof self !== 'undefined' ? self : globalThis);
