@@ -73,6 +73,7 @@
     '/editor/index.html',
     '/editor/editor.css',
     '/editor/editor.js',
+    '/editor/chrome-nav.js',
     '/editor/grid-math.js',
     '/editor/layout-model.js',
     '/editor/playlist-model.js',

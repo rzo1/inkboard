@@ -129,4 +129,22 @@ export const tests = {
       box.remove();
     }
   },
+  async 'a window ending at 24:00 shows 24:00 (own time field), typed times are normalized and saved'() {
+    const { env, ed, box, set } = await setup([{ pageId: 'a', enabled: true, windows: [{ start: '18:00', end: '24:00', days: ['MON'] }] }]);
+    try {
+      const end = box.querySelector('#pl-0-w0-end');
+      equal(end.type, 'text', 'no native time input (it cannot show 24:00)');
+      equal(end.value, '24:00');
+      equal(box.querySelector('#pl-0-w0-start').value, '18:00');
+      set('#pl-0-w0-start', '7');
+      equal(box.querySelector('#pl-0-w0-start').value, '07:00');
+      ok(await ed.save(), 'saved');
+      deepEqual(env.sent.entries[0].windows.map((w) => [w.start, w.end]), [['07:00', '24:00']]);
+      set('#pl-0-w0-start', '24');
+      equal(await ed.save(), false, '24:00 is no start time');
+      ok(box.querySelector('#pl-0-w0-start').getAttribute('aria-invalid') === 'true' || box.querySelector('.field-error'), 'field error shown');
+    } finally {
+      box.remove();
+    }
+  },
 };

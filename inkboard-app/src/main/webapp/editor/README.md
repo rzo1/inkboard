@@ -5,7 +5,8 @@ Vanilla ES modules, no build step. Talks to the server only through `../lib/api.
 
 | File | Purpose |
 |---|---|
-| `index.html`, `editor.css`, `editor.js` | page, styles, wiring (targets, pages, save, tabs, language) |
+| `index.html`, `editor.css`, `editor.js` | page, styles (on the admin UI's tokens, light and dark), wiring (targets, pages, save, tabs, leave guard) |
+| `chrome-nav.js` | the admin UI chrome: icon rail (from `ui/sections/index.js`), breadcrumb, "‹ <Gerät>" back link, titles, one-visit `?lang=` |
 | `grid-view.js` | gridstack wrapper: 12 columns, rows from the target aspect ratio, keyboard move/resize |
 | `grid-math.js` | rows/cell geometry (pure, shared rules with the renderer) |
 | `layout-model.js` | placement, min sizes, overlap/bounds validation, clamping, dirty snapshot (pure) |
@@ -17,6 +18,25 @@ Vanilla ES modules, no build step. Talks to the server only through `../lib/api.
 | `mock-api.js` | in-memory backend as a fake `fetch` (implements the contract) with canvas-drawn previews |
 | `messages/de.json`, `messages/en.json` | UI strings (German default) |
 | `tests.html`, `tests/` | test runner page and test suites |
+
+## Chrome and URL flags
+
+The page looks like part of the admin UI (`/ui/`): `ui/theme-init.js`, `ui/tokens.css` and `ui/chrome.css`, never
+Bootstrap or the shell CSS. Phones get "‹ <Gerät>" back to the device detail (`/ui/#/devices/<id>`) and no tab bar
+(focus screen; the editor's own "+ Widget / Speichern" bar stays); from 768 px an icon rail and the breadcrumb
+"Geräte › <Gerät> › Layout|Zeitplan". Every link that leaves the page carries `data-leave` and asks before unsaved
+changes are dropped. The language is the admin UI's (Konto); there is no language select any more.
+
+Layout: the header scrolls away on phones and is sticky from 768 px; `editor.js` keeps `--ed-header-h` at its
+height, which `editor.css` turns into `scroll-padding-top`, so the error/conflict banner and the revealed inspector
+never land under it. Three columns (pages and palette 210 px, canvas, inspector 300 px) only from 1000 px, so the
+64 px icon rail never makes the Kindle canvas narrower than before the rail; below that a single column with the
+bottom bar. From 768 to 1199 px the breadcrumb drops "Geräte ›" (the rail leads there) and the toolbar is compact;
+a long device name is cut with an ellipsis. `scripts/ui-checks/editor.mjs` checks all of this (`headerGeometry`).
+The schedule's time fields are text fields (numeric keyboard, "7" → "07:00"), so an end of day shows as 24:00.
+
+URL flags: `target=<id>`, `page=<id>`, `tab=playlist` (opens the Zeitplan tab), `lang=de|en` (this visit only),
+`theme=light|dark`, `mock=1`. Links into `/ui/` carry `mock`, `theme` and `lang`.
 
 ## Mock mode
 

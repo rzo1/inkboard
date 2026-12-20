@@ -84,6 +84,28 @@ export const tests = {
       }
     }
   },
+  async 'every module the layout editor imports statically is precached (offline boot over HTTPS)'(ctx) {
+    // regression: editor/chrome-nav.js was missing, so offline the whole editor module graph failed to load
+    const seen = new Set();
+    const queue = ['editor/editor.js'];
+    while (queue.length) {
+      const file = queue.shift();
+      if (seen.has(file)) continue;
+      seen.add(file);
+      const src = await ctx.readText(file);
+      const dir = file.split('/').slice(0, -1);
+      for (const m of src.matchAll(/^\s*(?:import|export)\s[^;'"]*?from\s*['"](\.{1,2}\/[^'"]+)['"]|^\s*import\s*['"](\.{1,2}\/[^'"]+)['"]/gm)) {
+        const parts = [...dir];
+        for (const seg of (m[1] ?? m[2]).split('/')) {
+          if (seg === '..') parts.pop();
+          else if (seg !== '.') parts.push(seg);
+        }
+        queue.push(parts.join('/'));
+      }
+    }
+    ok(seen.has('editor/chrome-nav.js'), 'the walk follows editor.js imports');
+    for (const file of seen) ok(R.PRECACHE.includes(`/${file}`), `pwa/sw-routes.js PRECACHE lacks /${file} (static import of the editor)`);
+  },
   'versioned cache name and cleanup of old caches only'() {
     ok(R.CACHE_NAME.startsWith(R.CACHE_PREFIX));
     deepEqual(R.staleCaches([R.CACHE_NAME, `${R.CACHE_PREFIX}old`, 'other-app']), [`${R.CACHE_PREFIX}old`]);

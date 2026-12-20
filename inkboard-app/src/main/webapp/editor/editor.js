@@ -14,13 +14,23 @@ import { createPreviewPane } from './preview-pane.js';
 import { renderPageList } from './page-list.js';
 import { createPlaylistEditor } from './playlist-editor.js';
 import { setupInstallHint, setupServiceWorker } from '../pwa/install.js';
+import { createEditorChrome, visitLanguageStorage } from './chrome-nav.js';
 
 const params = new URLSearchParams(location.search);
 const MOCK = params.get('mock') === '1';
 const LAST_KEY = 'inkboard.editor.last';
-const DESKTOP = '(min-width: 900px)';
+const DESKTOP = '(min-width: 1000px)'; // editor.css: three columns from 1000 px (room for the icon rail)
 
-const i18n = createI18n({ baseUrl: new URL('./messages', import.meta.url).href });
+function safeStorage() {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+// the admin UI's language (Konto); `?lang=` overrides it for this visit (editor/chrome-nav.js)
+const i18n = createI18n({ baseUrl: new URL('./messages', import.meta.url).href, storage: visitLanguageStorage(params.get('lang'), safeStorage()) });
 const t = i18n.t;
 
 const state = {
@@ -48,6 +58,7 @@ let grid;
 let inspector;
 let preview;
 let playlistEditor;
+let chrome = null;
 
 // ---------------------------------------------------------------- helpers
 
@@ -92,6 +103,23 @@ function showBanner(text, { kind = 'error', actions = [] } = {}, { scroll = true
   banner.setAttribute('role', kind === 'ok' ? 'status' : 'alert');
   banner.hidden = false;
   if (kind !== 'ok') banner.scrollIntoView({ block: 'nearest' });
+}
+
+/**
+ * Keeps `--ed-header-h` on <html> at the height of the header while it is sticky (tablet/desktop), 0 otherwise (phones,
+ * where it scrolls away). editor.css turns it into `scroll-padding-top`, so scrollIntoView() of the banner, the
+ * inspector or a focused field never puts them under the header, where a tap would hit the header's back link.
+ */
+function trackHeaderHeight() {
+  const header = $('#ed-chrome');
+  if (!header) return;
+  const update = () => {
+    const sticky = getComputedStyle(header).position === 'sticky';
+    document.documentElement.style.setProperty('--ed-header-h', `${sticky ? Math.ceil(header.getBoundingClientRect().height) : 0}px`);
+  };
+  update();
+  if (typeof ResizeObserver === 'function') new ResizeObserver(update).observe(header);
+  addEventListener('resize', update);
 }
 
 function hideBanner() {
@@ -418,6 +446,7 @@ async function confirmDiscard() {
 async function loadTarget(targetId, preferredPageId) {
   state.target = state.targets.find((x) => x.id === targetId) || state.targets[0] || null;
   $('#target-select').value = state.target?.id ?? '';
+  chrome?.sync();
   if (!state.target) {
     showBanner(() => t('editor.noTargets'), { kind: 'warn' });
     return;
@@ -761,6 +790,7 @@ function setTab(tab) {
     panel.hidden = !on;
   }
   document.body.dataset.tab = tab;
+  chrome?.sync();
   if (tab === 'layout') requestAnimationFrame(() => grid.resize());
 }
 
@@ -791,6 +821,7 @@ function relabelAll() {
   updateGridInfo();
   updateDirty();
   $('#lang-select').value = i18n.lang;
+  chrome?.sync();
 }
 
 /** Asks before unsaved layout or playlist changes are dropped; true = go ahead (nothing unsaved is left then). */
@@ -811,10 +842,13 @@ function wireUi() {
     }
     await loadTarget(next);
   });
-  // back to the shell (the only way out in the iOS home-screen web clip): asks first if something is unsaved
-  $('#back-link').addEventListener('click', async (e) => {
+  // back into the admin UI ("‹ Küche", the breadcrumb, the rail; the only way out in the iOS home-screen web clip):
+  // every link marked data-leave asks first if something is unsaved. A modified click (new tab) loses nothing.
+  document.addEventListener('click', async (e) => {
+    const link = e.target instanceof Element ? e.target.closest('a[data-leave]') : null;
+    if (!link || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    const href = e.currentTarget.href;
+    const href = link.href;
     if (!(await confirmLeave())) return;
     state.playlistDirty = false; // confirmed: the beforeunload guard must not ask a second time
     location.assign(href);
@@ -823,6 +857,7 @@ function wireUi() {
     await i18n.setLang(e.target.value);
   });
   i18n.onChange(relabelAll);
+  i18n.onChange(() => chrome.relabel());
   for (const b of [$('#save-btn'), $('#save-btn-mobile')]) b.addEventListener('click', () => saveLayout());
   $('#add-widget-btn').addEventListener('click', () => showDialog($('#palette-sheet')));
   $('#palette-sheet').addEventListener('click', (e) => {
@@ -869,6 +904,8 @@ async function boot() {
   }
   i18n.apply();
   $('#lang-select').value = i18n.lang;
+  chrome = createEditorChrome({ i18n, getState: () => state });
+  chrome.relabel();
 
   if (MOCK) {
     let mockModule;
@@ -943,6 +980,7 @@ async function boot() {
     },
   });
   wireUi();
+  trackHeaderHeight();
   setTab('layout');
   // phones: the page list starts collapsed so the grid is visible without scrolling
   if (!matchMedia(DESKTOP).matches) $('#pages-details').open = false;
@@ -980,6 +1018,8 @@ async function boot() {
   const targetId = known(wanted) ? wanted : known(last.targetId) ? last.targetId : state.targets[0]?.id;
   const pageId = params.get('page') || (last.targetId === targetId ? last.pageId : null);
   await loadTarget(targetId, pageId);
+  // `?tab=playlist` (the device detail's "Zeitplan" link) opens the schedule
+  if (params.get('tab') === 'playlist') setTab('playlist');
   document.body.dataset.ready = '1';
 }
 
