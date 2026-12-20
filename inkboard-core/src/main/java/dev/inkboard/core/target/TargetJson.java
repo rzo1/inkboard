@@ -31,6 +31,7 @@ final class TargetJson {
         PageLayout layout = RenderService.layout(data);
         JsonObjectBuilder json = Json.createObjectBuilder()
                 .add("id", target.getId())
+                .add("version", target.getSettingsVersion())
                 .add("name", target.getName())
                 .add("width", target.getWidth())
                 .add("height", target.getHeight())

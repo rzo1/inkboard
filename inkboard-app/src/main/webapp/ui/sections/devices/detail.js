@@ -314,8 +314,17 @@ export async function renderDetail(ctx) {
       if (fixAdvanced) settings.openAdvanced();
       let updated;
       try {
-        updated = await ctx.api.request('PUT', `/api/admin/targets/${enc(id)}`, { body: updateBody(values) });
+        updated = await ctx.api.request('PUT', `/api/admin/targets/${enc(id)}`, { body: updateBody(values, target.version) });
       } catch (err) {
+        if (err?.kind === 'conflict' && !unfitPages(err)) {
+          // changed elsewhere since the page was opened: never overwrite it silently
+          formAlert(settings.form, ctx.t('devices.conflict.text'));
+          toast(ctx.t('devices.conflict.toast'), { kind: 'error', action: { label: ctx.t('devices.conflict.reload'), run: () => {
+            bar.reset();
+            ctx.current()?.rerender();
+          } } });
+          return false;
+        }
         const unfit = unfitPages(err);
         if (unfit) {
           settings.openAdvanced();

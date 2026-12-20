@@ -235,5 +235,8 @@
   "devices.danger.deleted": "“{name}” deleted",
   "devices.detail.notFound": "Device not found",
   "devices.detail.notFoundText": "This device does not exist (any more).",
-  "devices.detail.toList": "To the devices"
+  "devices.detail.toList": "To the devices",
+  "devices.conflict.text": "The device was changed elsewhere in the meantime. Reload to see the current state (your changes will be lost).",
+  "devices.conflict.toast": "Changed in the meantime",
+  "devices.conflict.reload": "Reload"
 }

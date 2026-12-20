@@ -235,5 +235,8 @@
   "devices.danger.deleted": "„{name}“ gelöscht",
   "devices.detail.notFound": "Gerät nicht gefunden",
   "devices.detail.notFoundText": "Dieses Gerät gibt es nicht (mehr).",
-  "devices.detail.toList": "Zu den Geräten"
+  "devices.detail.toList": "Zu den Geräten",
+  "devices.conflict.text": "Das Gerät wurde inzwischen an anderer Stelle geändert. Neu laden, um den aktuellen Stand zu sehen (deine Änderungen gehen dabei verloren).",
+  "devices.conflict.toast": "Inzwischen geändert",
+  "devices.conflict.reload": "Neu laden"
 }

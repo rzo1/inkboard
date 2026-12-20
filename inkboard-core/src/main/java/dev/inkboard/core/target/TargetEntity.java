@@ -122,6 +122,10 @@ public class TargetEntity {
     @Column(name = "playlist_version", nullable = false)
     private int playlistVersion;
 
+    /** Optimistic lock of the device settings; incremented by {@link TargetService#updateTarget}. */
+    @Column(name = "settings_version", nullable = false)
+    private int settingsVersion;
+
     @Column(name = "created_ms", nullable = false)
     private long createdMs;
 
@@ -278,6 +282,14 @@ public class TargetEntity {
 
     public void setCursorPosition(int cursorPosition) {
         this.cursorPosition = cursorPosition;
+    }
+
+    public int getSettingsVersion() {
+        return settingsVersion;
+    }
+
+    public void setSettingsVersion(int settingsVersion) {
+        this.settingsVersion = settingsVersion;
     }
 
     public int getPlaylistVersion() {

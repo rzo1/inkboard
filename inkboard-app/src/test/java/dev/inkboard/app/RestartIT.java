@@ -35,7 +35,7 @@ class RestartIT {
             dataDir = first.dataDir();
             database = first.database();
             assertThat(first.get("/health/ready").body()).contains("\"status\":\"UP\"");
-            assertThat(first.output()).contains("Module 'core': 7 migration(s) applied")
+            assertThat(first.output()).contains("Module 'core': 8 migration(s) applied")
                     .contains("Database: PostgreSQL");
         }
 
@@ -59,7 +59,7 @@ class RestartIT {
         }
         assertThat(secondOutput)
                 .contains("Module 'core': 0 migration(s) applied")
-                .doesNotContain("Module 'core': 7 migration(s) applied")
+                .doesNotContain("Module 'core': 8 migration(s) applied")
                 .doesNotContain("Generated bootstrap admin password")
                 .contains("Inkboard started");
 

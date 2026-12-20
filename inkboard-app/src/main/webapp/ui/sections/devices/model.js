@@ -100,9 +100,13 @@ export function locationProblem(lat, lon) {
   return null;
 }
 
-/** The PUT /api/admin/targets/{id} body of the device detail form (all fields of the form). */
-export function updateBody(values) {
+/**
+ * The PUT /api/admin/targets/{id} body of the device detail form (all fields of the form), with the settings
+ * `version` the form is based on when given (a stale one answers 409 conflict instead of overwriting).
+ */
+export function updateBody(values, version) {
   return {
+    ...(Number.isInteger(version) ? { version } : {}),
     name: String(values.name ?? '').trim(),
     rotation: integer(values.rotation),
     locale: values.locale,

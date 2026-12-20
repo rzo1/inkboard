@@ -114,9 +114,25 @@ public class TargetService {
      * concurrent change of the others with what it read before).
      */
     public UpdatedTarget updateTarget(String id, java.util.function.UnaryOperator<TargetData> change) {
+        return updateTarget(id, null, change);
+    }
+
+    /**
+     * {@link #updateTarget(String, java.util.function.UnaryOperator)} with an optimistic lock: if
+     * {@code expectedVersion} is given and is not the committed settings version, nothing changes and
+     * the call fails with 409 {@code conflict} (without {@code current}; the caller adds it). Every
+     * successful update increments the version.
+     */
+    public UpdatedTarget updateTarget(String id, Integer expectedVersion,
+            java.util.function.UnaryOperator<TargetData> change) {
         // target row lock before anything is read or changed (one flush could write the target and its pages in
         // any order; a target deleted meanwhile is 404)
         TargetEntity entity = lockedTarget(id);
+        if (expectedVersion != null && expectedVersion != entity.getSettingsVersion()) {
+            throw dev.inkboard.spi.web.ApiError.conflict("The device settings were changed in the meantime",
+                    (jakarta.json.JsonValue) null);
+        }
+        entity.setSettingsVersion(entity.getSettingsVersion() + 1);
         dev.inkboard.core.render.GridGeometry oldGrid =
                 dev.inkboard.core.render.RenderService.layout(TargetData.of(entity)).grid();
         TargetData data = change.apply(TargetData.of(entity));

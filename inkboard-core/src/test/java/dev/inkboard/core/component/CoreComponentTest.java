@@ -50,14 +50,14 @@ public class CoreComponentTest extends ComponentTestBase {
     @Test
     void everyModuleWithMigrationsHasItsOwnHistoryTable() {
         assertThat(migrator.isMigrated()).isTrue();
-        assertThat(migrator.lastRun()).containsEntry("core", 7).containsEntry("fixture", 2)
+        assertThat(migrator.lastRun()).containsEntry("core", 8).containsEntry("fixture", 2)
                 .containsEntry("nomigrations", 0);
         List<String> tables = jdbc.query("SELECT table_name FROM information_schema.tables"
                 + " WHERE table_schema = current_schema()", row -> row.getString(1));
         assertThat(tables).contains("flyway_schema_history_core", "flyway_schema_history_fixture", "fixture_item")
                 .doesNotContain("flyway_schema_history", "flyway_schema_history_nomigrations");
         assertThat(jdbc.queryOne("SELECT COUNT(*) FROM \"flyway_schema_history_core\" WHERE \"success\" AND \"type\" = 'SQL'",
-                row -> row.getInt(1))).contains(7);
+                row -> row.getInt(1))).contains(8);
     }
 
     @Test

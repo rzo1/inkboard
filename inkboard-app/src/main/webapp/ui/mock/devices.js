@@ -61,6 +61,7 @@ export default function install(mock) {
       expectedNext: null,
       refreshPlan: { schedule: '*/30 5-22 * * *', wakesPerDay: 36, awakeSecondsPerWake: 20, batteryDays: 24 },
       status: { state: 'NEVER_SEEN', flags: [] },
+      version: 0,
       telemetry: { battery: null, charging: null, wifi: null, firmware: null, model: null, modelName: null, uptimeSeconds: null, script: null, temperature: null, storageMiB: null, memoryMiB: null, scheduled: null, lastResult: null },
       ...extra,
     });
@@ -182,11 +183,16 @@ export default function install(mock) {
   mock.route('PUT', '/api/admin/targets/:id', ({ params, body }) => {
     const t = find(params.id);
     if (!t) return mock.error(404, 'not_found');
+    // optional optimistic lock as on the server (core V8 settings_version)
+    if (body && body.version !== undefined && body.version !== null && body.version !== t.version) {
+      return mock.error(409, 'conflict', { message: 'The device settings were changed in the meantime', current: out(t) });
+    }
     const merged = { ...t };
     for (const k of KEYS) if (body && k in body) merged[k] = body[k];
     const f = problems(merged);
     if (Object.keys(f).length) return mock.error(400, 'validation_failed', { fields: f });
     for (const k of KEYS) if (body && k in body) t[k] = merged[k];
+    t.version += 1;
     return { ...out(t), adjustedPages: [] };
   });
 

@@ -40,6 +40,9 @@ import java.util.regex.Pattern;
 @Priority(Priorities.AUTHENTICATION - 500)
 public class AuthFilter implements ContainerRequestFilter, ContainerResponseFilter {
 
+    private static final org.apache.logging.log4j.Logger LOG =
+            org.apache.logging.log4j.LogManager.getLogger(AuthFilter.class);
+
     public static final String CSRF_HEADER = "X-CSRF-Token";
 
     /** Request property that holds the {@link Session} of an authenticated request. */
@@ -95,8 +98,8 @@ public class AuthFilter implements ContainerRequestFilter, ContainerResponseFilt
             return;
         }
 
-        Cookie cookie = request.getCookies().get(SessionCookie.NAME);
-        Optional<Session> session = cookie == null ? Optional.empty() : auth().session(cookie.getValue());
+        String cookie = sessionCookieValue(request);
+        Optional<Session> session = cookie == null ? Optional.empty() : auth().session(cookie);
         boolean mutating = !SAFE_METHODS.contains(method);
         String csrf = request.getHeaderString(CSRF_HEADER);
 
@@ -139,5 +142,44 @@ public class AuthFilter implements ContainerRequestFilter, ContainerResponseFilt
         if (isInkboardApi(request) && !response.getHeaders().containsKey("Cache-Control")) {
             response.getHeaders().putSingle("Cache-Control", Responses.NO_STORE);
         }
+    }
+
+    /**
+     * The value of the session cookie, or {@code null}. A Cookie header the JAX-RS runtime cannot parse (e.g.
+     * {@code Cookie: ,;;} from some client) is not a server error: it is read leniently, so a malformed third-party
+     * cookie neither logs the admin out nor fills the log with ERROR stack traces (debug only).
+     */
+    static String sessionCookieValue(ContainerRequestContext request) {
+        try {
+            Cookie cookie = request.getCookies().get(SessionCookie.NAME);
+            return cookie == null ? null : cookie.getValue();
+        } catch (IllegalArgumentException e) {
+            LOG.debug("Malformed Cookie header, read leniently"); // no message: it quotes the header
+            return sessionCookieValue(request.getHeaders().get(jakarta.ws.rs.core.HttpHeaders.COOKIE));
+        }
+    }
+
+    /** Lenient parse of raw Cookie headers: the first {@code inkboard_session=value} pair (quotes stripped). */
+    static String sessionCookieValue(java.util.List<String> headers) {
+        if (headers == null) {
+            return null;
+        }
+        for (String header : headers) {
+            if (header == null) {
+                continue;
+            }
+            for (String part : header.split("[;,]")) {
+                int eq = part.indexOf('=');
+                if (eq <= 0 || !part.substring(0, eq).trim().equals(SessionCookie.NAME)) {
+                    continue;
+                }
+                String value = part.substring(eq + 1).trim();
+                if (value.length() >= 2 && value.startsWith("\"") && value.endsWith("\"")) {
+                    value = value.substring(1, value.length() - 1);
+                }
+                return value.isEmpty() ? null : value;
+            }
+        }
+        return null;
     }
 }

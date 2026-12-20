@@ -46,7 +46,8 @@ import java.util.Locale;
  * GET    /api/admin/targets                                   list
  * POST   /api/admin/targets                                   create ({name, ...}; "withDefaultPage": true adds a start page)
  * GET    /api/admin/targets/{id}
- * PUT    /api/admin/targets/{id}                              change (only the given properties)
+ * PUT    /api/admin/targets/{id}                              change (only the given properties; optional
+ *                                                             {@code version}: 409 conflict + current if stale)
  * DELETE /api/admin/targets/{id}
  * POST   /api/admin/targets/{id}/token                        new access token; the old one stops working
  * GET    /api/admin/targets/{id}/pages                       Page[] in playlist order
@@ -130,8 +131,19 @@ public class TargetResource {
     @Consumes("application/json")
     public Response update(@PathParam("id") String id, byte[] body) {
         JsonObject json = JsonRequests.object(body);
+        // optional optimistic lock: the settings version the client's form is based on (409 + current if stale)
+        Integer version = JsonRequests.integer(json, "version");
         // merged with the committed target under its row lock (a concurrent change of other fields stays)
-        TargetService.UpdatedTarget updated = targets.updateTarget(id, current -> TargetData.merge(current, json));
+        TargetService.UpdatedTarget updated;
+        try {
+            updated = targets.updateTarget(id, version, current -> TargetData.merge(current, json));
+        } catch (RuntimeException e) {
+            ApiError api = Causes.find(e, ApiError.class).orElse(null);
+            if (api != null && api.status() == 409 && api.current() == null && "conflict".equals(api.code())) {
+                throw ApiError.conflict(api.getMessage(), json(targets.target(id)).build());
+            }
+            throw e;
+        }
         jakarta.json.JsonArrayBuilder adjusted = jakarta.json.Json.createArrayBuilder();
         updated.adjustedPages().forEach(page -> adjusted.add(jakarta.json.Json.createObjectBuilder()
                 .add("id", page.getId()).add("name", page.getName()).add("layoutVersion", page.getLayoutVersion())));

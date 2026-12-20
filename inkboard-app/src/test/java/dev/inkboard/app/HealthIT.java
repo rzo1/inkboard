@@ -238,7 +238,7 @@ class HealthIT {
     void migrationsOfAllModulesRanAtStartupAndAllModulesAreRegistered() {
         String output = server.output();
 
-        assertThat(output).contains("Module 'core': 7 migration(s) applied from db/migration/core, schema version 7");
+        assertThat(output).contains("Module 'core': 8 migration(s) applied from db/migration/core, schema version 8");
         assertThat(output).contains(
                 "Module 'calendar': 1 migration(s) applied from db/migration/calendar, schema version 1");
         assertThat(output).contains(
