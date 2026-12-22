@@ -50,7 +50,7 @@
     <version.microprofile-health>4.0.1</version.microprofile-health>
     <version.microprofile-config>3.1</version.microprofile-config>
     <!-- MicroProfile Config implementation shipped with TomEE ${version.tomee}; tests only -->
-    <version.smallrye-config>3.18.2</version.smallrye-config>
+    <version.smallrye-config>4.3.1</version.smallrye-config>
     <!-- JAX-RS implementation shipped with TomEE ${version.tomee}; tests only (RuntimeDelegate for Response in component tests) -->
     <version.cxf>4.2.4</version.cxf>
     <!-- JSON-P / JSON-B implementation shipped with TomEE ${version.tomee}; tests only -->
