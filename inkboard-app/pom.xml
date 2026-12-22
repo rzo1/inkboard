@@ -29,8 +29,6 @@
       server). To include them in a local WAR anyway: -Dinkboard.war.excludes=none
     -->
     <inkboard.war.excludes>editor/tests/**,editor/tests.html,editor/mock-api.js,ui/tests/**,ui/mock/**,ui/core/mock.js,vendor/bootstrap/js/**,**/README.md</inkboard.war.excludes>
-    <!-- Tomcat of TomEE ${version.tomee} (tomee-project: tomcat.version); compile-only API of the start guard -->
-    <version.tomcat>11.0.27</version.tomcat>
   </properties>
 
   <dependencies>
@@ -78,12 +76,11 @@
 
     <!--
       Compile-only: Tomcat's API for the container-level start guard (src/tomcat, lib/inkboard-tomcat.jar); the
-      server provides it. Not packaged into the WAR.
+      server provides it. Not packaged into the WAR. Version (Tomcat of TomEE ${version.tomee}) from the TomEE BOM.
     -->
     <dependency>
       <groupId>org.apache.tomcat</groupId>
       <artifactId>tomcat-catalina</artifactId>
-      <version>${version.tomcat}</version>
       <scope>provided</scope>
     </dependency>
 

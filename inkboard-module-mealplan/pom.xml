@@ -78,11 +78,10 @@
       <!--
         JAX-RS implementation for jakarta.ws.rs.core.Response in the component tests, which call the
         resource and the exception mappers directly (no HTTP server in ApplicationComposer on TomEE 11).
-        4.2.4 is the CXF version of TomEE 11.0.0-M2 (version.cxf of org.apache.tomee:tomee-project).
+        Version from the TomEE BOM.
       -->
       <groupId>org.apache.cxf</groupId>
       <artifactId>cxf-rt-frontend-jaxrs</artifactId>
-      <version>4.2.4</version>
       <scope>test</scope>
     </dependency>
     <dependency>

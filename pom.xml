@@ -45,21 +45,20 @@
     <maven.compiler.release>${java.release}</maven.compiler.release>
 
     <!-- runtime -->
+    <!--
+      TomEE release. Every library TomEE ships (Jakarta EE and MicroProfile APIs, OpenJPA, CXF, Johnzon, SmallRye
+      Config, Tomcat, xbean-asm, ...) gets its version from the TomEE BOM org.apache.tomee.bom:tomee-microprofile
+      of this release (imported in <dependencyManagement> below), so the build always matches the container.
+      The Dockerfile's ARG TOMEE_VERSION must equal this value (DockerfileTest).
+    -->
     <version.tomee>11.0.0-M2</version.tomee>
-    <version.jakartaee-api>11.0.0-M1</version.jakartaee-api>
-    <version.microprofile-health>4.0.1</version.microprofile-health>
-    <version.microprofile-config>3.1</version.microprofile-config>
-    <!-- MicroProfile Config implementation shipped with TomEE ${version.tomee}; tests only -->
-    <version.smallrye-config>3.18.2</version.smallrye-config>
-    <!-- JAX-RS implementation shipped with TomEE ${version.tomee}; tests only (RuntimeDelegate for Response in component tests) -->
-    <version.cxf>4.2.4</version.cxf>
-    <!-- JSON-P / JSON-B implementation shipped with TomEE ${version.tomee}; tests only -->
-    <version.johnzon>2.2.0</version.johnzon>
-
-    <!-- JPA provider shipped with TomEE ${version.tomee} (provided, never packaged) -->
-    <version.openjpa>4.1.1</version.openjpa>
-    <!-- shaded ASM shipped with TomEE ${version.tomee}; used by the OpenJPA enhancer at build time -->
-    <version.xbean-asm>5.0.0</version.xbean-asm>
+    <!--
+      Plugin dependencies cannot take versions from a BOM. The OpenJPA enhancer (openjpa-maven-plugin) and its
+      shaded ASM must equal the OpenJPA and xbean-asm9-shaded versions of TomEE ${version.tomee}, i.e. of the BOM
+      (TomEeBomConsistencyTest in inkboard-app fails otherwise).
+    -->
+    <version.plugin.openjpa>4.1.1</version.plugin.openjpa>
+    <version.plugin.xbean-asm>5.0.0</version.plugin.xbean-asm>
 
     <!-- JDBC driver of the container DataSources: container lib (<libs> of inkboard-app), never in the WAR -->
     <version.postgresql>42.7.15</version.postgresql>
@@ -174,34 +173,25 @@
         <type>pom</type>
         <scope>import</scope>
       </dependency>
-
-      <!-- APIs provided by TomEE (never packaged) -->
       <dependency>
-        <groupId>org.apache.tomee</groupId>
-        <artifactId>jakartaee-api</artifactId>
-        <version>${version.jakartaee-api}</version>
-        <scope>provided</scope>
-      </dependency>
-      <dependency>
-        <groupId>org.eclipse.microprofile.health</groupId>
-        <artifactId>microprofile-health-api</artifactId>
-        <version>${version.microprofile-health}</version>
-        <scope>provided</scope>
-      </dependency>
-      <dependency>
-        <groupId>org.eclipse.microprofile.config</groupId>
-        <artifactId>microprofile-config-api</artifactId>
-        <version>${version.microprofile-config}</version>
-        <scope>provided</scope>
+        <!--
+          Versions of everything TomEE ${version.tomee} MicroProfile ships. Imported after the Log4j2 and JUnit BOMs:
+          for artifacts managed by several imported BOMs the first one wins, and the TomEE BOM (through its parent
+          tomee-project) also manages older JUnit artifacts. Scopes are set in the module POMs (a managed scope
+          would need an own entry with an explicit version, which the import would not fill in).
+          The BOM also aligns transitive libraries with TomEE's versions (e.g. commons-codec, commons-lang3,
+          commons-pool2, Jackson annotations of Testcontainers), so module and test class paths match the container.
+          The BOM also pins xbean-asm9-shaded to TomEE's version for the tests: OpenJPA itself asks for an older
+          shaded ASM that cannot read Java 25 class files.
+        -->
+        <groupId>org.apache.tomee.bom</groupId>
+        <artifactId>tomee-microprofile</artifactId>
+        <version>${version.tomee}</version>
+        <type>pom</type>
+        <scope>import</scope>
       </dependency>
 
       <!-- data access -->
-      <dependency>
-        <groupId>org.apache.openjpa</groupId>
-        <artifactId>openjpa</artifactId>
-        <version>${version.openjpa}</version>
-        <scope>provided</scope>
-      </dependency>
       <dependency>
         <!-- container lib in production (provided); the tests get it through inkboard-testsupport -->
         <groupId>org.postgresql</groupId>
@@ -226,16 +216,6 @@
             <artifactId>flyway-database-cockroachdb</artifactId>
           </exclusion>
         </exclusions>
-      </dependency>
-
-      <dependency>
-        <!--
-          OpenJPA ${version.openjpa} asks for an older shaded ASM that cannot read Java 25 class files;
-          TomEE ${version.tomee} ships this version, so tests must use it as well.
-        -->
-        <groupId>org.apache.xbean</groupId>
-        <artifactId>xbean-asm9-shaded</artifactId>
-        <version>${version.xbean-asm}</version>
       </dependency>
 
       <!-- images -->
@@ -290,19 +270,6 @@
         <version>${version.testcontainers}</version>
       </dependency>
       <dependency>
-        <!-- JSON-P implementation of TomEE ${version.tomee}, for plain unit tests -->
-        <groupId>org.apache.johnzon</groupId>
-        <artifactId>johnzon-core</artifactId>
-        <version>${version.johnzon}</version>
-        <scope>test</scope>
-      </dependency>
-      <dependency>
-        <groupId>io.smallrye.config</groupId>
-        <artifactId>smallrye-config</artifactId>
-        <version>${version.smallrye-config}</version>
-        <scope>test</scope>
-      </dependency>
-      <dependency>
         <groupId>org.assertj</groupId>
         <artifactId>assertj-core</artifactId>
         <version>${version.assertj}</version>
@@ -320,12 +287,10 @@
         <version>${version.zxing}</version>
         <scope>test</scope>
       </dependency>
-      <dependency>
-        <groupId>org.apache.cxf</groupId>
-        <artifactId>cxf-rt-frontend-jaxrs</artifactId>
-        <version>${version.cxf}</version>
-        <scope>test</scope>
-      </dependency>
+      <!--
+        TomEE's test containers. openejb-core is also in the TomEE BOM; it is declared here for its exclusion,
+        which needs an explicit version (the same ${version.tomee}).
+      -->
       <dependency>
         <groupId>org.apache.tomee</groupId>
         <artifactId>openejb-core</artifactId>
@@ -461,19 +426,19 @@
           <version>${version.plugin.enforcer}</version>
         </plugin>
         <plugin>
-          <!-- build-time enhancement of JPA entities, same OpenJPA version as TomEE ships -->
+          <!-- build-time enhancement of JPA entities, same OpenJPA version as TomEE ships (version.plugin.openjpa) -->
           <groupId>org.apache.openjpa</groupId>
           <artifactId>openjpa-maven-plugin</artifactId>
-          <version>${version.openjpa}</version>
+          <version>${version.plugin.openjpa}</version>
           <dependencies>
             <!--
-              OpenJPA ${version.openjpa} brings an ASM that stops at Java 24 class files. TomEE ${version.tomee}
+              OpenJPA brings an ASM that stops at Java 24 class files. TomEE ${version.tomee}
               runs the same OpenJPA with this newer shaded ASM, which reads Java 25 (major version 69).
             -->
             <dependency>
               <groupId>org.apache.xbean</groupId>
               <artifactId>xbean-asm9-shaded</artifactId>
-              <version>${version.xbean-asm}</version>
+              <version>${version.plugin.xbean-asm}</version>
             </dependency>
           </dependencies>
         </plugin>

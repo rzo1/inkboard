@@ -5,12 +5,15 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
-    # Libraries that TomEE 11.0.0-M2 ships must stay at the versions of that TomEE release.
-    # They change only together with a deliberate TomEE upgrade, never one by one.
+    # Libraries that TomEE ships take their versions from the TomEE BOM (org.apache.tomee.bom:tomee-microprofile,
+    # version.tomee). They change only together with a deliberate TomEE upgrade, never one by one: the BOM itself
+    # is ignored because the Dockerfile's ARG TOMEE_VERSION must move with it (DockerfileTest), and the OpenJPA
+    # enhancer plugin and its xbean-asm dependency must equal the BOM's versions (TomEeBomConsistencyTest).
     ignore:
       - dependency-name: 'org.apache.tomee*'
       - dependency-name: 'org.apache.tomcat*'
       - dependency-name: 'org.apache.openjpa*'
+      - dependency-name: 'org.apache.xbean*'
       - dependency-name: 'org.apache.cxf*'
       - dependency-name: 'org.apache.johnzon*'
       - dependency-name: 'org.eclipse.microprofile*'
