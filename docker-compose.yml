@@ -4,32 +4,27 @@
 #   mkdir -p secrets && openssl rand -base64 32 | tr -d '\n' > secrets/db_password.txt
 #   sudo chown 568:568 secrets/db_password.txt && sudo chmod 400 secrets/db_password.txt
 #   (compose bind-mounts the file with its host owner and mode; uid/gid/mode of a secret are ignored without
-#   Swarm. Inkboard runs as 568 and must be able to read it; postgres reads it as root. README "Docker compose".)
+#   Swarm. Inkboard runs as 568 and must be able to read it; postgres reads it as root.
+#   guide/configuration.md "Docker image".)
 #   (optional) put INKBOARD_ADMIN_BOOTSTRAP_PASSWORD=... into .env; otherwise Inkboard generates one and logs
 #   it once at WARN: docker compose logs inkboard | grep -i bootstrap
 #   docker compose up -d
 #
 # The Inkboard image: INKBOARD_IMAGE (default inkboard:latest), built from the Dockerfile at the repository root
-# (scripts/build-image.sh; multi-arch amd64/arm64 with --platform, see README "Docker image").
+# (scripts/build-image.sh; multi-arch amd64/arm64 with --platform, see guide/configuration.md "Docker image").
 # Host port: INKBOARD_HTTP_PORT (default 8080), plain HTTP on the LAN (the Kindle cannot do modern TLS).
 #
 # The Inkboard container runs as UID/GID 568 with a read-only root file system: only /data (volume) and the tmpfs
 # mounts below are writable. "docker compose stop" sends SIGTERM; Inkboard stops cleanly within a few seconds
 # (stop_grace_period 30 s). Healthy only when /health/ready answers 200 (database reachable, startup complete).
 #
-# TrueNAS SCALE (Apps > Discover Apps > Custom App > "Install via YAML"):
-#   - replace the named volumes by host paths on your pool, e.g.
-#       /mnt/tank/apps/inkboard/data      -> /data                     (owner 568:568, Inkboard's user)
-#       /mnt/tank/apps/inkboard/postgres  -> /var/lib/postgresql       (the postgres image fixes its own owner)
-#   - put the password file on the pool (e.g. /mnt/tank/apps/inkboard/secrets/db_password.txt, owner 568:568,
-#     mode 400) and use that
-#     absolute path below, or set POSTGRES_PASSWORD / INKBOARD_DB_PASSWORD as environment variables instead
-#     of the *_FILE variables (both services need the same value).
-#   - back up both paths: /data holds secret.key, without which encrypted settings (CalDAV passwords, API
-#     keys) cannot be read; the database holds everything else. The admin UI also offers a logical backup
-#     (Settings > Backup); see README "Backup and restore".
+# Back up both volumes: /data holds secret.key, without which encrypted settings (CalDAV passwords, API keys)
+# cannot be read; the database holds everything else. The admin UI also offers a logical backup (Settings > Backup);
+# see guide/operations.md "Backup and restore".
 #
-# PostgreSQL major upgrades (18 -> 19 ...) need a dump and restore: README "PostgreSQL major upgrade".
+# TrueNAS SCALE Custom App: guide/truenas.md.
+#
+# PostgreSQL major upgrades (18 -> 19 ...) need a dump and restore: guide/operations.md "PostgreSQL major upgrade".
 
 name: inkboard
 
