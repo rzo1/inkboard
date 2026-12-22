@@ -5,6 +5,17 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
+    # Libraries that TomEE 11.0.0-M2 ships must stay at the versions of that TomEE release.
+    # They change only together with a deliberate TomEE upgrade, never one by one.
+    ignore:
+      - dependency-name: 'org.apache.tomee*'
+      - dependency-name: 'org.apache.tomcat*'
+      - dependency-name: 'org.apache.openjpa*'
+      - dependency-name: 'org.apache.cxf*'
+      - dependency-name: 'org.apache.johnzon*'
+      - dependency-name: 'org.eclipse.microprofile*'
+      - dependency-name: 'io.smallrye*'
+      - dependency-name: 'jakarta.*'
     groups:
       maven-minor-patch:
         update-types: [minor, patch]
