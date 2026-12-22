@@ -2,7 +2,7 @@ package dev.inkboard.core.kindle;
 
 /**
  * Rough battery life of a Kindle Paperwhite 3 running kindle-dash with Inkboard's scripts, from the number of wake-ups
- * per day. Pure logic. Every constant is an <b>assumption</b> (documented in the README section "Battery life"), to
+ * per day. Pure logic. Every constant is an <b>assumption</b> (documented in guide/kindle.md, "Refresh and battery life"), to
  * be replaced by a measurement on a real device:
  *
  * <ul>

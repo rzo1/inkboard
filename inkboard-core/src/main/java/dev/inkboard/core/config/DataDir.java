@@ -90,8 +90,8 @@ public final class DataDir {
 
     /** For the container: the data directory is usually a host path (TrueNAS dataset) owned by someone else. */
     private static final String OWNER_HINT = "If it is a host path mounted into the container (e.g. a TrueNAS"
-            + " dataset), make it writable for this process, e.g. on the host: chown 568:568 <host path> (see README"
-            + " \"Docker compose\"). ";
+            + " dataset), make it writable for this process, e.g. on the host: chown 568:568 <host path> (see"
+            + " guide/configuration.md). ";
 
     private static final String HINT = "Set the environment variable " + ENV_VARIABLE
             + " (or the system property " + PROPERTY + ") to a directory the server may write to; the default is "

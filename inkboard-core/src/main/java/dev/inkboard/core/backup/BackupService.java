@@ -29,7 +29,7 @@ import javax.sql.DataSource;
 /**
  * Logical backup of the Inkboard database, made inside the Inkboard container without extra binaries
  * (no {@code pg_dump} in the image): a gzip-compressed SQL script in PostgreSQL's plain dump style that
- * {@code psql} restores (see README, "Backup and restore").
+ * {@code psql} restores (see guide/operations.md, "Backup and restore").
  *
  * <p><b>Consistent:</b> one {@code REPEATABLE READ READ ONLY} transaction on the non-JTA DataSource, so all
  * tables are read from the same snapshot. <b>Data only:</b> the schema is Flyway's: the script restores into
@@ -119,7 +119,7 @@ public class BackupService {
         }
 
         out.write("-- Inkboard backup (logical, data only), created " + now + "\n");
-        out.write("-- Restore into the database of an Inkboard of the same version (README, \"Backup and restore\"):\n");
+        out.write("-- Restore into the database of an Inkboard of the same version (guide/operations.md, \"Backup and restore\"):\n");
         out.write("--   gunzip -c <file>.sql.gz | psql -v ON_ERROR_STOP=1 -U <user> -d <database>\n");
         out.write("-- The secret key file of the data directory (secret.key) is not part of this backup.\n");
         for (Map.Entry<String, String> version : versions.entrySet()) {

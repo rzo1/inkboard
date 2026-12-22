@@ -37,7 +37,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * The backup download (M6c): a consistent logical export that {@code psql} restores into a database of the
- * same schema, exactly as the README describes it. The restore runs with the real {@code psql} of the test
+ * same schema, exactly as guide/operations.md describes it. The restore runs with the real {@code psql} of the test
  * server's container.
  */
 @RunWithApplicationComposer(mode = ExtensionMode.PER_ALL)

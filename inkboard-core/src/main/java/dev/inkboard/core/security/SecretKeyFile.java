@@ -73,7 +73,7 @@ public final class SecretKeyFile {
             String hint = e instanceof java.nio.file.AccessDeniedException
                     ? " (permission denied). The file must belong to the user Inkboard runs as, e.g. on the host:"
                             + " chown 568:568 <data dir>/" + FILE_NAME + " && chmod 600 <data dir>/" + FILE_NAME
-                            + " (see README \"Backup and restore\")"
+                            + " (see guide/operations.md, \"Backup and restore\")"
                     : "";
             throw new IllegalStateException("Secret key file " + file + " cannot be used: "
                     + e.getClass().getSimpleName() + hint + "; " + FileAccess.describe(file, "file")

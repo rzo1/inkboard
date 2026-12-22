@@ -39,7 +39,7 @@ public record TargetData(String name, int width, int height, int rotation, int g
     public static final String DEFAULT_LOCALE = "de-DE";
     public static final String DEFAULT_TIMEZONE = "Europe/Berlin";
     /**
-     * Every 30 minutes outside module refresh windows, to save battery. See README "Battery life".
+     * Every 30 minutes outside module refresh windows, to save battery. See guide/kindle.md, "Refresh and battery life".
      */
     public static final int DEFAULT_REFRESH_SECONDS = 1800;
     /** New targets do not wake up between 23:00 and 05:00 (unless a refresh window asks for it). */

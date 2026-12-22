@@ -76,7 +76,7 @@ public record DatabaseConfig(String url, String user, String password) {
             // the path, owner and mode are not secret, the content is never shown
             String hint = e instanceof java.nio.file.AccessDeniedException
                     ? " (permission denied). Make it readable for this process, e.g. on the host: chown 568:568 <file>"
-                            + " && chmod 400 <file> (see README \"Docker compose\")"
+                            + " && chmod 400 <file> (see README.md, \"Quick start\")"
                     : "";
             throw new DatabaseConfigException("The database password file (" + env(PASSWORD_FILE) + " = '" + file
                     + "') cannot be read: " + e.getClass().getSimpleName() + hint + "; " + describeAccess(file), e);

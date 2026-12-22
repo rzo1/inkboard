@@ -15,9 +15,9 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * The battery table of the README ("Battery life"): wake-ups per day of each configuration, counted on the real device
+ * The battery table in guide/kindle.md ("Refresh and battery life"): wake-ups per day of each configuration, counted on the real device
  * schedule ({@link WindowSchedule} + {@link CronSchedule#next}, a week from Monday 2026-12-07), and the estimate of
- * {@link BatteryEstimate}. If a number here changes, the README table has to change with it.
+ * {@link BatteryEstimate}. If a number here changes, the table in guide/kindle.md has to change with it.
  */
 class BatteryEstimateTest {
 

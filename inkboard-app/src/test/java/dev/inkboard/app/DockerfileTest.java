@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
  * The Dockerfile at the repository root against the POMs: the image gets the same TomEE, Log4j2 and PostgreSQL
  * driver versions as tomee:run and the DistributionIT distribution ({@code <libs>} of inkboard-app), the same
  * container files, and the compose file uses the image's healthcheck. The image itself is built and run by
- * {@code scripts/docker-check.sh} (needs Docker; see README "Docker image").
+ * {@code scripts/docker-check.sh} (needs Docker; see guide/configuration.md, "Docker image").
  */
 class DockerfileTest {
 
