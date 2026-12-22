@@ -44,6 +44,9 @@ jobs:
         with:
           node-version: '22'
       - run: scripts/test-frontend.sh
+      # The UI uses the system font stack. Roboto is the Pixel's system font; without it Chrome on Linux falls back to
+      # a wider font, and the 200 % zoom checks measure text a few pixels wider than on the phone.
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-roboto
       # Admin UI against the mock backend at phone and desktop viewports (headless Chrome of the runner)
       - run: scripts/browser-check-ui.sh --no-shots
         env:
