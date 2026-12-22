@@ -75,7 +75,7 @@ h3 { font-size: 0.95rem; margin: 12px 0 6px; }
 .btn-primary:hover:not(:disabled) { background: var(--ui-accent-hover); border-color: var(--ui-accent-hover); }
 .btn-danger { background: transparent; color: var(--ui-danger); border-color: var(--ui-danger); }
 .btn-danger:hover:not(:disabled) { background: var(--ui-danger-soft); }
-.btn-small { min-height: var(--ui-tap); padding: 4px 12px; font-size: 0.9rem; }
+.btn-small { min-height: var(--ui-tap); min-width: var(--ui-tap); padding: 4px 12px; font-size: 0.9rem; }
 .btn-block { width: 100%; margin-top: 8px; }
 
 .icon-btn {

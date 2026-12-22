@@ -144,7 +144,7 @@ export async function runViewports(outDir, check, viewports = VIEWPORTS, { exit 
   } finally {
     await Promise.race([cdp.send('Browser.close').catch(() => {}), sleep(3000)]);
     if (chrome.proc.exitCode === null) chrome.proc.kill('SIGKILL');
-    await rm(profile, { recursive: true, force: true });
+    await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
   if (!exit) return failed;
   process.exit(failed ? 1 : 0);
