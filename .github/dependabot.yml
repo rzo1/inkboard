@@ -1,0 +1,37 @@
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      maven-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
+
+  # Dockerfile base images (versions given as build ARGs, e.g. TomEE, Log4j, JDBC driver, are not covered)
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      # Java 25 is a fixed project decision
+      - dependency-name: eclipse-temurin
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      # A PostgreSQL major upgrade needs a dump and restore (see README), never an automatic bump
+      - dependency-name: postgres
+        update-types: ['version-update:semver-major']
