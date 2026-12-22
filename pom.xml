@@ -65,7 +65,7 @@
 
     <!-- libraries packaged into the WAR -->
     <version.twelvemonkeys>3.15.3</version.twelvemonkeys>
-    <version.flyway>13.13.0</version.flyway>
+    <version.flyway>13.15.0</version.flyway>
     <version.log4j2>2.26.1</version.log4j2>
     <version.slf4j>2.0.20</version.slf4j>
     <version.ical4j>4.5.0</version.ical4j>
@@ -95,7 +95,7 @@
     <version.plugin.install>3.2.0</version.plugin.install>
     <version.plugin.jar>3.5.1</version.plugin.jar>
     <version.plugin.resources>3.5.0</version.plugin.resources>
-    <version.plugin.surefire>3.6.1</version.plugin.surefire>
+    <version.plugin.surefire>3.7.0</version.plugin.surefire>
     <version.plugin.war>3.5.1</version.plugin.war>
   </properties>
 
