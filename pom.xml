@@ -6,7 +6,7 @@
 
   <groupId>dev.inkboard</groupId>
   <artifactId>inkboard-parent</artifactId>
-  <version>1.0.2-SNAPSHOT</version>
+  <version>1.0.2</version>
   <packaging>pom</packaging>
   <name>Inkboard :: Parent</name>
   <description>Self-hosted e-ink dashboard server for jailbroken Kindles</description>
