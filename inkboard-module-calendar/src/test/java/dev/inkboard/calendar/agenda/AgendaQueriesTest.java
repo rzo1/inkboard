@@ -148,6 +148,17 @@ class AgendaQueriesTest {
     }
 
     @Test
+    void nextSevenDaysStartTodayAndHideWhatHasEnded() {
+        List<AgendaDay> days = AgendaQueries.nextSevenDays(events, NOW, new AgendaOptions(0, true, true));
+
+        assertThat(days).extracting(AgendaDay::date).containsExactly(LocalDate.of(2026, 12, 9),
+                LocalDate.of(2026, 12, 10), LocalDate.of(2026, 12, 11), LocalDate.of(2026, 12, 12),
+                LocalDate.of(2026, 12, 13), LocalDate.of(2026, 12, 14), LocalDate.of(2026, 12, 15));
+        assertThat(titles(days.getFirst())).containsExactly("Skiurlaub", "Müllabfuhr", "Mittagessen", "abendessen",
+                "Zahnarzt");
+    }
+
+    @Test
     void displayZoneDecidesTheDayOfTimedEventsButNotOfAllDayEvents() {
         ZoneId newYork = ZoneId.of("America/New_York");
         ZonedDateTime nowInNewYork = ZonedDateTime.of(2026, 12, 10, 12, 0, 0, 0, newYork);

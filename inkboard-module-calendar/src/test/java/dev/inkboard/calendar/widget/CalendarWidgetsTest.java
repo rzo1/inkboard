@@ -369,6 +369,23 @@ class CalendarWidgetsTest {
     }
 
     @Test
+    void weekShowsTheCurrentWeekByDefaultAndTheNextSevenDaysOnRequest() {
+        WeekWidget widget = new WeekWidget(DEMO);
+        RenderContext ctx = ctx(Locale.GERMANY);
+        java.time.LocalDate today = ctx.today();
+
+        JsonObject defaults = widget.configSchema().resolve(config("{}"));
+        JsonObject upcoming = widget.configSchema().resolve(config("{\"range\":\"next7Days\"}"));
+
+        assertThat(defaults.getString("range")).isEqualTo(WeekWidget.RANGE_CURRENT_WEEK);
+        assertThat(widget.days(defaults, ctx).first().getDayOfWeek()).isEqualTo(java.time.DayOfWeek.MONDAY);
+        assertThat(widget.days(upcoming, ctx).first()).isEqualTo(today);
+        assertThat(widget.days(upcoming, ctx).last()).isEqualTo(today.plusDays(6));
+        BufferedImage image = render(widget, "{\"range\":\"next7Days\"}", new Rectangle(0, 0, 1072, 480), ctx);
+        assertThat(image).isNotNull();
+    }
+
+    @Test
     void renderingIsDeterministic() {
         Rectangle bounds = new Rectangle(0, 0, 1072, 600);
         for (WidgetType widget : List.of(new AgendaWidget(DEMO), new TodayWidget(DEMO), new WeekWidget(DEMO))) {

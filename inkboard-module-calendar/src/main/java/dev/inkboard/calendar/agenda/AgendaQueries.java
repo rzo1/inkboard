@@ -96,11 +96,25 @@ public final class AgendaQueries {
 
     private static List<AgendaDay> week(Collection<CalendarEvent> events, LocalDate anyDay, ZoneId zone,
             AgendaOptions options, ZonedDateTime now) {
-        LocalDate monday = anyDay.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
-        LocalDate sunday = monday.plusDays(6);
-        TreeMap<LocalDate, List<AgendaEntry>> byDay = collect(events, zone, monday, sunday, options, now);
+        return sevenDays(events, anyDay.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)), zone, options, now);
+    }
+
+    /**
+     * Today and the six following days (one entry per day, possibly empty), starting at "now"'s local date.
+     * {@link AgendaOptions#hideEnded()} applies to "now".
+     */
+    public static List<AgendaDay> nextSevenDays(Collection<CalendarEvent> events, ZonedDateTime now,
+            AgendaOptions options) {
+        Objects.requireNonNull(now, "now");
+        return sevenDays(events, now.toLocalDate(), now.getZone(), options, now);
+    }
+
+    private static List<AgendaDay> sevenDays(Collection<CalendarEvent> events, LocalDate first, ZoneId zone,
+            AgendaOptions options, ZonedDateTime now) {
+        LocalDate last = first.plusDays(6);
+        TreeMap<LocalDate, List<AgendaEntry>> byDay = collect(events, zone, first, last, options, now);
         List<AgendaDay> result = new ArrayList<>(7);
-        for (LocalDate day = monday; !day.isAfter(sunday); day = day.plusDays(1)) {
+        for (LocalDate day = first; !day.isAfter(last); day = day.plusDays(1)) {
             result.add(limit(day, byDay.get(day), options));
         }
         return result;

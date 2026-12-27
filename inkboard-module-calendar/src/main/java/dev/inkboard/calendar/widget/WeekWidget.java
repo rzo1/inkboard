@@ -8,6 +8,7 @@ import dev.inkboard.calendar.cache.CalendarSource;
 import dev.inkboard.calendar.model.CalendarEvent;
 import dev.inkboard.spi.GridSize;
 import dev.inkboard.spi.LocalizedText;
+import dev.inkboard.spi.config.ConfigOption;
 import dev.inkboard.spi.config.ConfigSchema;
 import dev.inkboard.spi.render.RenderContext;
 import dev.inkboard.spi.render.TextPainter;
@@ -23,13 +24,16 @@ import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 
 /**
- * {@code calendar.week}: Monday to Sunday of the current week. Wide areas get seven columns, tall or
- * narrow ones seven rows; today is highlighted (inverted heading, resp. a gray row).
+ * {@code calendar.week}: seven days, either Monday to Sunday of the current week (default) or today and the six
+ * following days ({@code range = next7Days}, which also leaves out today's events that have already ended). Wide
+ * areas get seven columns, tall or narrow ones seven rows; today is highlighted (inverted heading, resp. a gray row).
  */
 @ApplicationScoped
 public class WeekWidget extends CalendarWidget {
 
     public static final String ID = "calendar.week";
+    public static final String RANGE_CURRENT_WEEK = "currentWeek";
+    public static final String RANGE_NEXT_7_DAYS = "next7Days";
 
     public WeekWidget() {
     }
@@ -60,13 +64,21 @@ public class WeekWidget extends CalendarWidget {
 
     @Override
     protected void addFields(ConfigSchema.Builder builder) {
+        builder.select("range", CalendarMessages.text("config.range"), RANGE_CURRENT_WEEK, List.of(
+                new ConfigOption(RANGE_CURRENT_WEEK, CalendarMessages.text("config.range.currentWeek")),
+                new ConfigOption(RANGE_NEXT_7_DAYS, CalendarMessages.text("config.range.next7Days"))));
         builder.integer("maxItemsPerDay", CalendarMessages.text("config.maxItemsPerDay"), 0, 0, 20);
+    }
+
+    static boolean upcoming(JsonObject config) {
+        return RANGE_NEXT_7_DAYS.equals(config.getString("range", RANGE_CURRENT_WEEK));
     }
 
     @Override
     protected DayRange days(JsonObject config, RenderContext ctx) {
-        LocalDate monday = ctx.today().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
-        return new DayRange(monday, monday.plusDays(6));
+        LocalDate first = upcoming(config) ? ctx.today()
+                : ctx.today().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        return new DayRange(first, first.plusDays(6));
     }
 
     /** Seven columns when each is at least ~120 px (reference) wide and the area is wider than tall. */
@@ -77,8 +89,11 @@ public class WeekWidget extends CalendarWidget {
     @Override
     protected void draw(Graphics2D g, Rectangle area, JsonObject config, RenderContext ctx, List<CalendarEvent> events,
             Painter painter) {
-        List<AgendaDay> week = AgendaQueries.week(events, ctx.now(),
-                new AgendaOptions(config.getInt("maxItemsPerDay"), config.getBoolean("showAllDay"), false));
+        boolean upcoming = upcoming(config);
+        AgendaOptions options = new AgendaOptions(config.getInt("maxItemsPerDay"), config.getBoolean("showAllDay"),
+                upcoming);
+        List<AgendaDay> week = upcoming ? AgendaQueries.nextSevenDays(events, ctx.now(), options)
+                : AgendaQueries.week(events, ctx.now(), options);
         if (columns(area, ctx)) {
             for (int i = 0; i < 7; i++) {
                 int left = area.x + Math.floorDiv(i * area.width, 7);
