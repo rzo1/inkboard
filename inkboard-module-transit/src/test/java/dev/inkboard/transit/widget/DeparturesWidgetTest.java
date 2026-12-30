@@ -328,4 +328,164 @@ class DeparturesWidgetTest {
         int second = boxes.get(1)[1] - boxes.get(1)[0];
         assertThat(Math.abs(first - second)).as("box heights %d and %d", first, second).isLessThanOrEqualTo(2);
     }
+
+    // ---- showLeaveIn / showDestination (half-width boards side by side) ----------------------
+
+    /** A 6 x 5 and a 12 x 5 widget on the 1072 x 1448 Kindle (16 rows of about 88 px, footer reserved). */
+    static final List<Rectangle> HALF_AND_FULL = List.of(new Rectangle(0, 0, 536, 441),
+            new Rectangle(20, 20, 1072, 441));
+
+    static List<String> drawnTexts(DeparturesWidget widget, String config, Rectangle bounds, RenderContext ctx) {
+        BufferedImage image = new BufferedImage(bounds.x + bounds.width + 40, bounds.y + bounds.height + 40,
+                BufferedImage.TYPE_INT_RGB);
+        Graphics2D real = image.createGraphics();
+        TextPainter.applyHints(real);
+        List<String> texts = new java.util.ArrayList<>();
+        Graphics2D g = new TextRecordingGraphics(real, texts);
+        widget.render(g, bounds, widget.configSchema().resolve(config(config)), ctx);
+        g.dispose();
+        return texts;
+    }
+
+    /** Whether a drawn text is a destination of the demo departures, whole or shortened with "…". */
+    static boolean isDestination(String text) {
+        for (dev.inkboard.transit.model.Departure departure : TransitDemoData.departures()) {
+            String destination = departure.destination();
+            if (text.equals(destination) || (text.endsWith("…") && text.length() > 1
+                    && destination.startsWith(text.substring(0, text.length() - 1).strip()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static boolean isLeaveIn(String text) {
+        return text.matches("in \\d+ min.*") || text.startsWith("jetzt los") || text.startsWith("leave now");
+    }
+
+    @Test
+    void theNewRowOptionsDefaultToOnSoExistingLayoutsRenderUnchanged() {
+        DeparturesWidget widget = new DeparturesWidget(TransitDemoData.source(Scenario.FRESH));
+        JsonObject resolved = widget.configSchema().resolve(config("{}"));
+        assertThat(resolved.getBoolean("showLeaveIn")).isTrue();
+        assertThat(resolved.getBoolean("showDestination")).isTrue();
+        assertThat(widget.configSchema().field("showLeaveIn")).isPresent();
+        assertThat(widget.configSchema().field("showDestination")).isPresent();
+        assertThat(widget.configSchema().validate(config("{\"showLeaveIn\":false,\"showDestination\":false}")))
+                .isEmpty();
+        // an old layout without the keys draws exactly what one with both on draws
+        Rectangle bounds = new Rectangle(20, 20, 1000, 600);
+        BufferedImage old = render(widget, "{}", bounds, ctx(Locale.GERMANY, TransitDemoData.MORNING));
+        BufferedImage on = render(widget, "{\"showLeaveIn\":true,\"showDestination\":true}", bounds,
+                ctx(Locale.GERMANY, TransitDemoData.MORNING));
+        for (int y = 0; y < old.getHeight(); y++) {
+            for (int x = 0; x < old.getWidth(); x++) {
+                assertThat(old.getRGB(x, y)).as("at " + x + "," + y).isEqualTo(on.getRGB(x, y));
+            }
+        }
+    }
+
+    @Test
+    void withShowLeaveInOffNoTimeUntilDepartureIsDrawnButCancellationsStay() {
+        DeparturesWidget widget = new DeparturesWidget(TransitDemoData.source(Scenario.FRESH));
+        Rectangle bounds = new Rectangle(20, 20, 1000, 900);
+        for (Locale locale : List.of(Locale.GERMANY, Locale.ENGLISH)) {
+            List<String> on = drawnTexts(widget, "{}", bounds, ctx(locale, TransitDemoData.MORNING));
+            List<String> off = drawnTexts(widget, "{\"showLeaveIn\":false}", bounds,
+                    ctx(locale, TransitDemoData.MORNING));
+            assertThat(on).anyMatch(DeparturesWidgetTest::isLeaveIn);
+            assertThat(off).as(locale.toString()).noneMatch(DeparturesWidgetTest::isLeaveIn);
+            String cancelled = locale.getLanguage().equals("de") ? "fällt aus" : "cancelled";
+            assertThat(off).contains(cancelled, "MEX12", "MEX18", "06:51");
+            assertThat(off).anyMatch(DeparturesWidgetTest::isDestination);
+        }
+        // outside the windows: the compact "next" lines carry no "in X min" either way
+        List<String> next = drawnTexts(widget, "{\"showLeaveIn\":false}", bounds,
+                ctx(Locale.GERMANY, TransitDemoData.LATE_MORNING));
+        assertThat(next).anyMatch(t -> t.startsWith("nächste")).noneMatch(DeparturesWidgetTest::isLeaveIn);
+    }
+
+    @Test
+    void withShowDestinationOffNoDestinationIsDrawnButTheHeadingAndPlatformStay() {
+        DeparturesWidget widget = new DeparturesWidget(TransitDemoData.source(Scenario.FRESH));
+        for (Rectangle bounds : HALF_AND_FULL) {
+            for (String style : List.of("compact", "large")) {
+                List<String> on = drawnTexts(widget, "{\"style\":\"" + style + "\"}", bounds,
+                        ctx(Locale.GERMANY, TransitDemoData.MORNING));
+                List<String> off = drawnTexts(widget, "{\"style\":\"" + style + "\",\"showDestination\":false}",
+                        bounds, ctx(Locale.GERMANY, TransitDemoData.MORNING));
+                assertThat(on).as(bounds + " " + style).anyMatch(DeparturesWidgetTest::isDestination);
+                assertThat(off).as(bounds + " " + style).noneMatch(DeparturesWidgetTest::isDestination)
+                        .contains("Anna: Heilbronn", "MEX12", "Gl. 2", "06:51", "+3", "fällt aus");
+            }
+        }
+    }
+
+    @Test
+    void aHalfWidthBoardWithBothOptionsOffShowsEveryColumnUncut() {
+        DeparturesWidget widget = new DeparturesWidget(TransitDemoData.source(Scenario.FRESH));
+        String both = "\"showLeaveIn\":false,\"showDestination\":false";
+        for (Locale locale : List.of(Locale.GERMANY, Locale.ENGLISH)) {
+            for (String style : List.of("compact", "large")) {
+                List<String> texts = drawnTexts(widget, "{\"commutes\":[\"1\",\"2\"],\"style\":\"" + style
+                        + "\"," + both + "}", HALF_AND_FULL.getFirst(), ctx(locale, TransitDemoData.MORNING));
+                String platform = locale.getLanguage().equals("de") ? "Gl. " : "Pl. ";
+                assertThat(texts).as(locale + " " + style)
+                        .contains("MEX12", "MEX18", "+3", "+5", platform + "2", platform + "1", platform + "3")
+                        .noneMatch(t -> t.endsWith("…") && !t.startsWith("Daten") && !t.startsWith("Data"));
+            }
+        }
+    }
+
+    @Test
+    void theRowOptionsStayInsideTheBoundsAndRenderDeterministically() {
+        for (Scenario scenario : Scenario.values()) {
+            DeparturesWidget widget = new DeparturesWidget(TransitDemoData.source(scenario));
+            for (Rectangle bounds : HALF_AND_FULL) {
+                for (String style : List.of("compact", "large")) {
+                    for (Locale locale : List.of(Locale.GERMANY, Locale.ENGLISH)) {
+                        for (String options : List.of("", ",\"showLeaveIn\":false", ",\"showDestination\":false",
+                                ",\"showLeaveIn\":false,\"showDestination\":false")) {
+                            String config = "{\"style\":\"" + style + "\",\"maxRows\":20" + options + "}";
+                            String what = scenario + " " + bounds.width + " " + style + " " + locale + " " + config;
+                            Rectangle shifted = new Rectangle(bounds.x + 20, bounds.y + 20, bounds.width,
+                                    bounds.height);
+                            BufferedImage a = render(widget, config, shifted, ctx(locale, TransitDemoData.MORNING));
+                            BufferedImage b = render(widget, config, shifted, ctx(locale, TransitDemoData.MORNING));
+                            assertThat(outsideIsWhite(a, shifted)).as(what).isTrue();
+                            assertThat(darkPixels(a, shifted)).as(what).isPositive();
+                            for (int y = 0; y < a.getHeight(); y += 1) {
+                                for (int x = 0; x < a.getWidth(); x += 1) {
+                                    if (a.getRGB(x, y) != b.getRGB(x, y)) {
+                                        throw new AssertionError(what + " differs at " + x + "," + y);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void withoutTheDestinationTheDelayAndPlatformStayAsLongAsTheyFit() {
+        // half width: everything fits, no direction column
+        DeparturesWidget.Columns half = DeparturesWidget.columns(536, 80, 30, 90, 70, 0, 10, 89, 30, false);
+        assertThat(half.delay()).isTrue();
+        assertThat(half.platform()).isTrue();
+        assertThat(half.line()).isEqualTo(90);
+        assertThat(half.direction()).isZero();
+        // narrow: the platform goes first, then the delay; the label is cut last
+        DeparturesWidget.Columns narrow = DeparturesWidget.columns(260, 80, 30, 90, 70, 0, 10, 43, 30, false);
+        assertThat(narrow.delay()).isTrue();
+        assertThat(narrow.platform()).isFalse();
+        DeparturesWidget.Columns tiny = DeparturesWidget.columns(150, 80, 30, 90, 70, 0, 10, 25, 30, false);
+        assertThat(tiny.delay()).isFalse();
+        assertThat(tiny.platform()).isFalse();
+        assertThat(tiny.line()).isEqualTo(60);
+        // a leave column (cancellations) keeps its room
+        assertThat(DeparturesWidget.columns(536, 80, 30, 90, 70, 140, 10, 89, 30, false).platform()).isTrue();
+        assertThat(DeparturesWidget.columns(330, 80, 30, 90, 70, 140, 10, 55, 30, false).platform()).isFalse();
+    }
 }

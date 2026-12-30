@@ -18,6 +18,10 @@ The departures widget needs a data source and one or more commutes.
 Departures are fetched only for displayed commutes inside their windows, cached for 60 s and rate-limited per
 source.
 
+The widget options "Zeit bis zur Abfahrt zeigen" and "Ziel zeigen" (both on by default) hide the "in X min" column
+and the destination. With both off, a board fits in half the width (6 of 12 columns), so two commutes can be placed
+side by side.
+
 ## Weather warnings
 
 Source: the DWD GeoServer WFS (`https://maps.dwd.de/geoserver/dwd/ows`, layer `dwd:Warnungen_Gemeinden`), queried every

@@ -102,6 +102,8 @@ export function mockWidgetTypes() {
           options: [{ value: 'c1', label: L('Lauffen → Heilbronn (MEX12)', 'Lauffen → Heilbronn (MEX12)') }, { value: 'c2', label: L('Lauffen → Stuttgart (MEX18)', 'Lauffen → Stuttgart (MEX18)') }, { value: 'c3', label: L('Bus 664', 'Bus 664') }] },
         { key: 'maxRows', type: 'number', label: L('Max. Zeilen', 'Max. rows'), integer: true, min: 1, max: 12, default: 5 },
         { key: 'showInLeadTime', type: 'boolean', label: L('Schon in der Vorlaufzeit zeigen', 'Show already in the lead time'), default: false },
+        { key: 'showLeaveIn', type: 'boolean', label: L('Zeit bis zur Abfahrt zeigen („in X min“)', 'Show time until departure ("in X min")'), default: true },
+        { key: 'showDestination', type: 'boolean', label: L('Ziel zeigen', 'Show destination'), default: true },
         { key: 'style', type: 'select', label: L('Darstellung', 'Style'), default: 'compact',
           options: [{ value: 'compact', label: L('Kompakt', 'Compact') }, { value: 'large', label: L('Groß', 'Large') }] },
       ] },

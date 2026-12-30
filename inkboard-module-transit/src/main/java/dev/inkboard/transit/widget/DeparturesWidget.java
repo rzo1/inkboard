@@ -47,7 +47,9 @@ import java.util.Set;
 /**
  * {@code transit.departures}: the departure boards of the chosen commutes. Per commute a header (person markers,
  * name, stale marker) and rows: planned time, delay, line, direction, platform (inverted when changed) and "leave
- * in X min" (departure − walking time − now). Cancelled departures stay and are struck through. Outside the
+ * in X min" (departure − walking time − now). Direction ({@code showDestination}) and "leave in" ({@code
+ * showLeaveIn}) can be switched off; then the platform moves to the right edge, which keeps a half-width board
+ * readable (two boards side by side). Cancelled departures stay and are struck through. Outside the
  * windows the widget is empty or shows a compact "next: Mon 06:30" line per commute. A provider failure without
  * data is an error box, old data gets a stale marker (and the footer's, via {@link RenderContext#reportData}).
  * The provider's attribution is the last line.
@@ -117,6 +119,8 @@ public class DeparturesWidget implements WidgetType {
                 .select("style", TransitMessages.text("config.style"), "compact", List.of(
                         option("compact", "config.style.compact"), option("large", "config.style.large")))
                 .bool("showPersonMarker", TransitMessages.text("config.showPersonMarker"), true)
+                .bool("showLeaveIn", TransitMessages.text("config.showLeaveIn"), true)
+                .bool("showDestination", TransitMessages.text("config.showDestination"), true)
                 .build();
     }
 
@@ -126,6 +130,20 @@ public class DeparturesWidget implements WidgetType {
 
     /** One commute on the widget: a board (inside a window or lead time) or the compact "next" line. */
     private record Section(CommuteRecord commute, CommuteView view, boolean board) {
+    }
+
+    /** Which optional row texts are drawn ({@code showLeaveIn}, {@code showDestination}). */
+    record RowOptions(boolean leaveIn, boolean destination) {
+
+        static final RowOptions ALL = new RowOptions(true, true);
+
+        static RowOptions of(JsonObject config) {
+            return new RowOptions(flag(config, "showLeaveIn"), flag(config, "showDestination"));
+        }
+
+        private static boolean flag(JsonObject config, String key) {
+            return config.get(key) == null || config.get(key).getValueType() != JsonValue.ValueType.FALSE;
+        }
     }
 
     /** Sizes of one style, in pixels of the target. */
@@ -187,6 +205,7 @@ public class DeparturesWidget implements WidgetType {
         }
         int configuredRows = config.getInt("maxRows");
         boolean markers = config.getBoolean("showPersonMarker");
+        RowOptions options = RowOptions.of(config);
         int[] rows = plan(sections, configuredRows, area.height, style);
         int y = area.y;
         for (int i = 0; i < sections.size(); i++) {
@@ -201,7 +220,8 @@ public class DeparturesWidget implements WidgetType {
                 continue;
             }
             int height = style.rowHeight() * (1 + rows[i]);
-            paintBoard(g, new Rectangle(area.x, y, area.width, height), section, rows[i], ctx, style, markers, now);
+            paintBoard(g, new Rectangle(area.x, y, area.width, height), section, rows[i], ctx, style, markers,
+                    options);
             y += height + style.gap();
         }
     }
@@ -399,7 +419,7 @@ public class DeparturesWidget implements WidgetType {
     }
 
     private static void paintBoard(Graphics2D g, Rectangle area, Section section, int rowCount, RenderContext ctx,
-            Style style, boolean markers, Instant now) {
+            Style style, boolean markers, RowOptions options) {
         Locale locale = ctx.locale();
         CommuteView.Board board = (CommuteView.Board) section.view();
         DepartureSnapshot snapshot = board.snapshot();
@@ -455,7 +475,7 @@ public class DeparturesWidget implements WidgetType {
             paintMessage(g, rowsArea, TransitMessages.get(locale, "noDepartures"), style, ctx);
             return;
         }
-        paintRows(g, rowsArea, rows.subList(0, Math.min(rowCount, rows.size())), ctx, style);
+        paintRows(g, rowsArea, rows.subList(0, Math.min(rowCount, rows.size())), ctx, style, options);
     }
 
     /** One line: warning sign and the error title, for boards with little room. */
@@ -480,9 +500,12 @@ public class DeparturesWidget implements WidgetType {
         g.drawString(TextPainter.ellipsize(text, metrics, area.width), area.x, baseline);
     }
 
-    /** Column layout of the rows; narrow widgets drop the platform column first. */
+    /**
+     * Column layout of the rows; narrow widgets drop the platform column first. Without the destination the
+     * platform is right-aligned before the "leave in" column (or at the right edge).
+     */
     private static void paintRows(Graphics2D g, Rectangle area, List<CommuteBoard.Row> rows, RenderContext ctx,
-            Style style) {
+            Style style, RowOptions options) {
         Locale locale = ctx.locale();
         FontMetrics regular = g.getFontMetrics(style.regular());
         FontMetrics bold = g.getFontMetrics(style.bold());
@@ -500,14 +523,15 @@ public class DeparturesWidget implements WidgetType {
             if (platform != null) {
                 platformWidth = Math.max(platformWidth, regular.stringWidth(platform) + 2 * ctx.px(5));
             }
-            leaveWidth = Math.max(leaveWidth, bold.stringWidth(leave(row.leave(), locale)));
+            leaveWidth = Math.max(leaveWidth, bold.stringWidth(leaveColumn(row, locale, options)));
             String delay = delay(row);
             if (delay != null) {
                 delayWidth = Math.max(delayWidth, small.stringWidth(delay));
             }
         }
         Columns columns = columns(area.width, timeWidth, delayWidth, lineWidth, platformWidth, leaveWidth, pad,
-                Math.max(small.stringWidth("Abc…"), area.width / 6), small.stringWidth("…") + 2 * ctx.px(6));
+                Math.max(small.stringWidth("Abc…"), area.width / 6), small.stringWidth("…") + 2 * ctx.px(6),
+                options.destination());
         boolean showDelay = columns.delay();
         boolean showPlatform = columns.platform();
         lineWidth = columns.line();
@@ -553,7 +577,8 @@ public class DeparturesWidget implements WidgetType {
             // direction
             g.setFont(style.regular());
             g.setColor(cancelled ? ctx.palette().medium() : ctx.palette().black());
-            String destination = departure.destination() == null ? "" : departure.destination();
+            String destination = departure.destination() == null || !options.destination() ? ""
+                    : departure.destination();
             if (directionWidth > 0 && !destination.isEmpty()) {
                 // too long: first a smaller size (down to the small font), then "…"
                 g.setFont(TextPainter.fit(g, style.regular(), destination, directionWidth,
@@ -565,12 +590,28 @@ public class DeparturesWidget implements WidgetType {
                     strike(g, x, baseline, direction.stringWidth(shown), direction, ctx);
                 }
             }
-            x += directionWidth + pad;
+            x += options.destination() ? directionWidth + pad : 0;
+            if (cancelled && cancelledInMiddle(options)) {
+                // neither destination nor "leave in": "fällt aus" takes the free middle, the platform stays right
+                int end = area.x + area.width - (showPlatform ? platformWidth + pad : 0);
+                g.setFont(style.bold());
+                g.setColor(ctx.palette().black());
+                String text = TextPainter.ellipsize(TransitMessages.get(locale, "cancelled"), bold,
+                        Math.max(0, end - x));
+                g.drawString(text, x, baseline);
+            }
 
             if (showPlatform) {
                 String platform = platform(departure, locale);
+                if (!options.destination()) {
+                    // right-aligned column before "leave in" (its width with the gap, 0 without the column)
+                    x = area.x + area.width - (leaveWidth > 0 ? leaveWidth + pad : 0) - platformWidth;
+                }
                 if (platform != null) {
                     int boxWidth = regular.stringWidth(platform) + 2 * ctx.px(5);
+                    if (!options.destination()) {
+                        x += platformWidth - boxWidth;
+                    }
                     int top = y + (style.rowHeight() - regular.getHeight()) / 2;
                     if (departure.platformChanged() && !cancelled) {
                         g.setColor(ctx.palette().black());
@@ -586,11 +627,13 @@ public class DeparturesWidget implements WidgetType {
             }
 
             // leave in
-            String leave = leave(row.leave(), locale);
-            g.setFont(style.bold());
-            g.setColor(ctx.palette().black());
-            String leaveText = TextPainter.ellipsize(leave, bold, area.x + area.width - x);
-            g.drawString(leaveText, area.x + area.width - bold.stringWidth(leaveText), baseline);
+            String leave = leaveColumn(row, locale, options);
+            if (!leave.isEmpty()) {
+                g.setFont(style.bold());
+                g.setColor(ctx.palette().black());
+                String leaveText = TextPainter.ellipsize(leave, bold, Math.max(0, area.x + area.width - x));
+                g.drawString(leaveText, area.x + area.width - bold.stringWidth(leaveText), baseline);
+            }
 
             y += style.rowHeight();
         }
@@ -610,6 +653,23 @@ public class DeparturesWidget implements WidgetType {
      */
     static Columns columns(int width, int timeWidth, int delayWidth, int lineWidth, int platformWidth, int leaveWidth,
             int pad, int minDirection, int minLine) {
+        return columns(width, timeWidth, delayWidth, lineWidth, platformWidth, leaveWidth, pad, minDirection, minLine,
+                true);
+    }
+
+    /**
+     * As {@link #columns(int, int, int, int, int, int, int, int, int)}; without the destination ({@code
+     * destination = false}) there is no direction column to protect: the delay and the platform stay as long as
+     * they fit next to the line label (the delay first), and {@link Columns#direction()} is 0.
+     *
+     * @param leaveWidth widest "leave in" text, 0 when none is shown (then that column and its gap are left out)
+     */
+    static Columns columns(int width, int timeWidth, int delayWidth, int lineWidth, int platformWidth, int leaveWidth,
+            int pad, int minDirection, int minLine, boolean destination) {
+        if (!destination) {
+            return columnsWithoutDestination(width, timeWidth, delayWidth, lineWidth, platformWidth, leaveWidth, pad,
+                    minLine);
+        }
         int fixed = timeWidth + lineWidth + leaveWidth + 3 * pad;
         boolean showDelay = delayWidth > 0;
         if (showDelay) {
@@ -630,6 +690,26 @@ public class DeparturesWidget implements WidgetType {
             fixed -= cut;
         }
         return new Columns(showDelay, showPlatform, line, Math.max(0, width - fixed));
+    }
+
+    private static Columns columnsWithoutDestination(int width, int timeWidth, int delayWidth, int lineWidth,
+            int platformWidth, int leaveWidth, int pad, int minLine) {
+        int fixed = timeWidth + pad + lineWidth + (leaveWidth > 0 ? leaveWidth + pad : 0);
+        // the delay (real-time information) before the platform
+        boolean showDelay = delayWidth > 0 && fixed + delayWidth + pad <= width;
+        if (showDelay) {
+            fixed += delayWidth + pad;
+        }
+        boolean showPlatform = platformWidth > 0 && fixed + pad + platformWidth <= width;
+        if (showPlatform) {
+            fixed += pad + platformWidth;
+        }
+        int line = lineWidth;
+        if (width - fixed < 0) {
+            int cut = Math.max(0, Math.min(lineWidth - minLine, fixed - width));
+            line -= cut;
+        }
+        return new Columns(showDelay, showPlatform, line, 0);
     }
 
     /** "+3" for a delay of a departure that is not cancelled, {@code null} for none. */
@@ -656,7 +736,6 @@ public class DeparturesWidget implements WidgetType {
         return Character.isDigit(platform.charAt(0)) ? TransitMessages.get(locale, "platform", platform) : platform;
     }
 
-    /** "in 7 min", "jetzt los", "fällt aus". */
     /**
      * The attribution line on the image: localized prefix ("Daten:" / "Data:") plus the provider and licence part,
      * verbatim.
@@ -665,7 +744,32 @@ public class DeparturesWidget implements WidgetType {
         return TransitMessages.get(locale, "attribution.prefix") + " " + attribution.source();
     }
 
+    /**
+     * Text of the right-most column: "leave in" (or "fällt aus"); empty when "fällt aus" goes to the middle of the
+     * row (see {@link #cancelledInMiddle}).
+     */
+    private static String leaveColumn(CommuteBoard.Row row, Locale locale, RowOptions options) {
+        return cancelledInMiddle(options) ? "" : leave(row.leave(), locale, options);
+    }
+
+    /**
+     * Without destination and "leave in" the middle of a row is empty: "fällt aus" is drawn there, so the platform
+     * column stays at the right edge on every board (boards side by side line up).
+     */
+    private static boolean cancelledInMiddle(RowOptions options) {
+        return !options.leaveIn() && !options.destination();
+    }
+
+    /** "in 7 min", "jetzt los", "fällt aus". */
     static String leave(LeaveInfo leave, Locale locale) {
+        return leave(leave, locale, RowOptions.ALL);
+    }
+
+    /** As {@link #leave(LeaveInfo, Locale)}; with {@code showLeaveIn} off only "fällt aus" remains. */
+    static String leave(LeaveInfo leave, Locale locale, RowOptions options) {
+        if (!options.leaveIn() && leave.status() != LeaveInfo.Status.CANCELLED) {
+            return "";
+        }
         return switch (leave.status()) {
             case CANCELLED -> TransitMessages.get(locale, "cancelled");
             case LEAVE_IN -> leave.minutes() <= 0 ? TransitMessages.get(locale, "leaveNow")
