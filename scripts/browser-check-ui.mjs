@@ -256,13 +256,24 @@ const failed = await runViewports(OUT, async (page, vp) => {
         await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
         const query = new URLSearchParams(spec.query ?? '');
         if (MOCK) query.set('mock', '1');
-        const stamp = String(++counter);
-        query.set('_', stamp); // a new document per page (the mock keeps its state in memory)
-        const url = `${base}/?${query}${spec.hash ?? ''}`;
-        await page.send('Page.navigate', { url });
-        try {
+        // a new document per page (the mock keeps its state in memory). On a slow CI runner the load itself rarely
+        // stalls (seen twice for editor/index on GitHub runners, never locally): the load gets one second attempt,
+        // the checks below never do.
+        const load = async () => {
+          const stamp = String(++counter);
+          query.set('_', stamp);
+          await page.send('Page.navigate', { url: `${base}/?${query}${spec.hash ?? ''}` });
           // right after Page.navigate the previous document (complete, ready) may still answer: wait for the new one
           await page.waitFor(`new URLSearchParams(location.search).get('_') === '${stamp}' && document.readyState === "complete" && document.body.dataset.ready === "1"`, spec.timeout ?? 15000);
+        };
+        try {
+          try {
+            await load();
+          } catch (e) {
+            if (!/^timeout waiting for/.test(e.message)) throw e;
+            console.log(`   ${vp.name} ${where}: load timed out, second attempt`);
+            await load();
+          }
           await sleep(150);
           // mockData: the page's act/expect need the mock's synthetic data set or its fixed clock; against a real
           // server the page is still opened and audited (console, CSP, i18n, overflow, safe areas, contrast, ...)
